@@ -20,7 +20,6 @@ plugins {
     id 'maven-publish' // Support for publishing to Maven repositories.
     id 'signing' // Support for signing build artifacts.
 
-    id 'io.freefair.lombok' version '9.8.0' // Lombok for delombok'ification
 }
 
 spotless {
@@ -422,10 +421,6 @@ tasks.register('generateHandbook', Exec) {
             return false
         }
     }
-}
-
-delombok {
-    dependsOn 'generateProtocolJava'
 }
 
 // For terminal interacting in IDEA running

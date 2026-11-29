@@ -20,7 +20,7 @@ public final class PacketOpcodes {
     public static final int CheckUgcUpdateReq = 0;
     public static final int DeleteFriendReq = 0; // 7.2 CmdId unknown (7.1: 3037)
     public static final int EntityAiKillSelfNotify = 0; // 7.2 CmdId unknown (7.1: 29500)
-    public static final int ForgeGetQueueDataReq = 0; // 7.2 CmdId unknown (7.1: 26968)
+    public static final int ForgeGetQueueDataReq = 1147; // 7.2 CmdId unknown (7.1: 26968)
     public static final int GetAllH5ActivityInfoReq = 0;
     public static final int GetCompoundDataReq = 29739; // 7.1: 8732
     public static final int GetFriendShowAvatarInfoReq = 0; // 7.2 CmdId unknown (7.1: 24487)
@@ -240,7 +240,8 @@ public final class PacketOpcodes {
     public static final int AcceptCityReputationRequestRsp = 0; // 7.1 CmdId unknown (7.0: 1148)
     public static final int GetActivityInfoReq = 22947; // 7.1: 186
     // public static final int JDIHBJAEPDK = 16;
-    public static final int SetPlayerHeadImageReq = 0; // 7.2 CmdId unknown (7.1: 6969)
+    public static final int SetPlayerHeadImageReq = 22526; // 7.2 FKCONDDAJAE
+    public static final int SetPlayerProfileFrameReq = 29096; // 7.2 NBACHCMCPLE
     // public static final int MKIAGIKCAOB = 24143;
     public static final int CombatInvocationsNotify = 5791; // 7.1: 6930
     public static final int _AnecdoteConflictInfoReq = 0; // 7.1 CmdId unknown (7.0: 1189)
@@ -1651,7 +1652,7 @@ public final class PacketOpcodes {
     public static final int PlayerSignatureAuditDataNotify = 0; // 7.1 CmdId unknown (7.0: 21073)
     // public static final int AMBMIOEKPKJ = 28628;
     public static final int _TakeAllForgeOutputRsp = 5436; // 7.1: 3416
-    public static final int _TakeAllForgeOutputReq = 0; // 7.2 CmdId unknown (7.1: 28982)
+    public static final int _TakeAllForgeOutputReq = 20915; // 7.2 CmdId unknown (7.1: 28982)
     public static final int _BeyondProfilePictureDataNotify = 3237; // 7.1: 6326
     public static final int GCGGrowthLevelNotify = 6893; // 7.1: 24807
     // public static final int PABHHNCJPIO = 4727;
@@ -2104,7 +2105,7 @@ public final class PacketOpcodes {
     // public static final int BEAPIGNCAOB = 28824;
     // public static final int BONPIFJDHPA = 280;
     public static final int HomeAvatarCostumeChangeNotify = 25647; // 7.1: 28844
-    public static final int SetPlayerHeadImageRsp = 0; // 7.2 CmdId unknown (7.1: 1191)
+    public static final int SetPlayerHeadImageRsp = 675; // 7.2 CDLELGKBDMM appearance refresh
     // public static final int KPBMKIMLDJC = 26643;
     public static final int AvatarDieAnimationEndRsp = 29820; // 7.1: 26739
     // public static final int DEAEILCILDB = 5234;
@@ -3019,7 +3020,7 @@ public final class PacketOpcodes {
     public static final int Unk2700_MEBFPBDNPGO_ServerNotify = 0; // 7.1 CmdId unknown (7.0: 1)
     public static final int Unk2700_OGHMHELMBNN_ServerRsp = 0; // 7.1 CmdId unknown (7.0: 1)
     public static final int WindSeedType1Notify = 21002; // 7.1: 29056
-    
+
     // TPS (Third-Person Shooter) weapon system. See docs/tps/README.md for how these were matched.
     public static final int WearTpsEquipReq = 0; // 7.2 CmdId unknown (7.1: 20756)
     public static final int WearTpsEquipRsp = 0; // 7.2 CmdId unknown (7.1: 25902)
@@ -3036,8 +3037,33 @@ public final class PacketOpcodes {
     public static final int IceCreatureGadgetRemoveRsp = 1003; // 7.1: 24183
     public static final int IceCreatureAllGadgetInfoNotify = 24204; // 7.1: 6301
     public static final int IceCreatureGadgetDisappearNotify = 0; // 7.2 CmdId unknown (7.1: 22946)
-    public static final int IceCreatureDataNotify = 0; // 7.2 CmdId unknown (7.1: 25312)
-    public static final int IceCreatureSetTypeGadgetReq = 0; // 7.2 CmdId unknown (7.1: 29885)
+    public static final int IceCreatureDataNotify = 27355; // 7.2 PIOFANAELFP
+    public static final int IceCreatureSetTypeGadgetReq = 6439; // 7.2 GBCHKPECGFB
+
+    // 7.2 Beyond built-in portrait selection, observed independently of Teyvat's Use button.
+    public static final int SetBeyondProfilePictureReq = 23195; // OABOBENNMGC
+    public static final int SetBeyondProfilePictureRsp = 5467; // AGKLAHDDFAC
+    public static final int GetBeyondGachaInfoReq = 25984; // IHOLPJLIGPM
+    public static final int BeyondLeaveHallReq = 26403; // OFPBIOLBHPK, captured Return to Teyvat
+    public static final int BeyondLeaveHallRsp = 26408; // PAIHBMMJFJH
+    public static final int BeyondHallTemplatesNotify = 23964; // GJKNOMIPCDN
+    public static final int BeyondHallSceneInfoNotify = 28329; // KMJMKPNLACP
+    public static final int BeyondHallTemplateReq = 9660; // BEMPKOCHKCD
+    public static final int BeyondHallTemplateRsp = 21414; // NAEJNNLANGM
+    public static final int BeyondSelectAvatarReq = 29229; // HJAACFCDPDE, captured change-character action
+    public static final int BeyondSelectAvatarRsp = 26780; // NJCGFHDEGGO
+    public static final int BeyondAvatarCostumeDataNotify = 24800; // CMINCBDPGGO
+    public static final int BeyondHandbookDataNotify = 5579; // JBGKGJKJJLM
+    public static final int BeyondInventoryDataNotify = 6288; // PLAMDHLIDCC
+    public static final int BeyondHallUnlockNotify = 26451; // CABLCBALLKD
+    public static final int BeyondHallDataNotify = 20764; // LFPJDBOHNNF
+    public static final int BeyondAvatarAppearanceNotify = 20541; // IHAGCJHDMJI
+    public static final int BeyondSaveCostumeReq = 25756; // ILHJMDNKNFI
+    public static final int BeyondSaveCostumeRsp = 9319; // PFDNKLHBNIF
+
+    // 7.2 map public-hall entry (4639 captured from the random-public-hall button).
+    public static final int BeyondEnterDefaultHallReq = 4639; // IBIDJDGIPGK, empty request
+    public static final int BeyondEnterRandomPublicHallRsp = 20436; // DJEBHMLCFID
 
     // Snezhnaya player train (Grey Eyes), names inferred from an official 7.1 capture.
     public static final int SnezhnayaTrainCallReq = 0; // 7.2 CmdId unknown (7.1: 3893)

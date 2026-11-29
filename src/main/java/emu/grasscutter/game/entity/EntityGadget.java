@@ -41,7 +41,7 @@ import lombok.*;
 public class EntityGadget extends EntityBaseGadget {
     @Getter private final GadgetData gadgetData;
 
-    @Getter(onMethod_ = @Override)
+    @Getter
     @Setter
     private int gadgetId;
 
@@ -61,7 +61,7 @@ public class EntityGadget extends EntityBaseGadget {
     @Getter @Setter private int pointType;
     @Getter private GadgetContent content;
 
-    @Getter(onMethod_ = @Override, lazy = true)
+    @Getter(lazy = true)
     private final Int2FloatMap fightProperties = new Int2FloatOpenHashMap();
 
     @Getter @Setter private SceneGadget metaGadget;

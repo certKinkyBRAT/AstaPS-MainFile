@@ -35,7 +35,7 @@ public enum QuestContent implements QuestTrigger {
     QUEST_CONTENT_DAILY_TASK_COMP_FINISH(26), // missing, currently unused
     QUEST_CONTENT_FINISH_ITEM_GIVING(27),
     QUEST_CONTENT_SKILL(107),
-    QUEST_CONTENT_CITY_LEVEL_UP(109), // missing, finish
+    QUEST_CONTENT_CITY_LEVEL_UP(109),
     QUEST_CONTENT_PATTERN_GROUP_CLEAR_MONSTER(110), // missing, finish, for random quests
     QUEST_CONTENT_ITEM_LESS_THAN(111),
     QUEST_CONTENT_PLAYER_LEVEL_UP(112),
@@ -58,8 +58,8 @@ public enum QuestContent implements QuestTrigger {
     QUEST_CONTENT_ANY_MANUAL_TRANSPORT(129),
     QUEST_CONTENT_USE_ITEM(130),
     QUEST_CONTENT_MAIN_COOP_ENTER_ANY_SAVE_POINT(131), // missing, finish and fail
-    QUEST_CONTENT_ENTER_MY_HOME_WORLD(132), // missing, finish and fail
-    QUEST_CONTENT_ENTER_MY_WORLD_SCENE(133), // missing, finish
+    QUEST_CONTENT_ENTER_MY_HOME_WORLD(132),
+    QUEST_CONTENT_ENTER_MY_WORLD_SCENE(133),
     QUEST_CONTENT_TIME_VAR_GT_EQ(134),
     QUEST_CONTENT_TIME_VAR_PASS_DAY(135),
     QUEST_CONTENT_QUEST_STATE_EQUAL(136),
@@ -93,6 +93,10 @@ public enum QuestContent implements QuestTrigger {
     QUEST_CONTENT_PRESENT_AT_SPECIFIC_SCENE(177),
     QUEST_CONTENT_LEAVE_VEHICLE(182),
     QUEST_CONTENT_PARENT_QUEST_STATE_EQUAL(186),
+    QUEST_CONTENT_ENTER_FEATURE_TAG_VEHICLE(-2),
+    QUEST_CONTENT_LEAVE_FEATURE_TAG_VEHICLE(-3),
+    // Name-based resource condition with an internal handler key.
+    QUEST_CONTENT_SPECIFIC_WIDGET_ATTACHED(-1),
     QUEST_CONTENT_UNKNOWN(9999);
 
     private final int value;
@@ -112,7 +116,7 @@ public enum QuestContent implements QuestTrigger {
         Stream.of(values())
                 .forEach(
                         e -> {
-                            contentMap.put(e.getValue(), e);
+                            if (e.getValue() >= 0) contentMap.put(e.getValue(), e);
                             contentStringMap.put(e.name(), e);
                         });
     }

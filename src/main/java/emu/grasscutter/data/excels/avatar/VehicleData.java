@@ -15,7 +15,7 @@ import java.util.*;
     public class VehicleData extends GameResource {
 
         @SerializedName(value = "id", alternate = {"ID"})
-        @Getter(onMethod_ = @Override)
+    @Getter
         private int id;
 
         @Getter

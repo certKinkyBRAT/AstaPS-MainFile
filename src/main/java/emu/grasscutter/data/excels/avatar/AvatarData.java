@@ -44,7 +44,7 @@ public class AvatarData extends GameResource {
     @Getter private float elementMastery;
 
     private List<PropGrowCurve> propGrowCurves;
-    @Getter(onMethod_ = @Override)
+    @Getter
     private int id;
 
     // Transient

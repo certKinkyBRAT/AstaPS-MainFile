@@ -459,6 +459,10 @@ public final class GameData {
     private static final Int2ObjectMap<SceneData> sceneDataMap = new Int2ObjectLinkedOpenHashMap<>();
 
     @Getter
+    private static final Int2ObjectMap<BeyondHallData> beyondHallDataMap =
+            new Int2ObjectOpenHashMap<>();
+
+    @Getter
     private static final Int2ObjectMap<SceneTagData> sceneTagDataMap =
             new Int2ObjectLinkedOpenHashMap<>();
 
@@ -520,6 +524,10 @@ public final class GameData {
 
     @Getter
     private static final Int2ObjectMap<VehicleData> vehicleDataMap =
+            new Int2ObjectOpenHashMap<>();
+
+    @Getter
+    private static final Int2ObjectMap<FeatureTagGroupData> featureTagGroupDataMap =
             new Int2ObjectOpenHashMap<>();
 
     @Getter

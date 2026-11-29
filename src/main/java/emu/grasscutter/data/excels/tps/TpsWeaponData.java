@@ -12,7 +12,7 @@ import lombok.Getter;
 @Getter
 @ResourceType(name = "TpsWeaponExcelConfigData.json")
 public final class TpsWeaponData extends GameResource {
-    @Getter(onMethod_ = @Override)
+    @Getter
     private int id;
 
     private int gadgetId;

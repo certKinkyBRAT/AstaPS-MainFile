@@ -1,19 +1,21 @@
 package emu.grasscutter.server.packet.recv;
 
-import emu.grasscutter.Grasscutter;
 import emu.grasscutter.data.GameData;
 import emu.grasscutter.data.excels.giving.GivingData;
-import emu.grasscutter.game.inventory.GameItem;
-import emu.grasscutter.game.quest.enums.QuestCond;
-import emu.grasscutter.game.quest.enums.QuestContent;
+import emu.grasscutter.data.excels.giving.GivingData.GiveMethod;
+import emu.grasscutter.data.excels.giving.GivingData.GiveType;
+import emu.grasscutter.game.inventory.Inventory;
+import emu.grasscutter.game.inventory.ItemType;
+import emu.grasscutter.game.props.ActionReason;
+import emu.grasscutter.game.quest.QuestManager;
 import emu.grasscutter.net.packet.*;
 import emu.grasscutter.net.proto.ItemGivingReqOuterClass.ItemGivingReq;
 import emu.grasscutter.net.proto.ItemParamOuterClass.ItemParam;
 import emu.grasscutter.server.game.GameSession;
 import emu.grasscutter.server.packet.send.PacketItemGivingRsp;
 import emu.grasscutter.server.packet.send.PacketItemGivingRsp.Mode;
-import java.util.*;
-import java.util.function.LongFunction;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Quest item hand-ins (the "give items" window). The 7.2 request has no giving type, so the
@@ -25,100 +27,75 @@ public final class HandlerItemGivingReq extends PacketHandler {
     @Override
     public void handle(GameSession session, byte[] header, byte[] payload) throws Exception {
         var req = ItemGivingReq.parseFrom(payload);
-
         var player = session.getPlayer();
-        var inventory = player.getInventory();
-        var questManager = player.getQuestManager();
+        if (player == null) return;
 
-        var giveId = req.getGivingId();
-        var data = GameData.getGivingDataMap().get(giveId);
-        var activeGivings = player.getPlayerProgress().getItemGivings();
-        if (data == null
-                || data.getGiveType() == GivingData.GiveType.GADGET
-                || !activeGivings.containsKey(giveId)) {
-            Grasscutter.getLogger()
-                    .debug("Rejected item giving {} (known={}, active={})",
-                            giveId, data != null, activeGivings.containsKey(giveId));
-            player.sendPacket(new PacketItemGivingRsp());
-            return;
+        // Run alongside quest transitions so a retry observes updated objective progress.
+        QuestManager.eventExecutor.execute(() -> {
+            if (session.getState() == GameSession.SessionState.INACTIVE
+                    || player.getSession() != session) return;
+            int givingId = req.getGivingId();
+            var data = GameData.getGivingDataMap().get(givingId);
+            boolean success = givingId > 0 && data != null && data.getGiveType() == GiveType.QUEST
+                    && data.getGivingMethod() == GiveMethod.GIVING_METHOD_EXACT
+                    && player.getQuestManager().tryCompleteExactItemGiving(
+                            givingId, () -> submitExactItems(player.getInventory(), data, req));
+            session.send(success
+                    ? new PacketItemGivingRsp(givingId, Mode.EXACT_SUCCESS)
+                    : new PacketItemGivingRsp());
+        });
+    }
+
+    private static boolean submitExactItems(Inventory inventory, GivingData data, ItemGivingReq req) {
+        var costs = data.getExactItems();
+        if (costs == null) return false;
+        var expected = new HashMap<Integer, Integer>();
+        for (var cost : costs) {
+            if (cost == null) return false;
+            // The authored table pads its fixed-size array with empty entries.
+            if (cost.getId() == 0 && cost.getCount() == 0) continue;
+            if (!addQuantity(expected, cost.getId(), cost.getCount())) return false;
         }
+        if (expected.isEmpty()) return false;
 
-        var items = offeredItems(
-                req.getItemParamListList(), req.getItemGuidCountMapMap(), inventory::getItemByGuid);
-        if (items.isEmpty()) {
-            player.sendPacket(new PacketItemGivingRsp());
-            return;
-        }
-
-        switch (data.getGivingMethod()) {
-            case GIVING_METHOD_EXACT -> {
-                if (!inventory.hasAllItems(items)) {
-                    player.sendPacket(new PacketItemGivingRsp());
-                    return;
-                }
-                if (data.isRemoveItem()) inventory.removeItems(items);
-
-                player.sendPacket(new PacketItemGivingRsp(giveId, Mode.EXACT_SUCCESS));
-                questManager.removeGivingItemAction(giveId);
-                questManager.queueEvent(QuestContent.QUEST_CONTENT_FINISH_ITEM_GIVING, giveId, 0);
-                questManager.queueEvent(QuestCond.QUEST_COND_ITEM_GIVING_FINISHED, giveId, 0);
+        boolean hasItemIds = req.getItemParamListCount() > 0;
+        boolean hasGuids = req.getItemGuidCountMapCount() > 0;
+        if (!hasItemIds && !hasGuids) return false;
+        if (hasItemIds) {
+            var byId = new HashMap<Integer, Integer>();
+            for (var item : req.getItemParamListList()) {
+                if (!addQuantity(byId, item.getItemId(), item.getCount())) return false;
             }
-            case GIVING_METHOD_VAGUE_GROUP, GIVING_METHOD_GROUP -> {
-                var groupData = GameData.getGivingGroupDataMap();
-                Integer matchedGroup = null;
-                for (var groupId : data.getGivingGroupIds()) {
-                    var group = groupData.get((int) groupId);
-                    if (group == null || group.getItemIds() == null) continue;
-                    boolean offeredFromGroup = items.stream()
-                            .anyMatch(item -> group.getItemIds().contains(item.getItemId())
-                                    && inventory.getFirstItem(item.getItemId()) != null);
-                    if (offeredFromGroup) {
-                        matchedGroup = group.getId();
-                        break;
+            if (!expected.equals(byId)) return false;
+        }
+
+        synchronized (inventory) {
+            if (hasGuids) {
+                var byGuid = new HashMap<Integer, Integer>();
+                for (var entry : req.getItemGuidCountMapMap().entrySet()) {
+                    var item = inventory.getItemByGuid(entry.getKey());
+                    int count = entry.getValue();
+                    if (item == null || item.getItemType() != ItemType.ITEM_MATERIAL
+                            || item.getCount() < count
+                            || inventory.getItemById(item.getItemId()) != item
+                            || !addQuantity(byGuid, item.getItemId(), count)) {
+                        return false;
                     }
                 }
-                if (matchedGroup == null || !inventory.hasAllItems(items)) {
-                    player.sendPacket(new PacketItemGivingRsp());
-                    return;
-                }
-                if (data.isRemoveItem()) inventory.removeItems(items);
+                if (!expected.equals(byGuid)) return false;
+            }
 
-                player.sendPacket(new PacketItemGivingRsp(matchedGroup, Mode.GROUP_SUCCESS));
-                questManager.markCompleted(giveId);
-                questManager.queueEvent(
-                        QuestContent.QUEST_CONTENT_FINISH_ITEM_GIVING, giveId, matchedGroup);
-                questManager.queueEvent(QuestCond.QUEST_COND_ITEM_GIVING_FINISHED, giveId, matchedGroup);
-            }
-            default -> {
-                Grasscutter.getLogger()
-                        .debug("Unsupported giving method {} for giving {}", data.getGivingMethod(), giveId);
-                player.sendPacket(new PacketItemGivingRsp());
-            }
+            return data.isRemoveItem()
+                    ? inventory.payItems(costs, 1, ActionReason.ItemGiving)
+                    : inventory.canPayItems(costs, 1);
         }
     }
 
-    /**
-     * The items the client offered. 7.2 may send them as item params or as inventory guids with
-     * counts; guids are resolved to item ids, and unknown guids are ignored.
-     */
-    static List<ItemParam> offeredItems(
-            List<ItemParam> params, Map<Long, Integer> guidCounts, LongFunction<GameItem> byGuid) {
-        var offered = new ArrayList<ItemParam>();
-        if (params != null) {
-            for (var param : params) {
-                if (param.getItemId() > 0 && param.getCount() > 0) offered.add(param);
-            }
-        }
-        if (offered.isEmpty() && guidCounts != null) {
-            for (var entry : guidCounts.entrySet()) {
-                var item = byGuid.apply(entry.getKey());
-                if (item == null || entry.getValue() == null || entry.getValue() <= 0) continue;
-                offered.add(ItemParam.newBuilder()
-                        .setItemId(item.getItemId())
-                        .setCount(entry.getValue())
-                        .build());
-            }
-        }
-        return offered;
+    private static boolean addQuantity(Map<Integer, Integer> quantities, int itemId, int count) {
+        if (itemId <= 0 || count <= 0) return false;
+        long total = (long) quantities.getOrDefault(itemId, 0) + count;
+        if (total > Integer.MAX_VALUE) return false;
+        quantities.put(itemId, (int) total);
+        return true;
     }
 }

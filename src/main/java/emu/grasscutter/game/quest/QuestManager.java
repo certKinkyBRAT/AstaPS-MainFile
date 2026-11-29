@@ -18,6 +18,7 @@ import io.netty.util.concurrent.FastThreadLocalThread;
 import it.unimi.dsi.fastutil.ints.*;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import javax.annotation.Nonnull;
@@ -135,34 +136,46 @@ public final class QuestManager extends BasePlayerManager {
     }
 
     /**
-     * Activates the hand-in an unfinished step finishes on. QuestExcel keeps only 14
-     * ACTIVE_ITEM_GIVING actions for 582 FINISH_ITEM_GIVING steps, so without this the giving
-     * talk (ITEM_GIVING_ACTIVED) never appears and the step cannot finish.
+     * Completes an exact hand-in during quest event processing. Validate the active authored
+     * objective before accepting payment, including objectives without an activation exec.
      */
-    public void activateStepGivings(GameQuest quest) {
-        if (quest == null || quest.getState() != QuestState.QUEST_STATE_UNFINISHED
-                || quest.getQuestData() == null || quest.getQuestData().getFinishCond() == null) return;
-        for (var condition : quest.getQuestData().getFinishCond()) {
-            if (condition.getType() != QuestContent.QUEST_CONTENT_FINISH_ITEM_GIVING
-                    || condition.getParam() == null || condition.getParam().length == 0) continue;
-            this.ensureGivingActive(condition.getParam()[0]);
+    public synchronized boolean tryCompleteExactItemGiving(int givingId, BooleanSupplier submitItems) {
+        var pending = getActiveMainQuests().stream()
+                .flatMap(main -> main.getActiveQuests().stream())
+                .filter(QuestManager::isQuestVisible)
+                .filter(quest -> hasPendingExactGiving(quest, givingId))
+                .toList();
+        if (pending.isEmpty() || !submitItems.getAsBoolean()) return false;
+
+        // Record progress before another request can charge for this objective.
+        triggerEvent(QuestContent.QUEST_CONTENT_FINISH_ITEM_GIVING, "", givingId, 0);
+        pending.stream()
+                .filter(quest -> quest.getState() == QuestState.QUEST_STATE_UNFINISHED)
+                .forEach(GameQuest::save);
+        var givings = player.getPlayerProgress().getItemGivings();
+        if (givings != null && givings.containsKey(givingId)) {
+            removeGivingItemAction(givingId);
         }
+        triggerEvent(QuestCond.QUEST_COND_ITEM_GIVING_FINISHED, "", givingId, 0);
+        return true;
     }
 
-    /** Adds the giving, or reopens it when a restarted step finds it already completed. */
-    void ensureGivingActive(int givingId) {
-        if (GameData.getGivingDataMap().get(givingId) == null) return;
-        var givings = this.player.getPlayerProgress().getItemGivings();
-        var record = givings.get(givingId);
-        if (!needsActivation(record)) return;
-        if (record == null) givings.put(givingId, ItemGiveRecord.resolve(givingId));
-        else record.setFinished(false);
-        player.save();
-        this.sendGivingRecords();
-    }
-
-    static boolean needsActivation(ItemGiveRecord record) {
-        return record == null || record.isFinished();
+    private static boolean hasPendingExactGiving(GameQuest quest, int givingId) {
+        var data = quest.getQuestData();
+        if (data == null || data.getFinishCond() == null) return false;
+        var conditions = data.getFinishCond();
+        var progress = quest.getFinishProgressList();
+        if (progress == null || progress.length != conditions.size()) return false;
+        for (int i = 0; i < conditions.size(); i++) {
+            var condition = conditions.get(i);
+            if (condition == null || condition.getType() != QuestContent.QUEST_CONTENT_FINISH_ITEM_GIVING
+                    || progress[i] != 0) continue;
+            var params = condition.getParam();
+            if (params != null && params.length >= 2 && params[0] == givingId && params[1] == 0) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

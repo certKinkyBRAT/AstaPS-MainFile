@@ -7,6 +7,7 @@ import emu.grasscutter.game.ability.AbilityModifierController;
 import emu.grasscutter.game.ability.AbilityTargetSelector;
 import emu.grasscutter.game.ability.ColumbinaMountainDew;
 import emu.grasscutter.game.ability.EscoffierHealUtil;
+import emu.grasscutter.game.ability.HymnOfTheMaelstrom;
 import emu.grasscutter.game.ability.LaumaC1HealHelper;
 import emu.grasscutter.game.ability.LohenExtraArtSkillLevelHelper;
 import emu.grasscutter.game.ability.PredicateEvaluator;
@@ -20,6 +21,8 @@ public final class ActionApplyModifier extends AbilityActionHandler {
     @Override
     public boolean execute(
             Ability ability, AbilityModifierAction action, ByteString abilityData, GameEntity target) {
+        // The client evaluated the reaction and already applied the timed mark to its team.
+        if (HymnOfTheMaelstrom.isClientOwnedReactionMark(ability, action.modifierName)) return true;
         target = resolveTarget(ability, target, action.target);
         if (target == null) return false;
         var selected = AbilityTargetSelector.select(action.otherTargets, ability, target);

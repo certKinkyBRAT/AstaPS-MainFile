@@ -5,9 +5,11 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.google.protobuf.ByteString;
 import emu.grasscutter.ServerResourceFixture;
 import emu.grasscutter.data.binout.AbilityData;
+import emu.grasscutter.data.binout.AbilityMixinData;
 import emu.grasscutter.data.binout.AbilityModifier.AbilityModifierAction;
 import emu.grasscutter.data.common.DynamicFloat;
 import emu.grasscutter.game.ability.Ability;
+import emu.grasscutter.game.ability.mixins.AttachModifierToSelfGlobalValueMixin;
 import emu.grasscutter.game.avatar.Avatar;
 import emu.grasscutter.game.entity.EntityAvatar;
 import emu.grasscutter.game.entity.EntityClientGadget;
@@ -38,6 +40,39 @@ import sun.misc.Unsafe;
 
 @ExtendWith(ServerResourceFixture.class)
 class CombatActionProtocolRegressionTest {
+    @Test
+    void hymnReactionReplayDoesNotChangeTheClientsMarkerOrStackCount() throws Exception {
+        var wielder = new TestEntity(17, null);
+        var hymn = ability(wielder, null);
+        hymn.getData().abilityName = "Weapon_Catalyst_Bludnye";
+        var globals = wielder.getGlobalAbilityValues();
+        String reaction = "_ABILITY_Weapon_Bludnye_ReactionMark";
+        String stacks = "_ABILITY_Weapon_Bludnye_BuffCount";
+
+        var mixin = new AbilityMixinData();
+        mixin.globalValueKey = reaction;
+        assertTrue(new AttachModifierToSelfGlobalValueMixin().execute(
+                hymn, mixin, ByteString.EMPTY, wielder));
+        assertFalse(globals.containsKey(reaction));
+
+        globals.put(reaction, 1f);
+        globals.put(stacks, 2f);
+        var removeMark = new AbilityModifierAction();
+        removeMark.key = reaction;
+        var addStack = new AbilityModifierAction();
+        addStack.key = stacks;
+        addStack.ratio = new DynamicFloat(1f);
+        var applyMark = new AbilityModifierAction();
+        applyMark.modifierName = "UNIQUE_Weapon_Bludnye_ReactionMark";
+        applyMark.target = "AllPlayerAvatars";
+
+        assertTrue(new ActionSetGlobalValue().execute(hymn, removeMark, ByteString.EMPTY, wielder));
+        assertTrue(new ActionAddGlobalValue().execute(hymn, addStack, ByteString.EMPTY, wielder));
+        assertTrue(new ActionApplyModifier().execute(hymn, applyMark, ByteString.EMPTY, wielder));
+        assertEquals(1f, globals.get(reaction));
+        assertEquals(2f, globals.get(stacks));
+    }
+
     @Test
     void omittedOverrideValueResetsToZeroWhileExplicitOneRemainsOne() throws Exception {
         var owner = new TestEntity(1, null);

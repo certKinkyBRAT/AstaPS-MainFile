@@ -1276,8 +1276,6 @@ public final class AbilityManager extends BasePlayerManager {
             } catch (Throwable ignored) {
             }
 
-            // Max HP ratio props (Yelan C4 / Furina overflow / Columbina C2, etc.) arrive as
-            // client MODIFIER_CHANGE, not via ActionAttachModifier - apply here.
             String resolvedModName = null;
             try {
                 for (var e : instancedAbilityData.modifiers.entrySet()) {
@@ -1290,18 +1288,13 @@ public final class AbilityManager extends BasePlayerManager {
                     resolvedModName =
                             instancedAbilityData.modifierNameAt(modChange.getModifierLocalId());
                 }
-                if (resolvedModName != null && AbilityMaxHpRatioHelper.hasMaxHpRatio(modifierData)) {
-                    AbilityMaxHpRatioHelper.onModifierAdded(
-                            instancedAbility, resolvedModName, modifierData, entity);
-                }
             } catch (Throwable t) {
-                Grasscutter.getLogger().warn("[MaxHPRatio] modifierChange add failed: {}", t.toString());
+                Grasscutter.getLogger().warn("Unable to resolve modifier name: {}", t.toString());
             }
 
             // Hypostasis LockHP / Invincible / ShieldBar arrive as client MODIFIER_CHANGE.
             try {
-                // Same resolved name the MaxHPRatio block above uses: the limbo bookkeeping keys on
-                // ability + modifier name, and a null name would leave the modifier untracked.
+                // This also applies Max HP ratios and tracks the modifier's limbo state.
                 entity.onAddAbilityModifier(modifierData, instancedAbility, resolvedModName);
                 emu.grasscutter.game.world.BossTraceHelper.modifier(
                         entity, true, instancedAbilityData.abilityName, resolvedModName);

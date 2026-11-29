@@ -669,11 +669,12 @@ public class Avatar {
         this.setNameCardId(data.getNameCardId());
 
         // Get hp percent, set to 100% if none
+        float previousMaxHp = this.getFightProperty(FightProperty.FIGHT_PROP_MAX_HP);
         float hpPercent =
-                this.getFightProperty(FightProperty.FIGHT_PROP_MAX_HP) <= 0
+                previousMaxHp <= 0
                         ? 1f
                         : this.getFightProperty(FightProperty.FIGHT_PROP_CUR_HP)
-                                / this.getFightProperty(FightProperty.FIGHT_PROP_MAX_HP);
+                                / previousMaxHp;
 
         // Store current energy value for later
         float currentEnergy =
@@ -944,23 +945,29 @@ public class Avatar {
 
         if (equipmentPreview) return;
 
+        // Finish the stat pass before any packet snapshots the avatar's fight properties.
+        runRecalcHook("MaxHPRatio afterRecalc", () -> AbilityMaxHpRatioHelper.afterRecalc(this));
+        runRecalcHook("WaterResonance afterRecalc", () -> WaterResonanceHelper.afterRecalc(this));
+        AvatarStatePersist.afterRecalc(this);
+        runRecalcHook("Symphonist recalc hook", () -> SymphonistWeaponHelper.onAfterRecalc(this));
+
         // Packet
         if (getPlayer() != null && getPlayer().hasSentLoginPackets()) {
             // Update stats for client (coalesced, see queueFightPropNotify)
             this.queueFightPropNotify();
             // Update client abilities
             EntityAvatar entity = this.getAsEntity();
+            if (entity != null && entity.getScene() != null
+                    && previousMaxHp != this.getFightProperty(FightProperty.FIGHT_PROP_MAX_HP)) {
+                entity.getScene().broadcastPacket(new PacketEntityFightPropUpdateNotify(
+                        entity, List.of(FightProperty.FIGHT_PROP_MAX_HP, FightProperty.FIGHT_PROP_CUR_HP)));
+            }
             if (entity != null
                     && (!this.getExtraAbilityEmbryos().equals(prevExtraAbilityEmbryos)
                             || forceSendAbilityChange)) {
                 getPlayer().sendPacket(new PacketAbilityChangeNotify(entity));
             }
         }
-
-        runRecalcHook("Symphonist recalc hook", () -> SymphonistWeaponHelper.onAfterRecalc(this));
-        runRecalcHook("MaxHPRatio afterRecalc", () -> AbilityMaxHpRatioHelper.afterRecalc(this));
-        runRecalcHook("WaterResonance afterRecalc", () -> WaterResonanceHelper.afterRecalc(this));
-        AvatarStatePersist.afterRecalc(this);
     }
 
     /**

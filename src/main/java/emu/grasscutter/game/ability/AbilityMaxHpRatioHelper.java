@@ -6,7 +6,6 @@ import emu.grasscutter.data.common.DynamicFloat;
 import emu.grasscutter.game.avatar.Avatar;
 import emu.grasscutter.game.entity.EntityAvatar;
 import emu.grasscutter.game.entity.GameEntity;
-import emu.grasscutter.game.player.Player;
 import emu.grasscutter.game.props.FightProperty;
 import emu.grasscutter.server.packet.send.PacketEntityFightPropUpdateNotify;
 
@@ -145,8 +144,8 @@ public final class AbilityMaxHpRatioHelper {
         }
         try {
             if (entity instanceof EntityAvatar avatarEntity && avatarEntity.getAvatar() != null) {
-                // recalcStats runs the whole stat pass and calls back into afterRecalc.
-                avatarEntity.getAvatar().recalcStats(true);
+                // A stat modifier changes numbers, so there is no need to resend the client ability block.
+                avatarEntity.getAvatar().recalcStats();
             } else {
                 applyToEntity(entity, totalRatio(entity));
             }
@@ -184,16 +183,6 @@ public final class AbilityMaxHpRatioHelper {
 
             avatar.setFightProperty(FightProperty.FIGHT_PROP_MAX_HP, newMax);
             avatar.setFightProperty(FightProperty.FIGHT_PROP_CUR_HP, newCur);
-            entity.setFightProperty(FightProperty.FIGHT_PROP_MAX_HP, newMax);
-            entity.setFightProperty(FightProperty.FIGHT_PROP_CUR_HP, newCur);
-
-            Player player = avatar.getPlayer();
-            if (player != null && player.hasSentLoginPackets()) {
-                // Coalesced with the send at the end of recalcStats: two full-props packets per
-                // recalc is what turned one modifier change into a four-packet burst.
-                avatar.queueFightPropNotify();
-                broadcastHp(entity);
-            }
         } catch (Throwable t) {
             Grasscutter.getLogger().warn("[MaxHPRatio] afterRecalc failed: {}", t.toString());
         } finally {

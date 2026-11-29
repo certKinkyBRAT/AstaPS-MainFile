@@ -566,6 +566,11 @@ public final class QuestManager extends BasePlayerManager {
         this.queueEvent(QuestCond.QUEST_COND_QUEST_GLOBAL_VAR_EQUAL, variable, value);
         this.queueEvent(QuestCond.QUEST_COND_QUEST_GLOBAL_VAR_GREATER, variable, value);
         this.queueEvent(QuestCond.QUEST_COND_QUEST_GLOBAL_VAR_LESS, variable, value);
+        // 7.x finish conditions also watch quest global vars; before this they were never fired, so
+        // those steps could not complete. Handlers read the current value, not this payload.
+        this.queueEvent(QuestContent.QUEST_CONTENT_QUEST_GLOBAL_VAR_EQUAL, variable, value);
+        this.queueEvent(QuestContent.QUEST_CONTENT_QUEST_GLOBAL_VAR_NOT_EQUAL, variable, value);
+        this.queueEvent(QuestContent.QUEST_CONTENT_QUEST_GLOBAL_VAR_GREATER, variable, value);
         this.getPlayer().sendPacket(new PacketQuestGlobalVarNotify(getPlayer()));
     }
 

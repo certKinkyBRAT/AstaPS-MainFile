@@ -603,9 +603,7 @@ public class SceneScriptManager {
         gridPos =
                 new GridPosition((int) (position.getX() / width), (int) (position.getZ() / width), width);
 
-        Set<Integer> groups = map.getOrDefault(gridPos, new HashSet<>());
-        groups.add(group_id);
-        map.put(gridPos, groups);
+        map.computeIfAbsent(gridPos, ignored -> new HashSet<>()).add(group_id);
     }
 
     private static int getGadgetVisionLevel(int gadget_id) {

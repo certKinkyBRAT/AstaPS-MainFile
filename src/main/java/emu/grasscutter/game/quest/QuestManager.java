@@ -32,8 +32,7 @@ public final class QuestManager extends BasePlayerManager {
     @Getter private Int2ObjectMap<int[]> acceptProgressLists;
     @Getter private final List<Integer> loggedQuests;
 
-    private long lastHourCheck = 0;
-    private long lastDayCheck = 0;
+    private long lastTimeVarCheck = -1;
     private long lastGameTimeWindowHour = Long.MIN_VALUE;
     private transient long nextRangeCheckTime;
     private int lastReadySceneId;
@@ -428,7 +427,7 @@ public final class QuestManager extends BasePlayerManager {
         var world = this.getPlayer().getWorld();
         if (world == null) return;
 
-        this.checkTimeVars();
+        this.checkTimeVars(world.getTotalGameTimeMinutes());
         checkGameTimeWindow(world.getTotalGameTimeHours());
         long now = System.currentTimeMillis();
         var scene = this.getPlayer().getScene();
@@ -447,6 +446,43 @@ public final class QuestManager extends BasePlayerManager {
 
     public void retryPendingCompletionRewards() {
         for (var quest : this.getMainQuests().values()) quest.tryGrantCompletionReward();
+    }
+
+    public void onSceneReady(int sceneId) {
+        if (sceneId <= 0) return;
+        int previous = lastReadySceneId;
+        lastReadySceneId = sceneId;
+        if (previous == 0) {
+            int windriseTalk = WindriseTalkRecovery.completedTalk(getMainQuestById(311));
+            if (windriseTalk > 0) this.queueEvent(QuestContent.QUEST_CONTENT_COMPLETE_TALK, windriseTalk);
+        } else if (previous != sceneId) {
+            this.queueEvent(QuestContent.QUEST_CONTENT_LEAVE_SCENE, previous);
+        }
+    }
+
+    public void activateStepGivings(GameQuest quest) {
+        if (quest == null || quest.getState() != QuestState.QUEST_STATE_UNFINISHED
+                || quest.getQuestData() == null || quest.getQuestData().getFinishCond() == null) return;
+        for (var condition : quest.getQuestData().getFinishCond()) {
+            if (condition.getType() != QuestContent.QUEST_CONTENT_FINISH_ITEM_GIVING
+                    || condition.getParam() == null || condition.getParam().length == 0) continue;
+            this.ensureGivingActive(condition.getParam()[0]);
+        }
+    }
+
+    void ensureGivingActive(int givingId) {
+        if (GameData.getGivingDataMap().get(givingId) == null) return;
+        var givings = this.player.getPlayerProgress().getItemGivings();
+        var record = givings.get(givingId);
+        if (!needsActivation(record)) return;
+        if (record == null) givings.put(givingId, ItemGiveRecord.resolve(givingId));
+        else record.setFinished(false);
+        player.save();
+        this.sendGivingRecords();
+    }
+
+    static boolean needsActivation(ItemGiveRecord record) {
+        return record == null || record.isFinished();
     }
 
     void checkTimeVars(long currentMinute) {
@@ -853,7 +889,8 @@ public final class QuestManager extends BasePlayerManager {
     private static boolean recheckWithoutEventParams(QuestContent type) {
         return switch (type) {
             case QUEST_CONTENT_QUEST_STATE_EQUAL, QUEST_CONTENT_QUEST_STATE_NOT_EQUAL,
-                    QUEST_CONTENT_GAME_TIME_TICK, QUEST_CONTENT_UNLOCK_ANY_TRANS_POINT -> true;
+                    QUEST_CONTENT_GAME_TIME_TICK, QUEST_CONTENT_UNLOCK_ANY_TRANS_POINT,
+                    QUEST_CONTENT_FINISH_DUNGEON -> true;
             default -> emu.grasscutter.game.quest.content.ContentCurrentState.checkOnStart(type);
         };
     }

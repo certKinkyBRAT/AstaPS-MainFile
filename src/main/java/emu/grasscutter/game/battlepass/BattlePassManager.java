@@ -78,7 +78,7 @@ public class BattlePassManager extends BasePlayerDataManager {
             return;
         }
 
-        this.point += amount;
+        long total = (long) this.point + amount;
         if (isWeekly) this.cyclePoints += amount;
 
         int remainingLevels = Math.max(0, GameConstants.BATTLE_PASS_MAX_LEVEL - this.level);

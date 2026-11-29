@@ -9,8 +9,10 @@ import com.google.gson.Gson;
 import emu.grasscutter.data.excels.ItemData;
 import emu.grasscutter.data.excels.quest.QuestData;
 import emu.grasscutter.game.inventory.Inventory;
+import emu.grasscutter.game.inventory.GameItem;
 import emu.grasscutter.game.player.Player;
 import emu.grasscutter.game.quest.*;
+import emu.grasscutter.game.quest.enums.QuestContent;
 import emu.grasscutter.game.world.Position;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;

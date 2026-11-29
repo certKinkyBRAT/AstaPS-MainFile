@@ -43,7 +43,7 @@ public class EntityVehicle extends EntityBaseGadget {
 
     @Getter private final Player owner;
 
-    @Getter(onMethod_ = @Override)
+    @Getter
     private final Int2FloatMap fightProperties;
 
     @Getter private final int pointId;

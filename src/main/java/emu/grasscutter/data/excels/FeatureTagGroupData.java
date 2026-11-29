@@ -8,7 +8,7 @@ import lombok.Getter;
 @ResourceType(name = "FeatureTagGroupExcelConfigData.json")
 public final class FeatureTagGroupData extends GameResource {
     @SerializedName(value = "groupID", alternate = {"groupId"})
-    @Getter(onMethod_ = @Override)
+    @Getter
     private int id;
 
     @SerializedName(value = "tagIDs", alternate = {"tagIds"})

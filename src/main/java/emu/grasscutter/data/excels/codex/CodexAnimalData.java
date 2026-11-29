@@ -8,7 +8,7 @@ import lombok.Getter;
 @Getter
 public class CodexAnimalData extends GameResource {
     @SerializedName(value = "id", alternate = {"Id"})
-    @Getter(onMethod_ = @Override)
+    @Getter
     private int id;
 
     private String type;

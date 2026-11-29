@@ -36,7 +36,7 @@ import lombok.Getter;
 public class EntityClientGadget extends EntityBaseGadget {
     @Getter private final Player owner;
 
-    @Getter(onMethod_ = @Override)
+    @Getter
     public int gadgetId;
 
     @Getter private int ownerEntityId;
@@ -137,7 +137,7 @@ public class EntityClientGadget extends EntityBaseGadget {
      * builds its own pairs. It still has to be a map: an ability attached to one of these reads the
      * whole {@code FightProperty} set off its owner, and a null threw right through the action.
      */
-    @Getter(onMethod_ = @Override, lazy = true)
+    @Getter(lazy = true)
     private final Int2FloatMap fightProperties = new Int2FloatOpenHashMap();
 
     @Override

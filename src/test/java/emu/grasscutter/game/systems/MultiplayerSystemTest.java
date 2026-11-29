@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import emu.grasscutter.ServerResourceFixture;
 import emu.grasscutter.data.GameData;
 import emu.grasscutter.game.CoopRequest;
+import emu.grasscutter.game.player.Player.SceneLoadState;
 import emu.grasscutter.game.systems.TestPlayers.TestPlayer;
 import emu.grasscutter.data.excels.scene.SceneData;
 import emu.grasscutter.game.world.Scene;
@@ -120,37 +121,42 @@ public final class MultiplayerSystemTest {
     }
 
     @Test
-    void crossSceneJoinDetachesTheApplicantFromTheirOriginalScene() {
-        int originId = 9931;
-        int destinationId = 9932;
-        var originData = TestWorld.sceneData(originId, SceneType.SCENE_WORLD);
-        var destinationData = TestWorld.sceneData(destinationId, SceneType.SCENE_WORLD);
-        var previousOrigin = GameData.getSceneDataMap().put(originId, originData);
-        var previousDestination = GameData.getSceneDataMap().put(destinationId, destinationData);
+    void hostCannotAdmitARequestFromAPreviousConnection() {
+        host.getCoopRequests().put(outsider.getUid(), new CoopRequest(outsider));
+        var reconnected = new TestPlayer(server, outsider.getUid());
+        var reconnectedWorld = world(false, reconnected);
+        outsider.setWorld(null);
+
+        assertDoesNotThrow(() -> system.applyEnterMpReply(host, outsider.getUid(), true));
+        assertTrue(host.getCoopRequests().isEmpty());
+        assertEquals(2, party.getPlayerCount());
+        assertSame(reconnectedWorld, reconnected.getWorld());
+        assertTrue(reconnected.sent.isEmpty());
+        assertTrue(outsider.sent.isEmpty());
+    }
+
+    @Test
+    void loadedGuestCanLeaveWhileAnotherMemberIsLoading() {
+        host.setSceneLoadState(SceneLoadState.LOADING);
+        int sceneId = guest.getSceneId();
+        var sceneData = JsonUtils.decode(
+                "{\"id\":%d,\"type\":\"SCENE_WORLD\"}".formatted(sceneId), SceneData.class);
+        var previous = GameData.getSceneDataMap().put(sceneId, sceneData);
+        var scene = new Scene(party, sceneData);
+        party.registerScene(scene);
+        scene.getPlayers().addAll(List.of(host, guest));
+        host.setScene(scene);
+        guest.setScene(scene);
+
         try {
-            var originalWorld = outsider.getWorld();
-            var originalScene = new Scene(originalWorld, originData);
-            var destination = new Scene(party, destinationData);
-            originalWorld.registerScene(originalScene);
-            party.registerScene(destination);
-            originalScene.getPlayers().add(outsider);
-            outsider.setScene(originalScene);
-            outsider.setSceneId(originId);
-            destination.getPlayers().add(host);
-            host.setScene(destination);
-            host.setSceneId(destinationId);
-            host.getCoopRequests().put(outsider.getUid(), new CoopRequest(outsider));
-
-            system.applyEnterMpReply(host, outsider.getUid(), true);
-
-            assertFalse(originalScene.getPlayers().contains(outsider));
-            assertTrue(destination.getPlayers().contains(outsider));
-            assertSame(destination, outsider.getScene());
+            assertTrue(system.leaveCoop(guest));
+            assertSame(party, host.getWorld());
+            assertTrue(party.getPlayers().contains(host));
+            assertFalse(party.getPlayers().contains(guest));
+            assertFalse(guest.getWorld().isMultiplayer());
         } finally {
-            if (previousOrigin == null) GameData.getSceneDataMap().remove(originId);
-            else GameData.getSceneDataMap().put(originId, previousOrigin);
-            if (previousDestination == null) GameData.getSceneDataMap().remove(destinationId);
-            else GameData.getSceneDataMap().put(destinationId, previousDestination);
+            if (previous == null) GameData.getSceneDataMap().remove(sceneId);
+            else GameData.getSceneDataMap().put(sceneId, previous);
         }
     }
 

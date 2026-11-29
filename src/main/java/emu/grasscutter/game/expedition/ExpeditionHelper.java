@@ -27,39 +27,19 @@ public final class ExpeditionHelper {
         return changed;
     }
 
-    /**
-     * Missing reward schedules retain the existing empty payout. A configured reward that
-     * cannot be built remains pending so the player can claim it after the data is corrected.
-     */
-    public static Optional<List<GameItem>> rollRewards(Player player, ExpeditionInfo expInfo) {
-        List<GameItem> items = new ArrayList<>();
-        if (player == null || expInfo == null) {
-            return Optional.empty();
+    public static List<GameItem> rollRewards(Player player, ExpeditionInfo expInfo) {
+        if (player == null || expInfo == null) return List.of();
+        var server = player.getServer();
+        var overrides = server.getExpeditionSystem().getExpeditionRewardDataList()
+                .getOrDefault(expInfo.getExpId(), List.of());
+        var configured = overrides.stream()
+                .filter(row -> row.getHourTime() == expInfo.getHourTime()).toList();
+        if (!configured.isEmpty()) {
+            return configured.stream().flatMap(row -> row.getRewards().stream()).toList();
         }
-        List<ExpeditionRewardDataList> lists =
-                player
-                        .getServer()
-                        .getExpeditionSystem()
-                        .getExpeditionRewardDataList()
-                        .get(expInfo.getExpId());
-        if (lists == null) {
-            return Optional.of(items);
-        }
-        for (var list : lists) {
-            if (list.getHourTime() != expInfo.getHourTime()) {
-                continue;
-            }
-            var rewards = list.getExpeditionRewardData();
-            if (rewards == null || rewards.stream().anyMatch(
-                    reward -> reward == null
-                            || reward.getMinCount() <= 0
-                            || reward.getMaxCount() < reward.getMinCount()
-                            || !GameData.getItemDataMap().containsKey(reward.getItemId()))) {
-                return Optional.empty();
-            }
-            items.addAll(list.getRewards());
-        }
-        return Optional.of(items);
+        var spot = GameData.getExpeditionDataMap().get(expInfo.getExpId());
+        int root = spot == null ? 0 : spot.rewardDropId(expInfo.getHourTime());
+        return root <= 0 ? List.of() : server.getDropSystem().rollNativeExpeditionReward(root);
     }
 
     /** All expedition spot IDs from ExpeditionDataExcel (cities 1–8). */

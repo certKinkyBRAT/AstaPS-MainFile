@@ -62,8 +62,8 @@ public final class DungeonManager {
     private final Set<Integer> activeDungeonWayPoints = new HashSet<>();
     private final CompletableFuture<Void> domainPreparation = new CompletableFuture<>();
     private boolean ended = false;
-    private volatile int newestWayPoint = 0;
-    @Getter private int startSceneTime = 0;
+    private int newestWayPoint = 0;
+    private volatile int startSceneTime = -1;
     @Setter @Getter private boolean towerDungeon = false;
 
     DungeonTrialTeam trialTeam = null;
@@ -96,9 +96,20 @@ public final class DungeonManager {
         if (isEnded()) {
             return;
         }
+        int runStart = startSceneTime;
+        int elapsedSeconds = -1;
         for (int i = 0; i < passConfigData.getConds().size(); i++) {
             var cond = passConfigData.getConds().get(i);
-            if (conditionType == cond.getCondType()) {
+            if (cond.getCondType() == DungeonPassConditionType.DUNGEON_COND_IN_TIME) {
+                if (runStart < 0) continue;
+                if (elapsedSeconds < 0) {
+                    elapsedSeconds = Math.max(0, scene.getSceneTimeSeconds() - runStart);
+                }
+                // A previous in-time result must expire before a late objective is accepted.
+                finishedConditions[i] =
+                        scene.getWorld().getServer().getDungeonSystem().triggerCondition(cond, elapsedSeconds)
+                                ? 1 : 0;
+            } else if (conditionType == cond.getCondType()) {
                 if (getScene().getWorld().getServer().getDungeonSystem().triggerCondition(cond, params)) {
                     finishedConditions[i] = 1;
                 }
@@ -331,26 +342,23 @@ public final class DungeonManager {
         this.trialTeam = null;
     }
 
-    public void onPlayerLoaded(Player player) {
-        // The scene clock takes the scene monitor. Read it before taking the run monitor.
+    public void startDungeon() {
         int sceneTime = scene.getSceneTimeSeconds();
         synchronized (this) {
-            if (isEnded() || player.getScene() != scene || scene.getDungeonManager() != this
-                    || player.getSceneLoadState() != SceneLoadState.LOADED
-                    || !scene.getPlayers().contains(player)) return;
-
-            int enterToken = player.getEnterSceneToken();
-            if (Objects.equals(loadedEntryTokens.put(player.getUid(), enterToken), enterToken)) {
-                return;
-            }
-            if (!started) {
-                startSceneTime = sceneTime;
-                started = true;
-            }
+            if (this.startSceneTime < 0) this.startSceneTime = sceneTime;
         }
+        scene
+                .getPlayers()
+                .forEach(
+                        p -> {
+                            p.getQuestManager()
+                                    .queueEvent(QuestContent.QUEST_CONTENT_ENTER_DUNGEON, dungeonData.getId());
+                            applyTrialTeam(p);
+                        });
+    }
 
-        player.getQuestManager().queueEvent(QuestContent.QUEST_CONTENT_ENTER_DUNGEON, dungeonData.getId());
-        applyTrialTeam(player);
+    public int getStartSceneTime() {
+        return Math.max(0, startSceneTime);
     }
 
     public void finishDungeon() {
@@ -460,9 +468,8 @@ public final class DungeonManager {
         this.rewardedPlayers.clear();
         this.claimRunIdentity.restart();
         Arrays.fill(finishedConditions, 0);
-        this.started = false;
-        this.startSceneTime = 0;
-        this.loadedEntryTokens.clear();
+        this.ended = false;
+        this.startSceneTime = -1;
         this.activeDungeonWayPoints.clear();
         this.ended.set(false);
     }

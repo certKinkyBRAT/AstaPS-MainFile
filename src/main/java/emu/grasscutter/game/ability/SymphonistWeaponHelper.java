@@ -86,7 +86,7 @@ public final class SymphonistWeaponHelper {
         Grasscutter.getLogger().info("[Symphonist] heal buff ATK%={} dura={}s targets={}", Float.valueOf(f), n, hashSet.size());
     }
 
-    public static void onAfterRecalc(Avatar avatar) {
+    public static void onAfterRecalc(Avatar avatar, boolean notify) {
         if (avatar == null) {
             return;
         }
@@ -96,6 +96,7 @@ public final class SymphonistWeaponHelper {
         }
         avatar.addFightProperty(FightProperty.FIGHT_PROP_ATTACK_PERCENT, f.floatValue());
         SymphonistWeaponHelper.recomputeCurAttack(avatar);
+        if (!notify) return;
         Player player = avatar.getPlayer();
         EntityAvatar entityAvatar = SymphonistWeaponHelper.findEntity(player, avatar.getGuid());
         if (entityAvatar != null) {

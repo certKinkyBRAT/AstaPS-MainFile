@@ -12,6 +12,7 @@ import emu.grasscutter.server.packet.send.PacketEntityFightPropUpdateNotify;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -29,6 +30,11 @@ import java.util.concurrent.ConcurrentHashMap;
  * across at a constant fraction of max, so gaining or losing a ratio never heals or kills.
  */
 public final class AbilityMaxHpRatioHelper {
+    // Hymn's stack handlers select exactly one tier for the wielder.
+    private static final Set<String> HYMN_TIERS = Set.of(
+            "Weapon_Bludnye_Buff_Weak1", "Weapon_Bludnye_Buff_Weak2", "Weapon_Bludnye_Buff_Weak3",
+            "Weapon_Bludnye_Buff_Strong1", "Weapon_Bludnye_Buff_Strong2", "Weapon_Bludnye_Buff_Strong3");
+
     /** entityId -> (modifier name -> live entry). */
     private static final Map<Integer, Map<String, Entry>> ACTIVE = new ConcurrentHashMap<>();
 
@@ -72,8 +78,14 @@ public final class AbilityMaxHpRatioHelper {
         if (entry.ratio() == 0f) {
             return;
         }
-        ACTIVE.computeIfAbsent(entity.getId(), k -> new ConcurrentHashMap<>()).put(modifierName, entry);
-        refresh(entity);
+        boolean hymn = HYMN_TIERS.contains(modifierName);
+        ACTIVE.compute(entity.getId(), (id, active) -> {
+            var live = active == null ? new ConcurrentHashMap<String, Entry>() : active;
+            if (hymn) live.keySet().removeIf(name -> HYMN_TIERS.contains(name) && !name.equals(modifierName));
+            live.put(modifierName, entry);
+            return live;
+        });
+        refresh(entity, hymn);
     }
 
     public static void onModifierRemoved(Ability ability, String modifierName, GameEntity entity) {
@@ -87,7 +99,7 @@ public final class AbilityMaxHpRatioHelper {
         if (live.isEmpty()) {
             ACTIVE.remove(entity.getId());
         }
-        refresh(entity);
+        refresh(entity, HYMN_TIERS.contains(modifierName));
     }
 
     /**
@@ -111,7 +123,7 @@ public final class AbilityMaxHpRatioHelper {
             }
         }
         if (changed) {
-            refresh(ability.getOwner());
+            refresh(ability.getOwner(), "Weapon_Catalyst_Bludnye".equals(ability.getData().abilityName));
         }
     }
 
@@ -138,14 +150,18 @@ public final class AbilityMaxHpRatioHelper {
         }
     }
 
-    private static void refresh(GameEntity entity) {
+    private static void refresh(GameEntity entity, boolean hymn) {
         if (Boolean.TRUE.equals(IN_APPLY.get())) {
             return;
         }
         try {
             if (entity instanceof EntityAvatar avatarEntity && avatarEntity.getAvatar() != null) {
                 // A stat modifier changes numbers, so there is no need to resend the client ability block.
-                avatarEntity.getAvatar().recalcStats();
+                if (hymn) {
+                    avatarEntity.getAvatar().recalcHpRatioStats();
+                } else {
+                    avatarEntity.getAvatar().recalcStats();
+                }
             } else {
                 applyToEntity(entity, totalRatio(entity));
             }

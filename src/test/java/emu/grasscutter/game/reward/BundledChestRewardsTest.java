@@ -141,7 +141,7 @@ class BundledChestRewardsTest {
         var loot = loot();
         var css = CssRewards.parse(chestCss(), items(), loot);
         String[] kinds = {"common", "exquisite", "precious", "luxurious"};
-        int[] base = {2, 5, 10, 10}, low = {0, 2, 5, 10};
+        int[] base = {8000, 12800, 16000, 16000}, low = {4800, 8000, 12800, 16000};
         for (int k = 0; k < kinds.length; k++) {
             assertEquals(base[k], css.resolveIds("chest", Map.of("type", "normal", "grade", kinds[k]))
                     .items().get(201).intValue());

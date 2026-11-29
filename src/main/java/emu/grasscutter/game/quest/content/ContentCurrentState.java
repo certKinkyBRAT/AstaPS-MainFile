@@ -7,7 +7,6 @@ import emu.grasscutter.data.excels.quest.QuestData;
 import emu.grasscutter.game.quest.*;
 import emu.grasscutter.game.quest.enums.QuestContent;
 import emu.grasscutter.game.world.Position;
-import emu.grasscutter.game.world.SceneDummyPoints;
 
 import java.util.Arrays;
 import java.util.regex.Pattern;
@@ -21,7 +20,6 @@ import java.util.regex.Pattern;
             QUEST_CONTENT_ITEM_NUM_EQUAL,
             QUEST_CONTENT_ITEM_NUM_GREATER,
             QUEST_CONTENT_ITEM_NUM_LESS,
-            QUEST_CONTENT_CITY_LEVEL_UP,
             QUEST_CONTENT_PRESENT_AT_SPECIFIC_SCENE,
             QUEST_CONTENT_LEAVE_SCENE_RANGE,
             QUEST_CONTENT_PARENT_QUEST_STATE_EQUAL,
@@ -29,7 +27,6 @@ import java.util.regex.Pattern;
             QUEST_CONTENT_NOT_UNLOCKED_RECIPE
         })
 public final class ContentCurrentState extends BaseContent {
-    private static final SceneDummyPoints SCENE_DUMMY_POINTS = new SceneDummyPoints();
     private static final Pattern POINT =
             Pattern.compile("\\[(\\d+)_[^:]+:([^,]+),([^,]+),([^,\\]]+)(?:,[^\\]]*)?\\]");
 
@@ -72,12 +69,6 @@ public final class ContentCurrentState extends BaseContent {
                     QUEST_CONTENT_ITEM_NUM_GREATER,
                     QUEST_CONTENT_ITEM_NUM_LESS ->
                     compare(type, player.getInventory().getItemCountById(expected[0]), expected[1]);
-            case QUEST_CONTENT_CITY_LEVEL_UP -> {
-                if (expected[0] <= 0 || expected[1] <= 0) yield false;
-                var cities = player.getCityInfoData();
-                var city = cities == null ? null : cities.get(expected[0]);
-                yield city != null && city.getLevel() >= expected[1];
-            }
             case QUEST_CONTENT_PRESENT_AT_SPECIFIC_SCENE ->
                     player.getScene() != null && player.getScene().getId() == expected[0];
             case QUEST_CONTENT_PARENT_QUEST_STATE_EQUAL -> {
@@ -86,9 +77,12 @@ public final class ContentCurrentState extends BaseContent {
             }
             case QUEST_CONTENT_LEAVE_SCENE_RANGE -> {
                 var scene = player.getScene();
-                if (scene == null || scene.getId() != expected[0] || expected[1] < 0) yield false;
                 var center = parsePoint(condition.getParamStr(), expected[0]);
-                yield center != null && player.getPosition().computeDistance(center) > expected[1];
+                yield scene != null
+                        && scene.getId() == expected[0]
+                        && expected[1] >= 0
+                        && center != null
+                        && player.getPosition().computeDistance(center) > expected[1];
             }
             default -> false;
         };
@@ -116,7 +110,6 @@ public final class ContentCurrentState extends BaseContent {
                     QUEST_CONTENT_ITEM_NUM_EQUAL,
                     QUEST_CONTENT_ITEM_NUM_GREATER,
                     QUEST_CONTENT_ITEM_NUM_LESS,
-                    QUEST_CONTENT_CITY_LEVEL_UP,
                     QUEST_CONTENT_PRESENT_AT_SPECIFIC_SCENE,
                     QUEST_CONTENT_PARENT_QUEST_STATE_EQUAL,
                     QUEST_CONTENT_UNLOCKED_RECIPE,
@@ -141,11 +134,8 @@ public final class ContentCurrentState extends BaseContent {
     }
 
     static Position parsePoint(String spec, int sceneId) {
-        if (spec == null || spec.isBlank()) return null;
-        var point = spec.trim();
-        if (!point.startsWith("[")) return SCENE_DUMMY_POINTS.resolve(sceneId, point);
-
-        var match = POINT.matcher(point);
+        if (spec == null) return null;
+        var match = POINT.matcher(spec.trim());
         if (!match.matches()) return null;
         try {
             if (Integer.parseInt(match.group(1)) != sceneId) return null;

@@ -8,7 +8,7 @@ import lombok.Getter;
 @ResourceType(name = "GadgetExcelConfigData.json")
 @Getter
 public final class GadgetData extends GameResource {
-    @Getter
+    @Getter(onMethod_ = @Override)
     private int id;
 
     private EntityType type;

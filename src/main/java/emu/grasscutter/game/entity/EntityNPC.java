@@ -9,10 +9,10 @@ import it.unimi.dsi.fastutil.ints.Int2FloatOpenHashMap;
 import lombok.Getter;
 
 public class EntityNPC extends GameEntity {
-    @Getter
+    @Getter(onMethod_ = @Override)
     private final Position position;
 
-    @Getter
+    @Getter(onMethod_ = @Override)
     private final Position rotation;
 
     private final SceneNPC metaNpc;

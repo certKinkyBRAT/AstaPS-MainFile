@@ -8,7 +8,7 @@ import lombok.Getter;
 
 @ResourceType(name = "ReliquaryLevelExcelConfigData.json")
 public class ReliquaryLevelData extends GameResource {
-    @Getter
+    @Getter(onMethod_ = @Override)
     private int id;
 
     private Int2FloatMap propMap;

@@ -12,7 +12,7 @@ import lombok.Getter;
         loadPriority = LoadPriority.LOW)
 @Getter
 public class CookRecipeData extends GameResource {
-    @Getter
+    @Getter(onMethod_ = @Override)
     private int id;
 
     private int rankLevel;

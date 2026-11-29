@@ -10,7 +10,7 @@ import lombok.experimental.FieldDefaults;
 @Getter
 @FieldDefaults(level = AccessLevel.PRIVATE)
 public final class MapLayerFloorData extends GameResource {
-    @Getter
+    @Getter(onMethod_ = @Override)
     int id;
 
     int IHIJBINKPAI;

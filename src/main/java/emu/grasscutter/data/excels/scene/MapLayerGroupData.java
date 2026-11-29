@@ -8,7 +8,7 @@ import lombok.Getter;
 @ResourceType(name = "MapLayerGroupExcelConfigData.json")
 @Getter
 public final class MapLayerGroupData extends GameResource {
-    @Getter
+    @Getter(onMethod_ = @Override)
     private int id;
 
     @SerializedName("KIBILDMLEPI")

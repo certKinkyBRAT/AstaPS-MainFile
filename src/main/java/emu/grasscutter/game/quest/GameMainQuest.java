@@ -24,8 +24,6 @@ import org.bson.types.ObjectId;
 
 @Entity(value = "quests", useDiscriminator = false)
 public class GameMainQuest {
-    // Current quest resources use variable indexes through slot 19.
-    private static final int AUTHORED_QUEST_VAR_SLOTS = 20;
     @Id private ObjectId id;
     @Indexed @Getter private int ownerUid;
     @Transient @Getter private Player owner;
@@ -63,7 +61,7 @@ public class GameMainQuest {
         this.parentQuestId = parentQuestId;
         this.childQuests = new HashMap<>();
         this.talks = new HashMap<>();
-        // Keep the original five-slot shape until a quest uses an extended slot.
+        // official server always has a list of 5 questVars, with default value 0
         this.questVars = new int[] {0, 0, 0, 0, 0};
         this.timeVar =
                 new long[] {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1}; // theoretically max is 10 here
@@ -104,27 +102,11 @@ public class GameMainQuest {
     }
 
     public int getQuestVar(int i) {
-        if (!hasQuestVarSlot(i)) throw new IndexOutOfBoundsException(i);
-        var vars = getQuestVars();
-        return vars != null && i < vars.length ? vars[i] : 0;
-    }
-
-    public boolean hasQuestVarSlot(int i) {
-        var vars = getQuestVars();
-        return i >= 0 && (i < AUTHORED_QUEST_VAR_SLOTS || (vars != null && i < vars.length));
-    }
-
-    private void expandQuestVarSlots(int i) {
-        if (questVars == null) {
-            questVars = new int[Math.max(5, i + 1)];
-        } else if (i >= questVars.length) {
-            questVars = Arrays.copyOf(questVars, i + 1);
-        }
+        return questVars[i];
     }
 
     public void setQuestVar(int i, int value) {
-        int previousValue = getQuestVar(i);
-        expandQuestVarSlots(i);
+        int previousValue = this.questVars[i];
         this.questVars[i] = value;
         Grasscutter.getLogger()
                 .debug("questVar {} value changed from {} to {}", i, previousValue, value);
@@ -133,8 +115,7 @@ public class GameMainQuest {
     }
 
     public void incQuestVar(int i, int inc) {
-        int previousValue = getQuestVar(i);
-        expandQuestVarSlots(i);
+        int previousValue = this.questVars[i];
         this.questVars[i] += inc;
         Grasscutter.getLogger()
                 .debug(
@@ -144,8 +125,7 @@ public class GameMainQuest {
     }
 
     public void decQuestVar(int i, int dec) {
-        int previousValue = getQuestVar(i);
-        expandQuestVarSlots(i);
+        int previousValue = this.questVars[i];
         this.questVars[i] -= dec;
         Grasscutter.getLogger()
                 .debug(
@@ -155,8 +135,7 @@ public class GameMainQuest {
     }
 
     public void randomQuestVar(int i, int low, int high) {
-        int previousValue = getQuestVar(i);
-        expandQuestVarSlots(i);
+        int previousValue = this.questVars[i];
         this.questVars[i] = Utils.random.nextInt(low, high);
         Grasscutter.getLogger()
                 .debug("questVar {} value randomized from {} to {}", i, previousValue, this.questVars[i]);
@@ -165,7 +144,7 @@ public class GameMainQuest {
     }
 
     public void triggerQuestVarAction(int index, int value) {
-        var questManager = this.getOwner().getQuestManager();
+        var questManager = this.getQuestManager();
         questManager.queueEvent(QuestCond.QUEST_COND_QUEST_VAR_EQUAL, index, value);
         questManager.queueEvent(QuestCond.QUEST_COND_QUEST_VAR_GREATER, index, value);
         questManager.queueEvent(QuestCond.QUEST_COND_QUEST_VAR_LESS, index, value);
@@ -581,17 +560,9 @@ public class GameMainQuest {
     public void checkProgress() {
         for (var quest : getChildQuests().values()) {
             if (quest.getState() == QuestState.QUEST_STATE_UNFINISHED) {
-                getOwner().getQuestManager().checkQuestAlreadyFulfilled(quest);
+                questManager.checkQuestAlreadyFulfilled(quest);
             }
         }
-    }
-
-    public synchronized boolean rememberRegisteredGroup(QuestGroupSuite suite) {
-        if (questGroupSuites == null) questGroupSuites = new ArrayList<>();
-        // Preserve any suite chosen by a previous explicit refresh.
-        if (questGroupSuites.stream().anyMatch(entry -> entry.getScene() == suite.getScene()
-                && entry.getGroup() == suite.getGroup())) return false;
-        return questGroupSuites.add(suite);
     }
 
     public void tryFailSubQuests(QuestContent condType, String paramStr, int... params) {

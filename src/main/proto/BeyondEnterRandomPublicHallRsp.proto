@@ -1,6 +1,0 @@
-syntax = "proto3";
-option java_package = "emu.grasscutter.net.proto";
-// 7.2 DJEBHMLCFID, CmdId 20436.
-message BeyondEnterRandomPublicHallRsp {
-  int32 retcode = 2;
-}

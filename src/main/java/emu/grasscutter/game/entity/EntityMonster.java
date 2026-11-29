@@ -38,13 +38,13 @@ import javax.annotation.Nullable;
 import lombok.*;
 
 public class EntityMonster extends GameEntity {
-    @Getter
+    @Getter(onMethod_ = @Override)
     private final Int2FloatOpenHashMap fightProperties;
 
-    @Getter
+    @Getter(onMethod_ = @Override)
     private final Position position;
 
-    @Getter
+    @Getter(onMethod_ = @Override)
     private final Position rotation;
 
     @Getter private final MonsterData monsterData;

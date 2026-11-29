@@ -8,7 +8,7 @@ import java.util.*;
 
 @ResourceType(name = "OpenStateConfigData.json", loadPriority = ResourceType.LoadPriority.HIGHEST)
 public class OpenStateData extends GameResource {
-    @Getter
+    @Getter(onMethod_ = @Override)
     private int id;
     @Getter
     private boolean defaultState;

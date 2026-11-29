@@ -131,8 +131,7 @@ public class ChatSystem implements ChatSystemHandler {
         // Fetch the new target.
         if (!GameConstants.isServerBotUid(targetUid)) {
             targetUid = event.getTargetUid();
-            target = getServer().getPlayerByUid(targetUid);
-            if (target == null) return;
+            if (targetUid == -1) return;
         }
 
         // Fetch the new message.
@@ -160,7 +159,7 @@ public class ChatSystem implements ChatSystemHandler {
         // Check if command
         var isCommand = tryInvokeCommand(player, target, message);
 
-        if (target != null && target != player && !isCommand) {
+        if (target != null && !isCommand) {
             target.sendPacket(packet);
             this.putInHistory(targetUid, player.getUid(), packet.getChatInfo());
         }
@@ -181,8 +180,7 @@ public class ChatSystem implements ChatSystemHandler {
         // Fetch the new target.
         if (!GameConstants.isServerBotUid(targetUid)) {
             targetUid = event.getTargetUid();
-            target = getServer().getPlayerByUid(targetUid);
-            if (target == null) return;
+            if (targetUid == -1) return;
         }
         // Fetch the new emote.
         emote = event.getMessageAsInt();
@@ -195,7 +193,7 @@ public class ChatSystem implements ChatSystemHandler {
         player.sendPacket(packet);
         this.putInHistory(player.getUid(), targetUid, packet.getChatInfo());
 
-        if (target != null && target != player) {
+        if (target != null) {
             target.sendPacket(packet);
             this.putInHistory(targetUid, player.getUid(), packet.getChatInfo());
         }

@@ -11,7 +11,7 @@ import lombok.Getter;
         loadPriority = LoadPriority.HIGHEST)
 @Getter
 public class ForgeData extends GameResource {
-    @Getter
+    @Getter(onMethod_ = @Override)
     private int id;
 
     private int playerLevel;

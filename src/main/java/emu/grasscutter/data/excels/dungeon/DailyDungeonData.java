@@ -10,7 +10,7 @@ public class DailyDungeonData extends GameResource {
     private static final int[] empty = new int[0];
     private final Int2ObjectMap<int[]> map;
 
-    @Getter
+    @Getter(onMethod_ = @Override)
     private int id;
 
     private int[] monday;

@@ -8,10 +8,7 @@ import emu.grasscutter.data.GameData;
 import emu.grasscutter.data.excels.tower.TowerFloorData;
 import emu.grasscutter.data.excels.tower.TowerLevelData;
 import emu.grasscutter.game.dungeons.*;
-import emu.grasscutter.game.inventory.GameItem;
-import emu.grasscutter.game.inventory.InventoryGrantBuilder;
 import emu.grasscutter.game.player.*;
-import emu.grasscutter.game.props.ActionReason;
 import emu.grasscutter.game.props.FightProperty;
 import emu.grasscutter.game.world.Position;
 import emu.grasscutter.net.proto.PropChangeReasonOuterClass.PropChangeReason;
@@ -1058,7 +1055,7 @@ public class TowerManager extends BasePlayerManager {
      * Claim every unpaid 3/6/9-star chest the player has earned on this floor. One client click is
      * expected to drain all pending tiers; {@code floorStarRewardProgress} is the claim cursor.
      */
-    public synchronized boolean claimFloorStarReward(int floorId) {
+    public boolean claimFloorStarReward(int floorId) {
         var record = getRecordMap().get(floorId);
         if (record == null) {
             Grasscutter.getLogger().warn("Tower claim stars: no record floor={}", floorId);
@@ -1082,7 +1079,7 @@ public class TowerManager extends BasePlayerManager {
         }
 
         var schedule = player.getServer().getTowerSystem().getCurrentTowerScheduleData();
-        var totals = new LinkedHashMap<Integer, Integer>();
+        var items = new ArrayList<emu.grasscutter.game.inventory.GameItem>();
         int progress = claimed;
         while (progress + 3 <= 9 && stars >= progress + 3) {
             int tier = progress + 3;
@@ -1098,17 +1095,10 @@ public class TowerManager extends BasePlayerManager {
                         .warn("Tower claim stars: missing RewardExcel id={}", rewardId);
                 break;
             }
-            boolean hasRewardItems = false;
             for (var param : reward.getRewardItemList()) {
                 if (param == null || param.getId() <= 0 || param.getCount() <= 0) continue;
-                try {
-                    totals.merge(param.getId(), param.getCount(), Math::addExact);
-                } catch (ArithmeticException invalidCount) {
-                    return false;
-                }
-                hasRewardItems = true;
+                items.add(new emu.grasscutter.game.inventory.GameItem(param.getId(), param.getCount()));
             }
-            if (!hasRewardItems) break;
             progress = tier;
             Grasscutter.getLogger()
                     .info(
@@ -1121,19 +1111,17 @@ public class TowerManager extends BasePlayerManager {
 
         if (progress == claimed) return false;
 
-        var grant = new ArrayList<GameItem>();
-        try {
-            for (var entry : totals.entrySet()) {
-                grant.addAll(InventoryGrantBuilder.create(
-                        GameData.getItemDataMap().get(entry.getKey()), entry.getValue(), 1));
+        if (!items.isEmpty()) {
+            // Merge stacks so the obtain popup shows totals (e.g. 150 primogems) not three tiny bursts.
+            var merged = new java.util.LinkedHashMap<Integer, Integer>();
+            for (var item : items) {
+                merged.merge(item.getItemId(), item.getCount(), Integer::sum);
             }
-        } catch (IllegalArgumentException invalidReward) {
-            return false;
+            var grant = new ArrayList<emu.grasscutter.game.inventory.GameItem>();
+            merged.forEach((id, count) -> grant.add(new emu.grasscutter.game.inventory.GameItem(id, count)));
+            player.getInventory()
+                    .addItems(grant, emu.grasscutter.game.props.ActionReason.TowerFloorStarReward);
         }
-        if (!player.getInventory().addItems(grant, ActionReason.TowerFloorStarReward).allAccepted()) {
-            return false;
-        }
-
         record.setFloorStarRewardProgress(progress);
         player.save();
         return true;

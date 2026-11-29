@@ -27,7 +27,7 @@ public class MonsterData extends GameResource {
                     FightProperty.FIGHT_PROP_ROCK_SUB_HURT,
                     FightProperty.FIGHT_PROP_ICE_SUB_HURT);
 
-    @Getter
+    @Getter(onMethod_ = @Override)
     private int id;
 
     private String monsterName;

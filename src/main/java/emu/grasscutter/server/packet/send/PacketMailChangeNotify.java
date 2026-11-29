@@ -38,8 +38,6 @@ public class PacketMailChangeNotify extends BasePacket {
 
         if (mailList != null) {
             for (Mail message : mailList) {
-                int clientId = player.getMailHandler().getClientMailId(message);
-                if (clientId <= 0) continue;
                 var mailTextContent = MailTextContent.newBuilder();
                 mailTextContent.setTitle(message.mailContent.title);
                 mailTextContent.setContent(message.mailContent.content);
@@ -58,7 +56,7 @@ public class PacketMailChangeNotify extends BasePacket {
                 }
 
                 var mailData = MailData.newBuilder();
-                mailData.setMailId(clientId);
+                mailData.setMailId(player.getMailHandler().toClientMailId(player.getMailId(message)));
                 mailData.setMailTextContent(mailTextContent.build());
                 mailData.addAllItemList(mailItems);
                 mailData.setSendTime((int) message.sendTime);

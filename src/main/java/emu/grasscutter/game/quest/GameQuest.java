@@ -222,12 +222,20 @@ public class GameQuest {
         }
 
         if (questData.getFinishCond() != null && questData.getFinishCond().size() != 0) {
-            questData.getFinishCond().forEach(this::resetConditionProgress);
+            for (var condition : questData.getFinishCond()) {
+                if (condition.getType() == QuestContent.QUEST_CONTENT_LUA_NOTIFY) {
+                    this.getOwner().getPlayerProgress().resetCurrentProgress(condition.getParamStr());
+                }
+            }
             this.finishProgressList = new int[questData.getFinishCond().size()];
         }
 
         if (questData.getFailCond() != null && questData.getFailCond().size() != 0) {
-            questData.getFailCond().forEach(this::resetConditionProgress);
+            for (var condition : questData.getFailCond()) {
+                if (condition.getType() == QuestContent.QUEST_CONTENT_LUA_NOTIFY) {
+                    this.getOwner().getPlayerProgress().resetCurrentProgress(condition.getParamStr());
+                }
+            }
             this.failProgressList = new int[questData.getFailCond().size()];
         }
 
@@ -248,17 +256,6 @@ public class GameQuest {
         }
         save();
         return true;
-    }
-
-    private void resetConditionProgress(QuestData.QuestContentCondition condition) {
-        if (condition.getType() == QuestContent.QUEST_CONTENT_LUA_NOTIFY) {
-            getOwner().getPlayerProgress().resetCurrentProgress(condition.getParamStr());
-        } else if (condition.getType() == QuestContent.QUEST_CONTENT_ADD_QUEST_PROGRESS) {
-            var params = condition.getParam();
-            if (params != null && params.length > 0 && params[0] > 0) {
-                getOwner().getPlayerProgress().resetCurrentProgress(String.valueOf(params[0]));
-            }
-        }
     }
 
     public void finish() {

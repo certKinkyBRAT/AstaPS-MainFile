@@ -1,11 +1,12 @@
 package emu.grasscutter.server.packet.send;
 
-import emu.grasscutter.game.ability.NatsaurusVehicleHelper;
 import emu.grasscutter.game.entity.*;
 import emu.grasscutter.game.player.Player;
 import emu.grasscutter.game.world.Position;
 import emu.grasscutter.net.packet.*;
 import emu.grasscutter.net.proto.CreateVehicleRspOuterClass.CreateVehicleRsp;
+import emu.grasscutter.net.proto.VehicleInteractTypeOuterClass;
+import emu.grasscutter.net.proto.VehicleMemberOuterClass.VehicleMember;
 import java.util.List;
 
 public class PacketCreateVehicleRsp extends BasePacket {
@@ -28,8 +29,22 @@ public class PacketCreateVehicleRsp extends BasePacket {
         previousVehicles.stream()
                 .forEach(
                         entity -> {
-                            var vehicle = (EntityVehicle) entity;
-                            if (!NatsaurusVehicleHelper.isNatsaurusMount(vehicle)) vehicle.ejectMembers();
+                            List<VehicleMember> vehicleMembers =
+                                    ((EntityVehicle) entity).getVehicleMembers().stream().toList();
+
+                            vehicleMembers.stream()
+                                    .forEach(
+                                            vehicleMember -> {
+                                                player
+                                                        .getScene()
+                                                        .broadcastPacket(
+                                                                new PacketVehicleInteractRsp(
+                                                                        ((EntityVehicle) entity),
+                                                                        vehicleMember,
+                                                                        VehicleInteractTypeOuterClass.VehicleInteractType
+                                                                                .VehicleInteractType_VEHICLE_INTERACT_OUT));
+                                            });
+
                             player.getScene().killEntity(entity, 0);
                         });
 

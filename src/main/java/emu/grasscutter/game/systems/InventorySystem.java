@@ -13,7 +13,6 @@ import emu.grasscutter.game.props.*;
 import emu.grasscutter.game.props.ItemUseAction.*;
 import emu.grasscutter.net.proto.ItemParamOuterClass.ItemParam;
 import emu.grasscutter.net.proto.MaterilaInfoOuterClass.MaterilaInfo;
-import emu.grasscutter.net.proto.RetcodeOuterClass.Retcode;
 import emu.grasscutter.server.event.player.*;
 import emu.grasscutter.server.game.*;
 import emu.grasscutter.server.packet.send.*;
@@ -617,11 +616,6 @@ public class InventorySystem extends BaseGameSystem {
             return;
         }
 
-        if (player.getLevel() < nextPromoteData.getRequiredPlayerLevel()) {
-            player.sendPacket(new PacketAvatarPromoteRsp(guid, Retcode.RET_PLAYER_LEVEL_LESS_THAN));
-            return;
-        }
-
         // Level check
         if (avatar.getLevel() != currentPromoteData.getUnlockMaxLevel()) {
             return;
@@ -874,66 +868,41 @@ public class InventorySystem extends BaseGameSystem {
     }
 
     public void destroyMaterial(Player player, List<MaterilaInfo> list) {
-        var inventory = player.getInventory();
-        synchronized (player) {
-            synchronized (inventory) {
-                destroyMaterial(player, inventory, list);
-            }
-        }
-    }
+        // Return materials
+        val returnMaterialMap = new Int2IntOpenHashMap();
+        val inventory = player.getInventory();
 
-    private void destroyMaterial(Player player, Inventory inventory, List<MaterilaInfo> list) {
-        var selections = new LinkedHashMap<GameItem, Integer>();
         for (MaterilaInfo info : list) {
-            if (info.getCount() <= 0) continue;
+            // Sanity check
+            if (info.getCount() <= 0) {
+                continue;
+            }
+
             GameItem item = inventory.getItemByGuid(info.getGuid());
             if (item == null || !item.isDestroyable() || ReliquarySystem.pending(player, item)) {
                 continue;
             }
-            int selected = selections.getOrDefault(item, 0);
-            int additional = Math.min(info.getCount(), item.getCount() - selected);
-            if (additional > 0) selections.put(item, selected + additional);
-        }
 
-        var returnMaterialMap = new Int2IntLinkedOpenHashMap();
-        var refunds = new ArrayList<GameItem>();
-        try {
-            for (var selection : selections.entrySet()) {
-                var data = selection.getKey().getItemData();
-                int[] ids = data.getDestroyReturnMaterial();
-                if (ids == null || ids.length == 0) continue;
-                int[] counts = data.getDestroyReturnMaterialCount();
-                if (counts == null || counts.length != ids.length) {
-                    player.sendPacket(new PacketDestroyMaterialRsp(Retcode.RET_FAIL));
-                    return;
-                }
-                for (int i = 0; i < ids.length; i++) {
-                    if (ids[i] <= 0 || counts[i] <= 0) continue;
-                    int amount = Math.multiplyExact(counts[i], selection.getValue());
-                    returnMaterialMap.put(ids[i], Math.addExact(returnMaterialMap.get(ids[i]), amount));
+            // Remove
+            int removeAmount = Math.min(info.getCount(), item.getCount());
+            inventory.removeItem(item, removeAmount);
+
+            // Delete material return items
+            val data = item.getItemData();
+            if (data.getDestroyReturnMaterial().length > 0) {
+                for (int i = 0; i < data.getDestroyReturnMaterial().length; i++) {
+                    returnMaterialMap.addTo(
+                            data.getDestroyReturnMaterial()[i], data.getDestroyReturnMaterialCount()[i]);
                 }
             }
-            for (var entry : returnMaterialMap.int2IntEntrySet()) {
-                refunds.addAll(InventoryGrantBuilder.create(
-                        GameData.getItemDataMap().get(entry.getIntKey()), entry.getIntValue(), 1));
-            }
-        } catch (IllegalArgumentException | ArithmeticException invalidRefund) {
-            player.sendPacket(new PacketDestroyMaterialRsp(Retcode.RET_FAIL));
-            return;
         }
 
-        // The refund admission and inventory removal share the same monitor.
-        Runnable discard = () -> selections.forEach(inventory::removeItem);
-        if (refunds.isEmpty()) {
-            discard.run();
-        } else {
-            var delivery = inventory.addItems(
-                    refunds, ActionReason.DestroyMaterial, InventoryAddPolicy.ALL_OR_NOTHING, () -> true, discard);
-            if (!delivery.allAccepted()) {
-                player.sendPacket(new PacketDestroyMaterialRsp(Retcode.RET_ITEM_EXCEED_LIMIT));
-                return;
-            }
+        // Give back items
+        if (returnMaterialMap.size() > 0) {
+            returnMaterialMap.forEach((id, count) -> inventory.addItem(new GameItem(id, count)));
         }
+
+        // Packets
         player.sendPacket(new PacketDestroyMaterialRsp(returnMaterialMap));
     }
 

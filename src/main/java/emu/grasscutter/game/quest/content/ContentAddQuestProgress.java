@@ -12,10 +12,7 @@ public class ContentAddQuestProgress extends BaseContent {
     @Override
     public boolean execute(
             GameQuest quest, QuestData.QuestContentCondition condition, String paramStr, int... params) {
-        var configured = condition.getParam();
-        if (configured == null || configured.length == 0 || configured[0] <= 0
-                || params.length == 0 || configured[0] != params[0]) return false;
-        val progressId = configured[0];
+        val progressId = condition.getParam()[0];
         val currentCount =
                 quest.getOwner().getPlayerProgress().getCurrentProgress(String.valueOf(progressId));
 

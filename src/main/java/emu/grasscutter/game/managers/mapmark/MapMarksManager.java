@@ -6,7 +6,6 @@ import emu.grasscutter.game.world.Position;
 import emu.grasscutter.net.proto.MapMarkPointTypeOuterClass.MapMarkPointType;
 import emu.grasscutter.net.proto.MarkMapReqOuterClass.MarkMapReq;
 import emu.grasscutter.net.proto.MarkMapReqOuterClass.MarkMapReq.Operation;
-import emu.grasscutter.net.proto.RetcodeOuterClass.Retcode;
 import emu.grasscutter.server.event.player.PlayerTeleportEvent.TeleportType;
 import emu.grasscutter.server.packet.send.*;
 import java.util.Map;
@@ -22,9 +21,8 @@ public class MapMarksManager extends BasePlayerManager {
         return this.getPlayer().getMapMarks();
     }
 
-    public synchronized void handleMapMarkReq(MarkMapReq req) {
+    public void handleMapMarkReq(MarkMapReq req) {
         Operation op = req.getOp();
-        Retcode retcode = Retcode.RET_SUCC;
         switch (op) {
             case Operation_ADD -> {
                 MapMark createMark = new MapMark(req.getMark());
@@ -34,62 +32,37 @@ public class MapMarksManager extends BasePlayerManager {
                     this.teleport(player, createMark);
                     return;
                 }
-                if (findStoredKey(createMark) != null) {
-                    retcode = Retcode.RET_MARK_ALREADY_EXISTS;
-                } else if (!addMapMark(createMark)) {
-                    retcode = Retcode.RET_MARK_OVERFLOW;
-                }
+                this.addMapMark(createMark);
             }
             case Operation_MOD -> {
-                retcode = moveMapMark(new MapMark(req.getOld()), new MapMark(req.getMark()));
+                MapMark oldMark = new MapMark(req.getOld());
+                this.removeMapMark(oldMark.getPosition());
+                MapMark newMark = new MapMark(req.getMark());
+                this.addMapMark(newMark);
             }
             case Operation_DEL -> {
-                String key = findStoredKey(new MapMark(req.getMark()));
-                if (key == null) retcode = Retcode.RET_MARK_NOT_EXISTS;
-                else getMapMarks().remove(key);
+                MapMark deleteMark = new MapMark(req.getMark());
+                this.removeMapMark(deleteMark.getPosition());
             }
-            case Operation_GET -> {}
-            default -> retcode = Retcode.RET_MARK_UNKNOWN_TYPE;
         }
-        if (op != Operation.Operation_GET && retcode == Retcode.RET_SUCC) {
+        if (op != Operation.Operation_GET) {
             this.save();
         }
-        player.getSession().send(new PacketMarkMapRsp(this.getMapMarks(), retcode));
+        player.getSession().send(new PacketMarkMapRsp(this.getMapMarks()));
     }
 
-    private static String legacyKey(Position position) {
+    public String getMapMarkKey(Position position) {
         return "x" + (int) position.getX() + "z" + (int) position.getZ();
     }
 
-    private static String markKey(MapMark mark) {
-        return "s" + mark.getSceneId() + "l" + mark.getMapLayerId() + legacyKey(mark.getPosition());
+    public void removeMapMark(Position position) {
+        this.getMapMarks().remove(this.getMapMarkKey(position));
     }
 
-    private String findStoredKey(MapMark mark) {
-        var marks = getMapMarks();
-        String key = markKey(mark);
-        if (marks.containsKey(key)) return key;
-        String oldKey = legacyKey(mark.getPosition());
-        MapMark stored = marks.get(oldKey);
-        return stored != null && key.equals(markKey(stored)) ? oldKey : null;
-    }
-
-    public synchronized boolean addMapMark(MapMark mark) {
-        if (getMapMarks().size() >= mapMarkMaxCount || findStoredKey(mark) != null) return false;
-        getMapMarks().put(markKey(mark), mark);
-        return true;
-    }
-
-    private Retcode moveMapMark(MapMark oldMark, MapMark newMark) {
-        String sourceKey = findStoredKey(oldMark);
-        if (sourceKey == null) return Retcode.RET_MARK_NOT_EXISTS;
-        String occupiedKey = findStoredKey(newMark);
-        if (occupiedKey != null && !sourceKey.equals(occupiedKey)) {
-            return Retcode.RET_MARK_ALREADY_EXISTS;
+    public void addMapMark(MapMark mapMark) {
+        if (this.getMapMarks().size() < mapMarkMaxCount) {
+            this.getMapMarks().put(this.getMapMarkKey(mapMark.getPosition()), mapMark);
         }
-        getMapMarks().remove(sourceKey);
-        getMapMarks().put(markKey(newMark), newMark);
-        return Retcode.RET_SUCC;
     }
 
     private void teleport(Player player, MapMark mapMark) {

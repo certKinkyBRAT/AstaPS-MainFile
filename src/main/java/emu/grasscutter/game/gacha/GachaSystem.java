@@ -188,8 +188,8 @@ public class GachaSystem extends BaseGameSystem {
             GachaBanner banner,
             PlayerGachaBannerInfo gachaInfo) {
         int itemId = 0;
-        int wishItemId = rarity == 5 ? banner.reconcileEpitomizedPath(gachaInfo) : 0;
-        boolean epitomized = wishItemId != 0;
+        boolean epitomized =
+                (banner.hasEpitomized()) && (rarity == 5) && (gachaInfo.getWishItemId() != 0);
         boolean pityEpitomized =
                 (gachaInfo.getFailedChosenItemPulls()
                         >= banner.getWishMaxProgress()); // Maximum fate points reached
@@ -211,7 +211,7 @@ public class GachaSystem extends BaseGameSystem {
         if (epitomized && pityEpitomized) { // Auto pick item when epitomized points reached
             gachaInfo.setFailedFeaturedItemPulls(
                     rarity, 0); // Epitomized item will always be a featured one
-            itemId = wishItemId;
+            itemId = gachaInfo.getWishItemId();
         } else {
             if (pullFeatured && (featured.length > 0)) {
                 gachaInfo.setFailedFeaturedItemPulls(rarity, 0);
@@ -229,7 +229,7 @@ public class GachaSystem extends BaseGameSystem {
         }
 
         if (epitomized) {
-            if (itemId == wishItemId) { // Reset epitomized points when got wished item
+            if (itemId == gachaInfo.getWishItemId()) { // Reset epitomized points when got wished item
                 gachaInfo.setFailedChosenItemPulls(0);
             } else { // Add epitomized points if not get wished item
                 gachaInfo.addFailedChosenItemPulls(1);
@@ -278,11 +278,6 @@ public class GachaSystem extends BaseGameSystem {
             player.sendPacket(new PacketDoGachaRsp(Retcode.RET_GACHA_INVALID_TIMES));
             return;
         }
-        GachaBanner banner = this.getGachaBanners().get(scheduleId);
-        if (banner == null || !banner.isActiveAt(System.currentTimeMillis() / 1000L)) {
-            player.sendPacket(new PacketDoGachaRsp(Retcode.RET_GACHA_SCHEDULE_NOT_MATCH));
-            return;
-        }
         Inventory inventory = player.getInventory();
         if (inventory.getInventoryTab(ItemType.ITEM_WEAPON).getSize() + times
                 > inventory.getInventoryTab(ItemType.ITEM_WEAPON).getMaxCapacity()) {
@@ -290,9 +285,15 @@ public class GachaSystem extends BaseGameSystem {
             return;
         }
 
+        // Get banner
+        GachaBanner banner = this.getGachaBanners().get(scheduleId);
+        if (banner == null) {
+            player.sendPacket(new PacketDoGachaRsp());
+            return;
+        }
+
         // Check against total limit
         PlayerGachaBannerInfo gachaInfo = player.getGachaInfo().getBannerInfo(banner);
-        int wishItemId = banner.reconcileEpitomizedPath(gachaInfo);
         // Call pre-PlayerWishEvent.
         var event =
                 new PlayerWishEvent(
@@ -304,7 +305,7 @@ public class GachaSystem extends BaseGameSystem {
                                 gachaInfo.getPity4(),
                                 gachaInfo.getFailedFeaturedItemPulls(4) > 0,
                                 banner.hasEpitomized()
-                                        ? wishItemId > 0 && gachaInfo.getFailedChosenItemPulls() >= banner.getWishMaxProgress()
+                                        ? gachaInfo.getFailedChosenItemPulls() >= banner.getWishMaxProgress()
                                         : gachaInfo.getFailedFeaturedItemPulls(5) > 0));
         if (!event.call()) {
             player.sendPacket(new PacketDoGachaRsp(Retcode.RET_SVR_ERROR));
@@ -549,7 +550,9 @@ public class GachaSystem extends BaseGameSystem {
         int linkedWeaponWish = GachaEpitomizedPrefabHelper.resolveChronicleWeaponWish(player);
         var activeBanners = new ArrayList<GachaBanner>();
         for (GachaBanner banner : getGachaBanners().values()) {
-            if (!banner.isActiveAt(currentTime)) {
+            boolean timeOk = banner.getEndTime() >= currentTime && banner.getBeginTime() <= currentTime;
+            boolean isStandard = banner.getBannerType() == BannerType.STANDARD;
+            if (!timeOk && !isStandard) {
                 Grasscutter.getLogger()
                         .debug(
                                 "[Gacha] Banner {} (schedule {}) is outside its window {}-{}, skipping.",

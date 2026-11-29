@@ -18,11 +18,13 @@ public class HandlerAddQuestContentProgressBatchReq extends PacketHandler {
     @Override
     public void handle(GameSession session, byte[] header, byte[] payload) throws Exception {
         var req = _AddQuestContentProgressBatchReq.parseFrom(payload);
-        var player = session.getPlayer();
+        var questManager = session.getPlayer().getQuestManager();
 
         for (var info : req.getProgressInfoListList()) {
             var type = QuestContent.getContentTriggerByValue(info.getContentType());
-            HandlerAddQuestContentProgressReq.queueReportedProgress(player, type, info.getParam());
+            if (type != null) {
+                questManager.queueEvent(type, info.getParam());
+            }
         }
     }
 }

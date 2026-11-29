@@ -6,7 +6,7 @@ import lombok.Getter;
 @ResourceType(name = "DropMaterialExcelConfigData.json")
 @Getter
 public class DropMaterialData extends GameResource {
-    @Getter
+    @Getter(onMethod_ = @Override)
     private int id;
 
     private boolean useOnGain;

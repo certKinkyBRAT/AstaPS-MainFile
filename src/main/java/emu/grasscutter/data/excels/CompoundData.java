@@ -11,7 +11,7 @@ import lombok.Getter;
         loadPriority = ResourceType.LoadPriority.LOW)
 @Getter
 public class CompoundData extends GameResource {
-    @Getter
+    @Getter(onMethod_ = @Override)
     private int id;
 
     @SerializedName("groupID")

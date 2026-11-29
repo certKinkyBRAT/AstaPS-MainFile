@@ -11,7 +11,7 @@ import lombok.experimental.FieldDefaults;
 @Setter // TODO: remove setters next API break
 @FieldDefaults(level = AccessLevel.PRIVATE)
 public class CoopChapterData extends GameResource {
-    @Getter
+    @Getter(onMethod_ = @Override)
     int id;
 
     int avatarId;

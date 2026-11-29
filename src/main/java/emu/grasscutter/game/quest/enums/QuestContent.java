@@ -59,7 +59,7 @@ public enum QuestContent implements QuestTrigger {
     QUEST_CONTENT_USE_ITEM(130),
     QUEST_CONTENT_MAIN_COOP_ENTER_ANY_SAVE_POINT(131), // missing, finish and fail
     QUEST_CONTENT_ENTER_MY_HOME_WORLD(132),
-    QUEST_CONTENT_ENTER_MY_WORLD_SCENE(133),
+    QUEST_CONTENT_ENTER_MY_WORLD_SCENE(133), // missing, finish
     QUEST_CONTENT_TIME_VAR_GT_EQ(134),
     QUEST_CONTENT_TIME_VAR_PASS_DAY(135),
     QUEST_CONTENT_QUEST_STATE_EQUAL(136),
@@ -93,10 +93,6 @@ public enum QuestContent implements QuestTrigger {
     QUEST_CONTENT_PRESENT_AT_SPECIFIC_SCENE(177),
     QUEST_CONTENT_LEAVE_VEHICLE(182),
     QUEST_CONTENT_PARENT_QUEST_STATE_EQUAL(186),
-    QUEST_CONTENT_ENTER_FEATURE_TAG_VEHICLE(-2),
-    QUEST_CONTENT_LEAVE_FEATURE_TAG_VEHICLE(-3),
-    // Name-based resource condition with an internal handler key.
-    QUEST_CONTENT_SPECIFIC_WIDGET_ATTACHED(-1),
     QUEST_CONTENT_UNKNOWN(9999);
 
     private final int value;
@@ -116,7 +112,7 @@ public enum QuestContent implements QuestTrigger {
         Stream.of(values())
                 .forEach(
                         e -> {
-                            if (e.getValue() >= 0) contentMap.put(e.getValue(), e);
+                            contentMap.put(e.getValue(), e);
                             contentStringMap.put(e.name(), e);
                         });
     }

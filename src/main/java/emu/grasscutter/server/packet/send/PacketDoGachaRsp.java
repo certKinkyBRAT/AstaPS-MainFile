@@ -38,10 +38,9 @@ public class PacketDoGachaRsp extends BasePacket {
                         .addAllGachaItemList(list);
 
         if (banner.hasEpitomized()) {
-            int wishItemId = banner.sanitizeWishItemId(gachaInfo.getWishItemId());
             rsp.setIsEpitomized(true)
-                    .setWishItemId(wishItemId)
-                    .setWishProgress(wishItemId > 0 ? gachaInfo.getFailedChosenItemPulls() : 0)
+                    .setWishItemId(gachaInfo.getWishItemId())
+                    .setWishProgress(gachaInfo.getFailedChosenItemPulls())
                     .setWishMaxProgress(banner.getWishMaxProgress());
         }
 

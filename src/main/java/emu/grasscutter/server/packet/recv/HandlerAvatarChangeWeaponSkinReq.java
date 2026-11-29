@@ -18,7 +18,7 @@ public class HandlerAvatarChangeWeaponSkinReq extends PacketHandler {
 
         // The client blocks on the Rsp (with no reply, clicking a skin does nothing), so unlike
         // the (lossy) official capture we must answer.
-        boolean success = player.getAvatars().canChangeWeaponSkin(guids, skinId);
+        boolean success = !guids.isEmpty() && player.hasWeaponSkin(skinId);
         session.send(
                 success
                         ? new PacketAvatarChangeWeaponSkinRsp(guids, skinId)

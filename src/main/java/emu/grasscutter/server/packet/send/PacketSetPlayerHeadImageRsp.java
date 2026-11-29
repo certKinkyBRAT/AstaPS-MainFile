@@ -8,18 +8,11 @@ import emu.grasscutter.net.proto.SetPlayerHeadImageRspOuterClass.SetPlayerHeadIm
 public class PacketSetPlayerHeadImageRsp extends BasePacket {
 
     public PacketSetPlayerHeadImageRsp(Player player) {
-        this(player, 0, 0);
-    }
-
-    public PacketSetPlayerHeadImageRsp(Player player, int retcode, int sequence) {
-        super(PacketOpcodes.SetPlayerHeadImageRsp, sequence);
+        super(PacketOpcodes.SetPlayerHeadImageRsp);
 
         SetPlayerHeadImageRsp proto =
                 SetPlayerHeadImageRsp.newBuilder()
-                        .setRetcode(retcode)
-                        .setProfilePicture(
-                                ProfilePictureHelper.toProto(player.getHeadImage()).toBuilder()
-                                        .setProfileFrameId(player.getProfileFrameId()))
+                        .setProfilePicture(ProfilePictureHelper.toProto(player.getHeadImage()))
                         .build();
 
         this.setData(proto);

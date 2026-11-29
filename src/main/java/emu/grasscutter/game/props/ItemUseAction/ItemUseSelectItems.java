@@ -9,7 +9,7 @@ public abstract class ItemUseSelectItems extends ItemUseAction {
     protected int[] optionItemIds;
 
     protected int getItemId(int index) {
-        if (optionItemIds == null || index < 0 || index >= optionItemIds.length) return INVALID;
+        if ((optionItemIds == null) || (index < 0) || (index > optionItemIds.length)) return INVALID;
         return this.optionItemIds[index];
     }
 
@@ -20,13 +20,12 @@ public abstract class ItemUseSelectItems extends ItemUseAction {
     protected GameItem getItemStack(int index, int useCount) {
         int id = this.getItemId(index);
         int count = this.getItemCount(index);
-        if (id <= 0 || count <= 0 || useCount <= 0) return null;
+        if (id == INVALID || count == INVALID) return null;
 
         var item = GameData.getItemDataMap().get(id);
-        long quantity = (long) count * useCount;
-        if (item == null || item.getItemType() == null || quantity > Integer.MAX_VALUE) return null;
+        if (item == null) return null;
 
-        return new GameItem(item, (int) quantity);
+        return new GameItem(item, count * useCount);
     }
 
     @Override

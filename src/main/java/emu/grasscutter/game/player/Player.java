@@ -816,7 +816,7 @@ public class Player implements PlayerHook, FieldFetch {
         this.setOrFetch(PlayerProperty.PROP_MAX_TPS_STAMINA,
             emu.grasscutter.game.tps.TpsAvatarSystem.BASE_STAMINA);
         this.setOrFetch(PlayerProperty.PROP_DIVE_MAX_STAMINA,
-                withQuesting ? 10000 : 0);
+                PlayerProperty.PROP_DIVE_MAX_STAMINA.getMax());
         this.setOrFetch(PlayerProperty.PROP_PLAYER_RESIN, 200);
         this.setOrFetch(PlayerProperty.PROP_PHLOGISTON_MAX_VALUE, 10000);
         // The active scene enables phlogiston when the player actually enters Natlan.
@@ -1886,6 +1886,7 @@ public class Player implements PlayerHook, FieldFetch {
 
         getQuestManager().onLogin();
 
+        getStaminaManager().onPlayerLogin();
         session.send(new PacketPlayerDataNotify(this));
         session.send(new PacketStoreWeightLimitNotify());
         session.send(new PacketPlayerStoreNotify(this));
@@ -2083,6 +2084,7 @@ public class Player implements PlayerHook, FieldFetch {
                 case PROP_CUR_SPRING_VOLUME -> getProperty(PlayerProperty.PROP_MAX_SPRING_VOLUME);
                 case PROP_CUR_PERSIST_STAMINA -> getProperty(PlayerProperty.PROP_MAX_STAMINA);
                 case PROP_CUR_PERSIST_TPS_STAMINA -> getProperty(PlayerProperty.PROP_MAX_TPS_STAMINA);
+                case PROP_DIVE_CUR_STAMINA -> getProperty(PlayerProperty.PROP_DIVE_MAX_STAMINA);
                 default -> 0;
             };
         } else {

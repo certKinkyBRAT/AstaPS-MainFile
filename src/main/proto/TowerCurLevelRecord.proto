@@ -7,8 +7,8 @@ import "TowerTeam.proto";
 message TowerCurLevelRecord {
   repeated TowerTeam tower_team_list = 1;
   repeated uint32 buff_id_list = 9;
-  uint32 cur_level_index = 20000;
-  uint32 cur_floor_id = 20001;
+  uint32 cur_level_index = 3;
+  uint32 cur_floor_id = 8;
   bool is_empty = 7;
   bool is_upper_part = 2;
 }

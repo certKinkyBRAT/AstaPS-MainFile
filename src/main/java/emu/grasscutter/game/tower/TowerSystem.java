@@ -5,27 +5,19 @@ import static emu.grasscutter.config.Configuration.GAME_OPTIONS;
 import emu.grasscutter.Grasscutter;
 import emu.grasscutter.data.*;
 import emu.grasscutter.data.excels.tower.TowerScheduleData;
+import emu.grasscutter.scripts.ScriptLoader;
+import emu.grasscutter.scripts.data.SceneGroup;
 import emu.grasscutter.server.game.*;
 import emu.grasscutter.utils.FileUtils;
-import java.io.IOException;
 import java.nio.file.Files;
+import java.time.LocalDate;
 import java.util.*;
+import java.util.stream.Collectors;
+import javax.script.Bindings;
+import javax.script.ScriptException;
 
-/**
- * Serves one Spiral Abyss rotation at a time.
- *
- * <p>By default the server advances one schedule per day (at {@link #ROTATION_HOUR}) and loops
- * through every schedule in the excel. A schedule names twelve floors, each floor three chambers,
- * each chamber a dungeon, and each dungeon a scene; if that scene has no group scripts the chamber
- * opens onto an empty room. {@link #getPlayableSchedules()} still reports which ones can actually
- * be fought, for boot logs and for the non-rotating "newest playable" fallback.
- */
+/** Selects a Spiral Abyss rotation supported by the installed chamber scripts. */
 public class TowerSystem extends BaseGameSystem {
-    /** Schedule ids already reported as missing, so each is named once rather than per lookup. */
-    private static final java.util.Set<Integer> MISSING_SCHEDULES_REPORTED =
-            java.util.concurrent.ConcurrentHashMap.newKeySet();
-
-
     /** Daily rotation rolls over at this hour (server local time). */
     private static final int ROTATION_HOUR = 4;
 
@@ -47,6 +39,8 @@ public class TowerSystem extends BaseGameSystem {
     }
 
     public synchronized void load() {
+        playableSchedules = null;
+        scriptedScenes.clear();
         try {
             towerScheduleConfig = DataLoader.loadClass("TowerSchedule.json", TowerScheduleConfig.class);
         } catch (Exception e) {
@@ -60,19 +54,47 @@ public class TowerSystem extends BaseGameSystem {
 
     // region Rotation
 
-    /** Whether the scene behind a chamber holds anything to fight. */
     private boolean isScripted(int sceneId) {
-        return scriptedScenes.computeIfAbsent(
-                sceneId,
-                id -> {
-                    var dir = FileUtils.getScriptPath("Scene/" + id);
-                    if (!Files.isDirectory(dir)) return false;
-                    try (var stream = Files.newDirectoryStream(dir, "scene" + id + "_group*.lua")) {
-                        return stream.iterator().hasNext();
-                    } catch (IOException e) {
+        return scriptedScenes.computeIfAbsent(sceneId, TowerSystem::hasChamberScripts);
+    }
+
+    /** Follow the block and group IDs declared by the Lua scene. */
+    static boolean hasChamberScripts(int sceneId) {
+        String prefix = "Scene/" + sceneId + "/scene" + sceneId;
+        try {
+            var root = readScriptBindings(prefix + ".lua");
+            if (root == null) return false;
+
+            var serializer = ScriptLoader.getSerializer();
+            var blockIds = serializer.toList(Integer.class, root.get("blocks"));
+            boolean hasGroups = false;
+            for (int blockId : blockIds) {
+                var block = readScriptBindings(prefix + "_block" + blockId + ".lua");
+                if (block == null) return false;
+
+                for (var group : serializer.toList(SceneGroup.class, block.get("groups"))) {
+                    var groupPath = FileUtils.getScriptPath(prefix + "_group" + group.id + ".lua");
+                    if (!Files.isRegularFile(groupPath)) {
                         return false;
                     }
-                });
+                    hasGroups = true;
+                }
+            }
+            return hasGroups;
+        } catch (ScriptException | RuntimeException e) {
+            Grasscutter.getLogger().debug("Could not validate Spiral Abyss scene {}", sceneId, e);
+            return false;
+        }
+    }
+
+    private static Bindings readScriptBindings(String path) throws ScriptException {
+        if (!Files.isRegularFile(FileUtils.getScriptPath(path))) return null;
+        var script = ScriptLoader.getScript(path);
+        if (script == null) return null;
+
+        var bindings = ScriptLoader.getEngine().createBindings();
+        ScriptLoader.eval(script, bindings);
+        return bindings;
     }
 
     /** Every floor a rotation can put a player on, corridor and schedule floors alike. */
@@ -89,7 +111,7 @@ public class TowerSystem extends BaseGameSystem {
         return floors;
     }
 
-    /** True when every chamber of every floor leads somewhere with monsters in it. */
+    /** True when each floor has its three chambers and the required scene scripts. */
     private boolean isPlayable(TowerScheduleData schedule) {
         if (schedule.getSchedules() == null || schedule.getSchedules().isEmpty()) return false;
         var floors = floorsOf(schedule);
@@ -103,7 +125,10 @@ public class TowerSystem extends BaseGameSystem {
                     GameData.getTowerLevelDataMap().values().stream()
                             .filter(level -> level.getLevelGroupId() == floorData.getLevelGroupId())
                             .toList();
-            if (levels.isEmpty()) return false;
+            var chamberIndices = levels.stream()
+                    .map(level -> level.getLevelIndex())
+                    .collect(Collectors.toSet());
+            if (!chamberIndices.equals(Set.of(1, 2, 3))) return false;
 
             for (var level : levels) {
                 var dungeon = GameData.getDungeonDataMap().get(level.getDungeonId());
@@ -130,7 +155,7 @@ public class TowerSystem extends BaseGameSystem {
         if (playable.isEmpty()) {
             Grasscutter.getLogger()
                     .error(
-                            "No Spiral Abyss rotation is playable: every one names dungeon scenes this server has no group scripts for.");
+                            "No Spiral Abyss rotation is playable: each schedule has missing chamber data or scripts.");
         } else {
             Grasscutter.getLogger()
                     .info(
@@ -144,19 +169,9 @@ public class TowerSystem extends BaseGameSystem {
         return playableSchedules;
     }
 
-    /** Every schedule id in the excel, ascending - the full daily cycle. */
-    private List<Integer> getAllScheduleIds() {
-        var all = GameData.getTowerScheduleDataMap();
-        if (all.isEmpty()) return List.of();
-        return all.values().stream().map(TowerScheduleData::getScheduleId).sorted().toList();
-    }
-
-    /**
-     * The rotations actually cycled through. Default ({@code rotationPool <= 0}) is every schedule
-     * in the excel; a positive pool keeps only the newest N of those.
-     */
+    /** A positive pool caps the daily cycle at the newest playable schedules. */
     private List<Integer> getRotationPool() {
-        var all = getAllScheduleIds();
+        var all = getPlayableSchedules();
         int pool = GAME_OPTIONS.tower.rotationPool;
         if (pool <= 0 || pool >= all.size()) return all;
         return all.subList(all.size() - pool, all.size());
@@ -193,7 +208,8 @@ public class TowerSystem extends BaseGameSystem {
 
     /** Days since a fixed epoch, so consecutive days pick consecutive rotations. */
     private static long periodOrdinal(Calendar start) {
-        return start.get(Calendar.YEAR) * 366L + start.get(Calendar.DAY_OF_YEAR);
+        return LocalDate.ofYearDay(start.get(Calendar.YEAR), start.get(Calendar.DAY_OF_YEAR))
+                .toEpochDay();
     }
 
     /** Whether the rotation moves on its own, rather than staying on the newest playable one. */
@@ -234,21 +250,22 @@ public class TowerSystem extends BaseGameSystem {
     // endregion
 
     public TowerScheduleData getCurrentTowerScheduleData() {
+        return getCurrentTowerScheduleData(new Date());
+    }
+
+    TowerScheduleData getCurrentTowerScheduleData(Date now) {
         // A pinned id is served as asked, playable or not - that is what pinning is for.
         int pinned = GAME_OPTIONS.tower.scheduleId;
         if (pinned > 0) {
             var data = GameData.getTowerScheduleDataMap().get(pinned);
             if (data != null) return data;
-            Grasscutter.getLogger()
-                    .error("Spiral Abyss rotation {} does not exist; rotating instead.", pinned);
         }
 
         if (isRotating()) {
             var pool = getRotationPool();
             if (!pool.isEmpty()) {
-                int index = (int) Math.floorMod(periodOrdinal(periodStart(new Date())), pool.size());
-                var data = GameData.getTowerScheduleDataMap().get(pool.get(index).intValue());
-                if (data != null) return data;
+                int index = Math.floorMod(periodOrdinal(periodStart(now)), pool.size());
+                return GameData.getTowerScheduleDataMap().get(pool.get(index).intValue());
             }
         } else {
             // The newest rotation the resources can build is as close to the live game as this
@@ -260,20 +277,7 @@ public class TowerSystem extends BaseGameSystem {
             }
         }
 
-        // Nothing validated - fall back to whatever the config file names, so a resource set this
-        // check does not understand still opens the abyss rather than closing it entirely.
-        var fallback = GameData.getTowerScheduleDataMap().get(towerScheduleConfig.getScheduleId());
-        if (fallback == null) {
-            // The resource pack does not change while the server runs, so this is the same
-            // complaint every time anyone opens the abyss - twelve lines in a ten-minute log.
-            var logger = Grasscutter.getLogger();
-            var firstTime = MISSING_SCHEDULES_REPORTED.add(towerScheduleConfig.getScheduleId());
-            (firstTime ? logger.atError() : logger.atDebug())
-                    .log(
-                            "Could not get current tower schedule data by schedule id {}, please check your resource files",
-                            towerScheduleConfig.getScheduleId());
-        }
-        return fallback;
+        return null;
     }
 
     public List<Integer> getAllFloors() {

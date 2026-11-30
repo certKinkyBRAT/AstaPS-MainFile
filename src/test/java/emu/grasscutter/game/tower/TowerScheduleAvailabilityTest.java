@@ -11,9 +11,12 @@ import emu.grasscutter.data.excels.tower.TowerFloorData;
 import emu.grasscutter.data.excels.tower.TowerLevelData;
 import emu.grasscutter.data.excels.tower.TowerScheduleData;
 import emu.grasscutter.game.player.Player;
+import emu.grasscutter.net.proto.RetcodeOuterClass.Retcode;
 import emu.grasscutter.net.proto.TowerAllDataRspOuterClass.TowerAllDataRsp;
 import emu.grasscutter.net.proto.TowerFloorRecordOuterClass.TowerFloorRecord;
+import emu.grasscutter.scripts.ScriptLoader;
 import emu.grasscutter.server.game.GameServer;
+import emu.grasscutter.utils.FileUtils;
 import emu.grasscutter.server.packet.send.PacketTowerAllDataRsp;
 import emu.grasscutter.utils.JsonUtils;
 
@@ -28,6 +31,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import sun.misc.Unsafe;
 
 import java.lang.reflect.Field;
+import java.nio.file.Files;
 import java.time.Instant;
 import java.util.Date;
 import java.util.HashMap;
@@ -46,12 +50,14 @@ public final class TowerScheduleAvailabilityTest {
     private final Map<Map<Integer, ?>, Map<Integer, ?>> originalResources = new IdentityHashMap<>();
     private int originalScheduleId;
     private boolean originalRotate;
+    private int originalRotationPool;
     private boolean originalSkipEntranceFloors;
 
     @BeforeEach
     void prepareResources() {
         originalScheduleId = GAME_OPTIONS.tower.scheduleId;
         originalRotate = GAME_OPTIONS.tower.rotate;
+        originalRotationPool = GAME_OPTIONS.tower.rotationPool;
         originalSkipEntranceFloors = GAME_OPTIONS.tower.skipEntranceFloors;
         GAME_OPTIONS.tower.scheduleId = SCHEDULE_ID;
         GAME_OPTIONS.tower.rotate = false;
@@ -98,6 +104,7 @@ public final class TowerScheduleAvailabilityTest {
                 });
         GAME_OPTIONS.tower.scheduleId = originalScheduleId;
         GAME_OPTIONS.tower.rotate = originalRotate;
+        GAME_OPTIONS.tower.rotationPool = originalRotationPool;
         GAME_OPTIONS.tower.skipEntranceFloors = originalSkipEntranceFloors;
     }
 
@@ -244,10 +251,7 @@ public final class TowerScheduleAvailabilityTest {
                         TowerScheduleData.class);
         empty.onLoad();
         var system = system(empty);
-        var scriptedScenes = field(TowerSystem.class, "scriptedScenes");
-        @SuppressWarnings("unchecked")
-        var scenes = (Map<Integer, Boolean>) scriptedScenes.get(system);
-        for (int index = 1; index <= 12; index++) scenes.put(5000 + index, true);
+        markFixtureScenesScripted(system);
         var isPlayable = TowerSystem.class.getDeclaredMethod("isPlayable", TowerScheduleData.class);
         isPlayable.setAccessible(true);
 
@@ -255,14 +259,94 @@ public final class TowerScheduleAvailabilityTest {
         assertEquals(false, isPlayable.invoke(system, empty));
     }
 
+    @Test
+    void dailyPoolExcludesIncompleteRotationsAndAppliesLimitAfterFiltering() throws Exception {
+        var system = system(schedule("schedules"));
+        var complete = schedule("schedules", 46, SCHEDULE_FLOORS);
+        var incomplete = schedule("schedules", 47, List.of(2009, 2010, 2011, 2013));
+        GameData.getTowerScheduleDataMap().put(46, complete);
+        GameData.getTowerScheduleDataMap().put(47, incomplete);
+        markFixtureScenesScripted(system);
+
+        GAME_OPTIONS.tower.scheduleId = 0;
+        GAME_OPTIONS.tower.rotate = true;
+        GAME_OPTIONS.tower.rotationPool = 1;
+        var day = Instant.parse("2026-11-30T12:00:00Z");
+
+        assertEquals(List.of(45, 46), system.getPlayableSchedules());
+        assertSame(complete, system.getCurrentTowerScheduleData(Date.from(day)));
+
+        GAME_OPTIONS.tower.rotationPool = 0;
+        int today = system.getCurrentTowerScheduleData(Date.from(day)).getScheduleId();
+        int tomorrow = system.getCurrentTowerScheduleData(Date.from(day.plusSeconds(86_400))).getScheduleId();
+        assertEquals(java.util.Set.of(45, 46), java.util.Set.of(today, tomorrow));
+    }
+
+    @Test
+    void incompleteChamberGroupNeverOpensViaAConfiguredFallback() throws Exception {
+        var system = system(schedule("schedules"));
+        markFixtureScenesScripted(system);
+        GameData.getTowerLevelDataMap().remove(1203);
+        system.getTowerScheduleConfig().setScheduleId(SCHEDULE_ID);
+        GAME_OPTIONS.tower.scheduleId = 0;
+        GAME_OPTIONS.tower.rotate = true;
+
+        assertTrue(system.getPlayableSchedules().isEmpty());
+        assertNull(system.getCurrentTowerScheduleData());
+        var response = TowerAllDataRsp.parseFrom(new PacketTowerAllDataRsp(system, null).getData());
+        assertEquals(Retcode.RET_TOWER_NOT_OPEN_VALUE, response.getRetcode());
+
+        GAME_OPTIONS.tower.scheduleId = SCHEDULE_ID;
+        assertEquals(SCHEDULE_ID, system.getCurrentTowerScheduleData().getScheduleId());
+    }
+
+    @Test
+    void sceneValidationRejectsAMissingDeclaredGroupEvenWithAnotherGroupPresent() throws Exception {
+        ScriptLoader.init();
+        var dir = FileUtils.getScriptPath("Scene");
+        Files.createDirectories(dir);
+        // Use a unique, non-game scene ID with an isolated script directory.
+        int sceneId = java.util.concurrent.ThreadLocalRandom.current().nextInt(990_000_000, 999_000_000);
+        var sceneDir = Files.createDirectory(dir.resolve(Integer.toString(sceneId)));
+        String prefix = "scene" + sceneId;
+        var root = sceneDir.resolve(prefix + ".lua");
+        var block = sceneDir.resolve(prefix + "_block1.lua");
+        var first = sceneDir.resolve(prefix + "_group101.lua");
+        var second = sceneDir.resolve(prefix + "_group102.lua");
+        try {
+            Files.writeString(root, "blocks = { 1 }");
+            Files.writeString(block, "groups = { { id = 101 }, { id = 102 } }");
+            Files.writeString(first, "monsters = {}");
+            assertFalse(TowerSystem.hasChamberScripts(sceneId));
+            Files.writeString(second, "monsters = {}");
+            assertTrue(TowerSystem.hasChamberScripts(sceneId));
+        } finally {
+            Files.deleteIfExists(second);
+            Files.deleteIfExists(first);
+            Files.deleteIfExists(block);
+            Files.deleteIfExists(root);
+            Files.delete(sceneDir);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void markFixtureScenesScripted(TowerSystem system) throws Exception {
+        var scenes = (Map<Integer, Boolean>) field(TowerSystem.class, "scriptedScenes").get(system);
+        for (int index = 1; index <= 12; index++) scenes.put(5000 + index, true);
+    }
+
     private static TowerScheduleData schedule(String key) {
+        return schedule(key, SCHEDULE_ID, SCHEDULE_FLOORS);
+    }
+
+    private static TowerScheduleData schedule(String key, int scheduleId, List<Integer> floors) {
         var data =
                 JsonUtils.decode(
                         """
-{"scheduleId":45,"entranceFloorId":[1001,1002,1003,1004,1005,1006,1007,1008],
- "%s":[null,{}, {"floorList":[]}, {"floorList":[2009,2010,2011,2012]}]}
+{"scheduleId":%d,"entranceFloorId":[1001,1002,1003,1004,1005,1006,1007,1008],
+ "%s":[null,{}, {"floorList":[]}, {"floorList":%s}]}
 """
-                                .formatted(key),
+                                .formatted(scheduleId, key, floors),
                         TowerScheduleData.class);
         data.onLoad();
         return data;

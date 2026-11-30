@@ -14,29 +14,18 @@ import emu.grasscutter.game.player.*;
 import emu.grasscutter.game.props.ActionReason;
 import emu.grasscutter.game.props.FightProperty;
 import emu.grasscutter.game.world.Position;
+import emu.grasscutter.game.world.Scene;
 import emu.grasscutter.net.proto.PropChangeReasonOuterClass.PropChangeReason;
 import emu.grasscutter.net.proto.VisionTypeOuterClass.VisionType;
 import emu.grasscutter.scripts.ScriptLoader;
 import emu.grasscutter.server.packet.send.*;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicReference;
 import lombok.*;
 
 public class TowerManager extends BasePlayerManager {
-    /**
-     * Mid-half transition cutscene: {@code Cs_TowerV2_Stands_Down_Convert}. It used to be 59, which
-     * is an Enkanomiya cutscene, together with a ShowLoadingScreen whose random LoadingTips text
-     * (including client test strings) showed up between the halves. The official mid-level notify
-     * that shows the proper text has no known 7.1 CmdId.
-     */
-    private static final int MID_HALF_CUTSCENE_ID = 150;
-    /**
-     * Minimum real-time seconds before the team swap. The swap normally happens when the cutscene
-     * finishes; {@link #MID_HALF_FALLBACK_SECONDS} covers a cutscene that never reports back.
-     * {@link emu.grasscutter.server.scheduler.ServerTaskScheduler} delays are in <b>seconds</b>
-     * (one scheduler tick ≈ one wall-clock second), not {@code tickRateMs} game-loop ticks.
-     */
+    /** Let the first-half HUD finish before replacing the active team. */
     private static final int MID_HALF_TRANSITION_SECONDS = 1;
-    private static final int MID_HALF_FALLBACK_SECONDS = 10;
 
     private static final List<DungeonSettleListener> towerDungeonSettleListener =
             List.of(new TowerDungeonSettleListener());
@@ -53,18 +42,14 @@ public class TowerManager extends BasePlayerManager {
     /** Last chamber star count computed while a challenge was still available. */
     private int lastSettledStars = 0;
 
-    /** Pending lower-half swap while cutscene 59 / loading tip is showing. */
-    @Getter private boolean midHalfCutscenePending;
-    private int pendingMidHalfTeamId = -1;
-    private Position pendingMidHalfPos;
-    private Position pendingMidHalfRot;
-    /** Wall-clock earliest time the mid-half swap may run (CutSceneFinish is often instant). */
-    private long midHalfEarliestSwapMs;
-    /**
-     * Snapshot of abyss team GUIDs at mid-half start. {@link TowerData#abyssTeamGuids} can be
-     * cleared by a premature chamber settle / exit race before the timed swap runs.
-     */
-    private List<List<Long>> pendingMidHalfTeamGuids;
+    private record MidHalfTransition(
+            Scene scene, int teamId, Position pos, Position rot, List<List<Long>> teams) {}
+
+    private final AtomicReference<MidHalfTransition> midHalfTransition = new AtomicReference<>();
+
+    public boolean isMidHalfTransitionPending() {
+        return midHalfTransition.get() != null;
+    }
     /**
      * Remaining seconds after the upper half success ({@code TPL_TIME}). Kept on the manager so lower-half
      * {@code ActiveChallenge} cannot fall back to elapsed/~27s if the lua group var is raced.
@@ -130,12 +115,8 @@ public class TowerManager extends BasePlayerManager {
         // Check star conditions and notify client if any failed.
         int stars = getCurLevelStars();
         while (stars < currentPossibleStars) {
-            player
-                    .getSession()
-                    .send(
-                            new PacketTowerLevelStarCondNotify(
-                                    getTowerData().currentFloorId, getCurrentLevel(), currentPossibleStars));
-            currentPossibleStars--;
+            int lostStar = currentPossibleStars--;
+            notifyStarConditions(lostStar);
         }
     }
 
@@ -155,6 +136,7 @@ public class TowerManager extends BasePlayerManager {
 
         // Re-assert the upper half/the lower half when each half's challenge actually starts (client often resets the label).
         notifyCurLevelRecordChange();
+        notifyStarConditions(0);
 
         // Hide the start-key prompt once the challenge is live.
         TowerAbyssFix.clearStartKeyOptions(player);
@@ -259,12 +241,7 @@ public class TowerManager extends BasePlayerManager {
         int floorId = getTowerData().currentFloorId;
         if (floorId <= 0) return;
 
-        midHalfCutscenePending = false;
-        pendingMidHalfTeamId = -1;
-        pendingMidHalfPos = null;
-        pendingMidHalfRot = null;
-        midHalfEarliestSwapMs = 0;
-        pendingMidHalfTeamGuids = null;
+        midHalfTransition.set(null);
         abyssCarryRemainingSeconds = 0;
         inProgress = false;
         currentTimeLimit = 0;
@@ -874,12 +851,16 @@ public class TowerManager extends BasePlayerManager {
         player.getSession().send(new PacketCanUseSkillNotify(false));
         // notify the cond of stars
         currentPossibleStars = 3;
-        player
-                .getSession()
-                .send(
-                        new PacketTowerLevelStarCondNotify(
-                                getTowerData().currentFloorId, getCurrentLevel(), currentPossibleStars + 1));
+        notifyStarConditions(0);
         return true;
+    }
+
+    private void notifyStarConditions(int lostStar) {
+        var levelData = getCurrentTowerLevelDataMap();
+        if (levelData == null) return;
+
+        player.sendPacket(new PacketTowerLevelStarCondNotify(
+                getCurrentFloorId(), getCurrentLevel(), levelData, currentPossibleStars, lostStar));
     }
 
     public void notifyCurLevelRecordChange() {
@@ -961,7 +942,7 @@ public class TowerManager extends BasePlayerManager {
     public void notifyCurLevelRecordChangeWhenDone(int stars) {
         // Premature settle during mid-half must not advance the chamber or flip team index
         // back to the upper half — that cancels applyMidHalfTeamSwap.
-        if (midHalfCutscenePending) {
+        if (isMidHalfTransitionPending()) {
             Grasscutter.getLogger()
                     .warn(
                             "Tower notifyCurLevelRecordChangeWhenDone skipped uid={} - mid-half pending",
@@ -1040,6 +1021,7 @@ public class TowerManager extends BasePlayerManager {
     }
 
     public void clearEntry() {
+        midHalfTransition.set(null);
         getTowerData().entryScene = 0;
     }
 
@@ -1144,33 +1126,16 @@ public class TowerManager extends BasePlayerManager {
         return Math.max(1, seconds);
     }
 
-    /** @deprecated Prefer {@link #secondsToSchedulerDelay(int)} for server-scheduler delays. */
-    private static int secondsToTicks(int seconds) {
-        return secondsToSchedulerDelay(seconds);
-    }
-
     public void mirrorTeamSetUp(int teamId) {
-        getTowerData().abyssTempTeamIndex = teamId;
-        getTowerData().resumeAbyssOnLogin = true;
-
-        Position bornPos = resolveChamberBornPos();
-        Position bornRot = resolveChamberBornRot();
-
-        pendingMidHalfTeamId = teamId;
-        pendingMidHalfPos = new Position(bornPos);
-        pendingMidHalfRot = new Position(bornRot);
-        midHalfCutscenePending = true;
-        midHalfEarliestSwapMs =
-                System.currentTimeMillis() + MID_HALF_TRANSITION_SECONDS * 1000L;
-        // Freeze the two parties now — settle/exit races can empty TowerData.abyssTeamGuids
-        // before the delayed swap runs.
-        pendingMidHalfTeamGuids = copyTeamGuids(getAbyssTeamGuids());
-        if (pendingMidHalfTeamGuids.isEmpty()) {
-            // Still have live temporary parties — remember them so the delayed swap cannot
-            // hit "abyssTeamGuids empty" after a premature settle race.
+        var teams = copyTeamGuids(getAbyssTeamGuids());
+        if (teams.isEmpty()) {
             ensureAbyssTemporaryTeams();
-            pendingMidHalfTeamGuids = copyTeamGuids(getAbyssTeamGuids());
+            teams = copyTeamGuids(getAbyssTeamGuids());
         }
+        var transition = new MidHalfTransition(
+                player.getScene(), teamId, new Position(resolveChamberBornPos()),
+                new Position(resolveChamberBornRot()), teams);
+        if (!midHalfTransition.compareAndSet(null, transition)) return;
 
         // Upper-half challenge often stays inProgress through MirrorTeamSetUp — that keeps the
         // left HUD on "the upper half" and keeps star-timer ticks going. Finish it quietly as success.
@@ -1193,82 +1158,12 @@ public class TowerManager extends BasePlayerManager {
                     .warn("Tower mid-half end upper challenge uid={}: {}", player.getUid(), t.toString());
         }
 
-        int delayTicks = secondsToSchedulerDelay(MID_HALF_FALLBACK_SECONDS);
-        Grasscutter.getLogger()
-                .info(
-                        "Tower mid-half uid={} teamId={} fallback={}s (schedulerDelay={}) pos={}",
-                        player.getUid(),
-                        teamId,
-                        MID_HALF_FALLBACK_SECONDS,
-                        delayTicks,
-                        bornPos);
-
-        // Flip UI to the lower half during the hold.
-        player
-                .getSession()
-                .send(
-                        new PacketTowerCurLevelRecordChangeNotify(
-                                getTowerData().currentFloorId, getCurrentLevel(), false, player));
-
-        player.sendPacket(new PacketTowerMiddleLevelChangeTeamNotify());
-        player.sendPacket(new PacketCutsceneBeginNotify(MID_HALF_CUTSCENE_ID));
-        Grasscutter.getLogger()
-                .info("Tower mid-half uid={} cutscene={}", player.getUid(), MID_HALF_CUTSCENE_ID);
-
-        final int applyTeamId = teamId;
-        player
-                .getServer()
-                .getScheduler()
-                .scheduleDelayedTask(
-                        () -> {
-                            if (!midHalfCutscenePending || pendingMidHalfTeamId != applyTeamId) {
-                                return;
-                            }
-                            Grasscutter.getLogger()
-                                    .info(
-                                            "Tower mid-half fallback swap uid={} after {}s",
-                                            player.getUid(),
-                                            MID_HALF_FALLBACK_SECONDS);
-                            completeMidHalfSwap();
-                        },
-                        delayTicks);
-    }
-
-    /** Prevent GM playback of the cutscene ID while a lower-half swap is pending. */
-    public boolean isAwaitingCutsceneFinish(int cutsceneId) {
-        return cutsceneId == MID_HALF_CUTSCENE_ID && midHalfCutscenePending;
-    }
-
-    /** The mid-half cutscene finished → swap once the minimum hold has passed. */
-    public void onMidHalfCutsceneFinished(int cutsceneId) {
-        if (cutsceneId != MID_HALF_CUTSCENE_ID) return;
-        if (!midHalfCutscenePending) return;
-        Grasscutter.getLogger()
-                .info("Tower mid-half CutSceneFinish uid={} → swap", player.getUid());
-        completeMidHalfSwap();
-    }
-
-    private void completeMidHalfSwap() {
-        if (!midHalfCutscenePending) return;
-        long now = System.currentTimeMillis();
-        if (now < midHalfEarliestSwapMs) {
-            int remainMs = (int) (midHalfEarliestSwapMs - now);
-            int delay = Math.max(1, (remainMs + 999) / 1000);
-            player.getServer().getScheduler().scheduleDelayedTask(this::completeMidHalfSwap, delay);
-            return;
-        }
-        int teamId = pendingMidHalfTeamId;
-        Position bornPos = pendingMidHalfPos;
-        Position bornRot = pendingMidHalfRot;
-        midHalfCutscenePending = false;
-        pendingMidHalfTeamId = -1;
-        pendingMidHalfPos = null;
-        pendingMidHalfRot = null;
-        midHalfEarliestSwapMs = 0;
-        List<List<Long>> midHalfGuids = pendingMidHalfTeamGuids;
-        pendingMidHalfTeamGuids = null;
-        if (teamId < 0 || bornPos == null || bornRot == null) return;
-        applyMidHalfTeamSwap(teamId, bornPos, bornRot, midHalfGuids);
+        player.getServer().getScheduler().scheduleDelayedTask(() -> {
+            if (midHalfTransition.compareAndSet(transition, null)
+                    && player.getScene() == transition.scene()) {
+                applyMidHalfTeamSwap(transition.teamId(), transition.pos(), transition.rot(), transition.teams());
+            }
+        }, secondsToSchedulerDelay(MID_HALF_TRANSITION_SECONDS));
     }
 
     private static List<List<Long>> copyTeamGuids(List<List<Long>> teams) {
@@ -1357,53 +1252,11 @@ public class TowerManager extends BasePlayerManager {
             scene.broadcastPacket(new PacketScenePlayerLocationNotify(scene));
         }
 
-        // teamId 0 = the upper half, 1+ = the lower half — force is_upper_part=false onto the wire (proto3 omits false).
-        boolean isUpper = teamId <= 0;
-        player.sendPacket(PacketTowerCurLevelRecordChangeNotify.empty());
-        player
-                .getSession()
-                .send(
-                        new PacketTowerCurLevelRecordChangeNotify(
-                                getTowerData().currentFloorId, getCurrentLevel(), isUpper, player));
-        // Refresh star objectives under the the lower half label.
-        player
-                .getSession()
-                .send(
-                        new PacketTowerLevelStarCondNotify(
-                                getTowerData().currentFloorId, getCurrentLevel(), 4));
-
         this.fillTeamEnergy();
-        // Lower team entities are new — re-attach moon blessing / floor LevelEntity abilities.
         notifyTowerLevelEntityAbilities();
-        // Re-assert the lower half after ability/team packets (client often snaps back to the upper half).
-        for (int sec : new int[] {1, 2, 3}) {
-            final int at = sec;
-            player
-                    .getServer()
-                    .getScheduler()
-                    .scheduleDelayedTask(
-                            () -> {
-                                if (player.getSession() == null || !player.getSession().isActive()) return;
-                                if (getTowerData().abyssTempTeamIndex != teamId) return;
-                                player
-                                        .getSession()
-                                        .send(
-                                                new PacketTowerCurLevelRecordChangeNotify(
-                                                        getTowerData().currentFloorId,
-                                                        getCurrentLevel(),
-                                                        isUpper,
-                                                        player));
-                            },
-                            secondsToTicks(at));
-        }
-        Grasscutter.getLogger()
-                .info(
-                        "Tower mid-half applied uid={} teamId={} isUpper={} activeTeam={} lead={}",
-                        player.getUid(),
-                        teamId,
-                        isUpper,
-                        player.getTeamManager().getActiveTeam().size(),
-                        player.getTeamManager().getCurrentCharacterIndex());
+        notifyCurLevelRecordChange();
+        notifyStarConditions(0);
+        Grasscutter.getLogger().info("Tower mid-half applied uid={} teamId={}", player.getUid(), teamId);
     }
 
     /** Roll and cache the three buff cards for the current chamber. */

@@ -123,7 +123,7 @@ public final class DungeonManager {
             // the lower team is applied. Settling now advances the chamber and cancels the swap.
             if (isTowerDungeon() && !scene.getPlayers().isEmpty()) {
                 var tower = scene.getPlayers().get(0).getTowerManager();
-                if (tower != null && tower.isMidHalfCutscenePending()) {
+                if (tower != null && tower.isMidHalfTransitionPending()) {
                     Grasscutter.getLogger()
                             .info(
                                     "Tower finishDungeon deferred uid={} - mid-half team swap pending",

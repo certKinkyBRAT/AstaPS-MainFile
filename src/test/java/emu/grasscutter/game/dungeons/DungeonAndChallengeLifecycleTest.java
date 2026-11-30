@@ -14,6 +14,7 @@ import emu.grasscutter.data.excels.monster.MonsterData;
 import emu.grasscutter.game.dungeons.challenge.WorldChallenge;
 import emu.grasscutter.game.dungeons.challenge.trigger.ChallengeTrigger;
 import emu.grasscutter.game.dungeons.challenge.trigger.GuardTrigger;
+import emu.grasscutter.game.dungeons.challenge.trigger.InTimeTrigger;
 import emu.grasscutter.game.dungeons.challenge.trigger.KillMonsterCountTrigger;
 import emu.grasscutter.game.dungeons.challenge.trigger.KillMonsterTimeIncTrigger;
 import emu.grasscutter.game.dungeons.dungeon_results.BaseDungeonResult.DungeonEndReason;
@@ -22,6 +23,7 @@ import emu.grasscutter.game.entity.EntityMonster;
 import emu.grasscutter.game.player.Player;
 import emu.grasscutter.game.props.SceneType;
 import emu.grasscutter.game.systems.TestPlayers;
+import emu.grasscutter.game.tower.TowerManager;
 import emu.grasscutter.game.world.Position;
 import emu.grasscutter.game.world.TestWorld;
 import emu.grasscutter.game.world.World;
@@ -33,6 +35,8 @@ import emu.grasscutter.scripts.data.SceneGroup;
 import emu.grasscutter.server.game.GameServer;
 import emu.grasscutter.server.packet.send.PacketChallengeDataNotify;
 import emu.grasscutter.server.packet.send.PacketDungeonChallengeFinishNotify;
+import emu.grasscutter.server.packet.send.PacketDungeonChallengeBeginNotify;
+import emu.grasscutter.server.packet.send.PacketTowerCurLevelRecordChangeNotify;
 import emu.grasscutter.utils.JsonUtils;
 import java.util.ArrayList;
 import java.util.List;
@@ -172,6 +176,45 @@ final class DungeonAndChallengeLifecycleTest {
         assertEquals(18, challenge.getTimeLimit());
         assertEquals(List.of(1), challengeDataIndexes());
         assertInstanceOf(PacketDungeonChallengeFinishNotify.class, scene.sent.getLast());
+    }
+
+    @Test
+    void abyssSendsTheActiveChamberBeforeTheTimersForBothHalves() throws Exception {
+        var participant = new Player() {
+            private final TowerManager tower = new TowerManager(this) {
+                @Override
+                public void onBegin() {
+                    scene.broadcastPacket(new PacketTowerCurLevelRecordChangeNotify(1044, 1));
+                }
+            };
+
+            @Override
+            public TowerManager getTowerManager() {
+                return tower;
+            }
+        };
+        scene.getPlayers().add(participant);
+        var data = JsonUtils.decode("{id:3407,type:'DUNGEON_TOWER'}", DungeonData.class);
+        var manager = new DungeonManager(scene, data);
+        manager.setTowerDungeon(true);
+        scene.setDungeonManager(manager);
+        var group = SceneGroup.of(233737003);
+
+        for (int half : List.of(1, 2)) {
+            scene.sent.clear();
+            scene.now = half == 1 ? 100 : 140;
+            int timeLimit = half == 1 ? 600 : 560;
+            var challenge = challenge(group, 196 + half, half, timeLimit,
+                    List.of(new KillMonsterCountTrigger(), new InTimeTrigger()));
+            challenge.start();
+
+            assertInstanceOf(PacketTowerCurLevelRecordChangeNotify.class, scene.sent.get(0));
+            assertInstanceOf(PacketDungeonChallengeBeginNotify.class, scene.sent.get(1));
+            var timer = ChallengeDataNotify.parseFrom(scene.sent.getLast().getData());
+            assertEquals(2, timer.getParamIndex());
+            assertEquals(half, timer.getChallengeIndex());
+            assertEquals(700, timer.getValue());
+        }
     }
 
     @Test

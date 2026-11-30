@@ -3,6 +3,12 @@ package emu.grasscutter.server.packet.recv;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.google.protobuf.CodedOutputStream;
+import emu.grasscutter.data.excels.tower.TowerLevelData;
+import emu.grasscutter.net.proto.TowerAllDataRspOuterClass.TowerAllDataRsp;
+import emu.grasscutter.net.proto.TowerCurLevelRecordOuterClass.TowerCurLevelRecord;
+import emu.grasscutter.net.proto.TowerLevelStarCondNotifyOuterClass.TowerLevelStarCondNotify;
+import emu.grasscutter.server.packet.send.PacketTowerLevelStarCondNotify;
+import emu.grasscutter.utils.JsonUtils;
 import emu.grasscutter.net.proto.TowerTeamOuterClass.TowerTeam;
 import emu.grasscutter.net.proto.TowerTeamSelectReqOuterClass.TowerTeamSelectReq;
 import java.io.ByteArrayOutputStream;
@@ -93,5 +99,42 @@ public class TowerTeamRecoveryTest {
                         .TowerMiddleLevelChangeTeamNotify.newBuilder()
                         .build();
         assertEquals(0, proto.toByteArray().length);
+    }
+
+    @Test
+    void chamberUiUses72FieldNumbersAndConfiguredStarThresholds() throws Exception {
+        var record = TowerCurLevelRecord.getDescriptor();
+        assertEquals(3, record.findFieldByName("cur_level_index").getNumber());
+        assertEquals(8, record.findFieldByName("cur_floor_id").getNumber());
+
+        var schedule = TowerAllDataRsp.getDescriptor();
+        assertEquals(2, schedule.findFieldByName("floor_open_time_map").getNumber());
+        assertEquals(5, schedule.findFieldByName("next_schedule_change_time").getNumber());
+        assertEquals(257, schedule.findFieldByName("schedule_start_time").getNumber());
+
+        var level = JsonUtils.decode("""
+                {conds:[
+                    {towerCondType:'TOWER_COND_CHALLENGE_LEFT_TIME_MORE_THAN',argumentList:[197,180]},
+                    {towerCondType:'TOWER_COND_LEFT_HP_GREATER_THAN',argumentList:[33737,3030,40]},
+                    {towerCondType:'TOWER_COND_CHALLENGE_LEFT_TIME_MORE_THAN',argumentList:[197,420]}
+                ]}
+                """, TowerLevelData.class);
+        var packet = new PacketTowerLevelStarCondNotify(1044, 1, level, 3, 0);
+        var objectives = TowerLevelStarCondNotify.parseFrom(packet.getData());
+        assertEquals(1044, objectives.getFloorId());
+        assertEquals(1, objectives.getLevelIndex());
+        var conditions = objectives.getCondDataListList();
+        var condition = conditions.getFirst().getDescriptorForType();
+        assertEquals(5, condition.findFieldByName("star_cond_index").getNumber());
+        assertEquals(14, condition.findFieldByName("cond_value").getNumber());
+        assertEquals(List.of(1, 2, 3), conditions.stream().map(c -> c.getStarCondIndex()).toList());
+        assertEquals(List.of(180, 40, 420), conditions.stream().map(c -> c.getCondValue()).toList());
+        assertFalse(conditions.getLast().getIsFail());
+
+        var update = new PacketTowerLevelStarCondNotify(1044, 1, level, 2, 3);
+        var failed = TowerLevelStarCondNotify.parseFrom(update.getData()).getCondDataListList();
+        assertEquals(1, failed.size());
+        assertEquals(3, failed.getFirst().getStarCondIndex());
+        assertTrue(failed.getFirst().getIsFail());
     }
 }

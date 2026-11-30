@@ -31,11 +31,11 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
       com.google.protobuf.MessageOrBuilder {
 
     /**
-     * <code>map&lt;uint32, uint32&gt; floor_open_time_map = 3;</code>
+     * <code>map&lt;uint32, uint32&gt; floor_open_time_map = 2;</code>
      */
     int getFloorOpenTimeMapCount();
     /**
-     * <code>map&lt;uint32, uint32&gt; floor_open_time_map = 3;</code>
+     * <code>map&lt;uint32, uint32&gt; floor_open_time_map = 2;</code>
      */
     boolean containsFloorOpenTimeMap(
         int key);
@@ -46,18 +46,18 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
     java.util.Map<java.lang.Integer, java.lang.Integer>
     getFloorOpenTimeMap();
     /**
-     * <code>map&lt;uint32, uint32&gt; floor_open_time_map = 3;</code>
+     * <code>map&lt;uint32, uint32&gt; floor_open_time_map = 2;</code>
      */
     java.util.Map<java.lang.Integer, java.lang.Integer>
     getFloorOpenTimeMapMap();
     /**
-     * <code>map&lt;uint32, uint32&gt; floor_open_time_map = 3;</code>
+     * <code>map&lt;uint32, uint32&gt; floor_open_time_map = 2;</code>
      */
     int getFloorOpenTimeMapOrDefault(
         int key,
         int defaultValue);
     /**
-     * <code>map&lt;uint32, uint32&gt; floor_open_time_map = 3;</code>
+     * <code>map&lt;uint32, uint32&gt; floor_open_time_map = 2;</code>
      */
     int getFloorOpenTimeMapOrThrow(
         int key);
@@ -117,11 +117,11 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
         int index);
 
     /**
-     * <code>map&lt;uint32, uint32&gt; skip_floor_granted_reward_item_map = 2;</code>
+     * <code>map&lt;uint32, uint32&gt; skip_floor_granted_reward_item_map = 3;</code>
      */
     int getSkipFloorGrantedRewardItemMapCount();
     /**
-     * <code>map&lt;uint32, uint32&gt; skip_floor_granted_reward_item_map = 2;</code>
+     * <code>map&lt;uint32, uint32&gt; skip_floor_granted_reward_item_map = 3;</code>
      */
     boolean containsSkipFloorGrantedRewardItemMap(
         int key);
@@ -132,18 +132,18 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
     java.util.Map<java.lang.Integer, java.lang.Integer>
     getSkipFloorGrantedRewardItemMap();
     /**
-     * <code>map&lt;uint32, uint32&gt; skip_floor_granted_reward_item_map = 2;</code>
+     * <code>map&lt;uint32, uint32&gt; skip_floor_granted_reward_item_map = 3;</code>
      */
     java.util.Map<java.lang.Integer, java.lang.Integer>
     getSkipFloorGrantedRewardItemMapMap();
     /**
-     * <code>map&lt;uint32, uint32&gt; skip_floor_granted_reward_item_map = 2;</code>
+     * <code>map&lt;uint32, uint32&gt; skip_floor_granted_reward_item_map = 3;</code>
      */
     int getSkipFloorGrantedRewardItemMapOrDefault(
         int key,
         int defaultValue);
     /**
-     * <code>map&lt;uint32, uint32&gt; skip_floor_granted_reward_item_map = 2;</code>
+     * <code>map&lt;uint32, uint32&gt; skip_floor_granted_reward_item_map = 3;</code>
      */
     int getSkipFloorGrantedRewardItemMapOrThrow(
         int key);
@@ -164,7 +164,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
     emu.grasscutter.net.proto.TowerMonthlyBriefOuterClass.TowerMonthlyBriefOrBuilder getMonthlyBriefOrBuilder();
 
     /**
-     * <code>uint32 commemorative_reward_id = 20000;</code>
+     * <code>uint32 commemorative_reward_id = 15;</code>
      * @return The commemorativeRewardId.
      */
     int getCommemorativeRewardId();
@@ -182,7 +182,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
     boolean getIsFirstInteract();
 
     /**
-     * <code>uint32 next_schedule_change_time = 257;</code>
+     * <code>uint32 next_schedule_change_time = 5;</code>
      * @return The nextScheduleChangeTime.
      */
     int getNextScheduleChangeTime();
@@ -211,13 +211,13 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
     int getRetcode();
 
     /**
-     * <code>uint32 valid_tower_record_num = 20002;</code>
+     * <code>uint32 valid_tower_record_num = 12;</code>
      * @return The validTowerRecordNum.
      */
     int getValidTowerRecordNum();
 
     /**
-     * <code>uint32 skip_to_floor_index = 20003;</code>
+     * <code>uint32 skip_to_floor_index = 1;</code>
      * @return The skipToFloorIndex.
      */
     int getSkipToFloorIndex();
@@ -235,7 +235,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
     int getGKIFECKDHKD();
 
     /**
-     * <code>uint32 schedule_start_time = 5;</code>
+     * <code>uint32 schedule_start_time = 257;</code>
      * @return The scheduleStartTime.
      */
     int getScheduleStartTime();
@@ -281,9 +281,9 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
     protected com.google.protobuf.MapFieldReflectionAccessor internalGetMapFieldReflection(
         int number) {
       switch (number) {
-        case 3:
-          return internalGetFloorOpenTimeMap();
         case 2:
+          return internalGetFloorOpenTimeMap();
+        case 3:
           return internalGetSkipFloorGrantedRewardItemMap();
         default:
           throw new RuntimeException(
@@ -434,7 +434,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
     }
 
     private int bitField0_;
-    public static final int FLOOR_OPEN_TIME_MAP_FIELD_NUMBER = 3;
+    public static final int FLOOR_OPEN_TIME_MAP_FIELD_NUMBER = 2;
     private static final class FloorOpenTimeMapDefaultEntryHolder {
       static final com.google.protobuf.MapEntry<
           java.lang.Integer, java.lang.Integer> defaultEntry =
@@ -461,7 +461,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
       return internalGetFloorOpenTimeMap().getMap().size();
     }
     /**
-     * <code>map&lt;uint32, uint32&gt; floor_open_time_map = 3;</code>
+     * <code>map&lt;uint32, uint32&gt; floor_open_time_map = 2;</code>
      */
     @java.lang.Override
     public boolean containsFloorOpenTimeMap(
@@ -478,14 +478,14 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
       return getFloorOpenTimeMapMap();
     }
     /**
-     * <code>map&lt;uint32, uint32&gt; floor_open_time_map = 3;</code>
+     * <code>map&lt;uint32, uint32&gt; floor_open_time_map = 2;</code>
      */
     @java.lang.Override
     public java.util.Map<java.lang.Integer, java.lang.Integer> getFloorOpenTimeMapMap() {
       return internalGetFloorOpenTimeMap().getMap();
     }
     /**
-     * <code>map&lt;uint32, uint32&gt; floor_open_time_map = 3;</code>
+     * <code>map&lt;uint32, uint32&gt; floor_open_time_map = 2;</code>
      */
     @java.lang.Override
     public int getFloorOpenTimeMapOrDefault(
@@ -497,7 +497,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
       return map.containsKey(key) ? map.get(key) : defaultValue;
     }
     /**
-     * <code>map&lt;uint32, uint32&gt; floor_open_time_map = 3;</code>
+     * <code>map&lt;uint32, uint32&gt; floor_open_time_map = 2;</code>
      */
     @java.lang.Override
     public int getFloorOpenTimeMapOrThrow(
@@ -604,7 +604,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
       return towerFloorRecordList_.get(index);
     }
 
-    public static final int SKIP_FLOOR_GRANTED_REWARD_ITEM_MAP_FIELD_NUMBER = 2;
+    public static final int SKIP_FLOOR_GRANTED_REWARD_ITEM_MAP_FIELD_NUMBER = 3;
     private static final class SkipFloorGrantedRewardItemMapDefaultEntryHolder {
       static final com.google.protobuf.MapEntry<
           java.lang.Integer, java.lang.Integer> defaultEntry =
@@ -631,7 +631,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
       return internalGetSkipFloorGrantedRewardItemMap().getMap().size();
     }
     /**
-     * <code>map&lt;uint32, uint32&gt; skip_floor_granted_reward_item_map = 2;</code>
+     * <code>map&lt;uint32, uint32&gt; skip_floor_granted_reward_item_map = 3;</code>
      */
     @java.lang.Override
     public boolean containsSkipFloorGrantedRewardItemMap(
@@ -648,14 +648,14 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
       return getSkipFloorGrantedRewardItemMapMap();
     }
     /**
-     * <code>map&lt;uint32, uint32&gt; skip_floor_granted_reward_item_map = 2;</code>
+     * <code>map&lt;uint32, uint32&gt; skip_floor_granted_reward_item_map = 3;</code>
      */
     @java.lang.Override
     public java.util.Map<java.lang.Integer, java.lang.Integer> getSkipFloorGrantedRewardItemMapMap() {
       return internalGetSkipFloorGrantedRewardItemMap().getMap();
     }
     /**
-     * <code>map&lt;uint32, uint32&gt; skip_floor_granted_reward_item_map = 2;</code>
+     * <code>map&lt;uint32, uint32&gt; skip_floor_granted_reward_item_map = 3;</code>
      */
     @java.lang.Override
     public int getSkipFloorGrantedRewardItemMapOrDefault(
@@ -667,7 +667,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
       return map.containsKey(key) ? map.get(key) : defaultValue;
     }
     /**
-     * <code>map&lt;uint32, uint32&gt; skip_floor_granted_reward_item_map = 2;</code>
+     * <code>map&lt;uint32, uint32&gt; skip_floor_granted_reward_item_map = 3;</code>
      */
     @java.lang.Override
     public int getSkipFloorGrantedRewardItemMapOrThrow(
@@ -707,10 +707,10 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
       return monthlyBrief_ == null ? emu.grasscutter.net.proto.TowerMonthlyBriefOuterClass.TowerMonthlyBrief.getDefaultInstance() : monthlyBrief_;
     }
 
-    public static final int COMMEMORATIVE_REWARD_ID_FIELD_NUMBER = 20000;
+    public static final int COMMEMORATIVE_REWARD_ID_FIELD_NUMBER = 15;
     private int commemorativeRewardId_ = 0;
     /**
-     * <code>uint32 commemorative_reward_id = 20000;</code>
+     * <code>uint32 commemorative_reward_id = 15;</code>
      * @return The commemorativeRewardId.
      */
     @java.lang.Override
@@ -740,10 +740,10 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
       return isFirstInteract_;
     }
 
-    public static final int NEXT_SCHEDULE_CHANGE_TIME_FIELD_NUMBER = 257;
+    public static final int NEXT_SCHEDULE_CHANGE_TIME_FIELD_NUMBER = 5;
     private int nextScheduleChangeTime_ = 0;
     /**
-     * <code>uint32 next_schedule_change_time = 257;</code>
+     * <code>uint32 next_schedule_change_time = 5;</code>
      * @return The nextScheduleChangeTime.
      */
     @java.lang.Override
@@ -791,10 +791,10 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
       return retcode_;
     }
 
-    public static final int VALID_TOWER_RECORD_NUM_FIELD_NUMBER = 20002;
+    public static final int VALID_TOWER_RECORD_NUM_FIELD_NUMBER = 12;
     private int validTowerRecordNum_ = 0;
     /**
-     * <code>uint32 valid_tower_record_num = 20002;</code>
+     * <code>uint32 valid_tower_record_num = 12;</code>
      * @return The validTowerRecordNum.
      */
     @java.lang.Override
@@ -802,10 +802,10 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
       return validTowerRecordNum_;
     }
 
-    public static final int SKIP_TO_FLOOR_INDEX_FIELD_NUMBER = 20003;
+    public static final int SKIP_TO_FLOOR_INDEX_FIELD_NUMBER = 1;
     private int skipToFloorIndex_ = 0;
     /**
-     * <code>uint32 skip_to_floor_index = 20003;</code>
+     * <code>uint32 skip_to_floor_index = 1;</code>
      * @return The skipToFloorIndex.
      */
     @java.lang.Override
@@ -835,10 +835,10 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
       return gKIFECKDHKD_;
     }
 
-    public static final int SCHEDULE_START_TIME_FIELD_NUMBER = 5;
+    public static final int SCHEDULE_START_TIME_FIELD_NUMBER = 257;
     private int scheduleStartTime_ = 0;
     /**
-     * <code>uint32 schedule_start_time = 5;</code>
+     * <code>uint32 schedule_start_time = 257;</code>
      * @return The scheduleStartTime.
      */
     @java.lang.Override
@@ -860,20 +860,23 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
     @java.lang.Override
     public void writeTo(com.google.protobuf.CodedOutputStream output)
                         throws java.io.IOException {
-      com.google.protobuf.GeneratedMessage
-        .serializeIntegerMapTo(
-          output,
-          internalGetSkipFloorGrantedRewardItemMap(),
-          SkipFloorGrantedRewardItemMapDefaultEntryHolder.defaultEntry,
-          2);
+      if (skipToFloorIndex_ != 0) {
+        output.writeUInt32(1, skipToFloorIndex_);
+      }
       com.google.protobuf.GeneratedMessage
         .serializeIntegerMapTo(
           output,
           internalGetFloorOpenTimeMap(),
           FloorOpenTimeMapDefaultEntryHolder.defaultEntry,
+          2);
+      com.google.protobuf.GeneratedMessage
+        .serializeIntegerMapTo(
+          output,
+          internalGetSkipFloorGrantedRewardItemMap(),
+          SkipFloorGrantedRewardItemMapDefaultEntryHolder.defaultEntry,
           3);
-      if (scheduleStartTime_ != 0) {
-        output.writeUInt32(5, scheduleStartTime_);
+      if (nextScheduleChangeTime_ != 0) {
+        output.writeUInt32(5, nextScheduleChangeTime_);
       }
       if (towerScheduleId_ != 0) {
         output.writeUInt32(6, towerScheduleId_);
@@ -893,11 +896,17 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
       if (((bitField0_ & 0x00000004) != 0)) {
         output.writeMessage(11, getMonthlyBrief());
       }
+      if (validTowerRecordNum_ != 0) {
+        output.writeUInt32(12, validTowerRecordNum_);
+      }
       for (int i = 0; i < towerFloorRecordList_.size(); i++) {
         output.writeMessage(14, towerFloorRecordList_.get(i));
       }
-      if (nextScheduleChangeTime_ != 0) {
-        output.writeUInt32(257, nextScheduleChangeTime_);
+      if (commemorativeRewardId_ != 0) {
+        output.writeUInt32(15, commemorativeRewardId_);
+      }
+      if (scheduleStartTime_ != 0) {
+        output.writeUInt32(257, scheduleStartTime_);
       }
       if (TowerSkipFloorState_ != emu.grasscutter.net.proto.TowerAllDataRspOuterClass.TowerAllDataRsp._TowerSkipFloorState._TowerSkipFloorState_TOWER_SKIP_FLOOR_STATE_NONE.getNumber()) {
         output.writeEnum(662, TowerSkipFloorState_);
@@ -905,17 +914,8 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
       if (((bitField0_ & 0x00000002) != 0)) {
         output.writeMessage(1725, getLastScheduleMonthlyBrief());
       }
-      if (commemorativeRewardId_ != 0) {
-        output.writeUInt32(20000, commemorativeRewardId_);
-      }
       if (eFABCDDNIFA_ != 0) {
         output.writeUInt32(20001, eFABCDDNIFA_);
-      }
-      if (validTowerRecordNum_ != 0) {
-        output.writeUInt32(20002, validTowerRecordNum_);
-      }
-      if (skipToFloorIndex_ != 0) {
-        output.writeUInt32(20003, skipToFloorIndex_);
       }
       if (gKIFECKDHKD_ != 0) {
         output.writeUInt32(20004, gKIFECKDHKD_);
@@ -924,15 +924,9 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
     }
     private int computeSerializedSize_0() {
       int size = 0;
-      for (java.util.Map.Entry<java.lang.Integer, java.lang.Integer> entry
-           : internalGetSkipFloorGrantedRewardItemMap().getMap().entrySet()) {
-        com.google.protobuf.MapEntry<java.lang.Integer, java.lang.Integer>
-        skipFloorGrantedRewardItemMap__ = SkipFloorGrantedRewardItemMapDefaultEntryHolder.defaultEntry.newBuilderForType()
-            .setKey(entry.getKey())
-            .setValue(entry.getValue())
-            .buildPartial();
+      if (skipToFloorIndex_ != 0) {
         size += com.google.protobuf.CodedOutputStream
-            .computeMessageSize(2, skipFloorGrantedRewardItemMap__);
+          .computeUInt32Size(1, skipToFloorIndex_);
       }
       for (java.util.Map.Entry<java.lang.Integer, java.lang.Integer> entry
            : internalGetFloorOpenTimeMap().getMap().entrySet()) {
@@ -942,11 +936,21 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
             .setValue(entry.getValue())
             .buildPartial();
         size += com.google.protobuf.CodedOutputStream
-            .computeMessageSize(3, floorOpenTimeMap__);
+            .computeMessageSize(2, floorOpenTimeMap__);
       }
-      if (scheduleStartTime_ != 0) {
+      for (java.util.Map.Entry<java.lang.Integer, java.lang.Integer> entry
+           : internalGetSkipFloorGrantedRewardItemMap().getMap().entrySet()) {
+        com.google.protobuf.MapEntry<java.lang.Integer, java.lang.Integer>
+        skipFloorGrantedRewardItemMap__ = SkipFloorGrantedRewardItemMapDefaultEntryHolder.defaultEntry.newBuilderForType()
+            .setKey(entry.getKey())
+            .setValue(entry.getValue())
+            .buildPartial();
         size += com.google.protobuf.CodedOutputStream
-          .computeUInt32Size(5, scheduleStartTime_);
+            .computeMessageSize(3, skipFloorGrantedRewardItemMap__);
+      }
+      if (nextScheduleChangeTime_ != 0) {
+        size += com.google.protobuf.CodedOutputStream
+          .computeUInt32Size(5, nextScheduleChangeTime_);
       }
       if (towerScheduleId_ != 0) {
         size += com.google.protobuf.CodedOutputStream
@@ -972,6 +976,10 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
         size += com.google.protobuf.CodedOutputStream
           .computeMessageSize(11, getMonthlyBrief());
       }
+      if (validTowerRecordNum_ != 0) {
+        size += com.google.protobuf.CodedOutputStream
+          .computeUInt32Size(12, validTowerRecordNum_);
+      }
 
           {
             final int count = towerFloorRecordList_.size();
@@ -981,9 +989,13 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
             }
             size += 1 * count;
           }
-      if (nextScheduleChangeTime_ != 0) {
+      if (commemorativeRewardId_ != 0) {
         size += com.google.protobuf.CodedOutputStream
-          .computeUInt32Size(257, nextScheduleChangeTime_);
+          .computeUInt32Size(15, commemorativeRewardId_);
+      }
+      if (scheduleStartTime_ != 0) {
+        size += com.google.protobuf.CodedOutputStream
+          .computeUInt32Size(257, scheduleStartTime_);
       }
       if (TowerSkipFloorState_ != emu.grasscutter.net.proto.TowerAllDataRspOuterClass.TowerAllDataRsp._TowerSkipFloorState._TowerSkipFloorState_TOWER_SKIP_FLOOR_STATE_NONE.getNumber()) {
         size += com.google.protobuf.CodedOutputStream
@@ -993,21 +1005,9 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
         size += com.google.protobuf.CodedOutputStream
           .computeMessageSize(1725, getLastScheduleMonthlyBrief());
       }
-      if (commemorativeRewardId_ != 0) {
-        size += com.google.protobuf.CodedOutputStream
-          .computeUInt32Size(20000, commemorativeRewardId_);
-      }
       if (eFABCDDNIFA_ != 0) {
         size += com.google.protobuf.CodedOutputStream
           .computeUInt32Size(20001, eFABCDDNIFA_);
-      }
-      if (validTowerRecordNum_ != 0) {
-        size += com.google.protobuf.CodedOutputStream
-          .computeUInt32Size(20002, validTowerRecordNum_);
-      }
-      if (skipToFloorIndex_ != 0) {
-        size += com.google.protobuf.CodedOutputStream
-          .computeUInt32Size(20003, skipToFloorIndex_);
       }
       if (gKIFECKDHKD_ != 0) {
         size += com.google.protobuf.CodedOutputStream
@@ -1255,9 +1255,9 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
       protected com.google.protobuf.MapFieldReflectionAccessor internalGetMapFieldReflection(
           int number) {
         switch (number) {
-          case 3:
-            return internalGetFloorOpenTimeMap();
           case 2:
+            return internalGetFloorOpenTimeMap();
+          case 3:
             return internalGetSkipFloorGrantedRewardItemMap();
           default:
             throw new RuntimeException(
@@ -1268,9 +1268,9 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
       protected com.google.protobuf.MapFieldReflectionAccessor internalGetMutableMapFieldReflection(
           int number) {
         switch (number) {
-          case 3:
-            return internalGetMutableFloorOpenTimeMap();
           case 2:
+            return internalGetMutableFloorOpenTimeMap();
+          case 3:
             return internalGetMutableSkipFloorGrantedRewardItemMap();
           default:
             throw new RuntimeException(
@@ -1569,16 +1569,12 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
               case 0:
                 done = true;
                 break;
-              case 18: {
-                com.google.protobuf.MapEntry<java.lang.Integer, java.lang.Integer>
-                skipFloorGrantedRewardItemMap__ = input.readMessage(
-                    SkipFloorGrantedRewardItemMapDefaultEntryHolder.defaultEntry.getParserForType(), extensionRegistry);
-                internalGetMutableSkipFloorGrantedRewardItemMap().getMutableMap().put(
-                    skipFloorGrantedRewardItemMap__.getKey(), skipFloorGrantedRewardItemMap__.getValue());
-                bitField0_ |= 0x00000010;
+              case 8: {
+                skipToFloorIndex_ = input.readUInt32();
+                bitField0_ |= 0x00004000;
                 break;
-              } // case 18
-              case 26: {
+              } // case 8
+              case 18: {
                 com.google.protobuf.MapEntry<java.lang.Integer, java.lang.Integer>
                 floorOpenTimeMap__ = input.readMessage(
                     FloorOpenTimeMapDefaultEntryHolder.defaultEntry.getParserForType(), extensionRegistry);
@@ -1586,10 +1582,19 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
                     floorOpenTimeMap__.getKey(), floorOpenTimeMap__.getValue());
                 bitField0_ |= 0x00000001;
                 break;
+              } // case 18
+              case 26: {
+                com.google.protobuf.MapEntry<java.lang.Integer, java.lang.Integer>
+                skipFloorGrantedRewardItemMap__ = input.readMessage(
+                    SkipFloorGrantedRewardItemMapDefaultEntryHolder.defaultEntry.getParserForType(), extensionRegistry);
+                internalGetMutableSkipFloorGrantedRewardItemMap().getMutableMap().put(
+                    skipFloorGrantedRewardItemMap__.getKey(), skipFloorGrantedRewardItemMap__.getValue());
+                bitField0_ |= 0x00000010;
+                break;
               } // case 26
               case 40: {
-                scheduleStartTime_ = input.readUInt32();
-                bitField0_ |= 0x00020000;
+                nextScheduleChangeTime_ = input.readUInt32();
+                bitField0_ |= 0x00000200;
                 break;
               } // case 40
               case 48: {
@@ -1626,6 +1631,11 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
                 bitField0_ |= 0x00000020;
                 break;
               } // case 90
+              case 96: {
+                validTowerRecordNum_ = input.readUInt32();
+                bitField0_ |= 0x00002000;
+                break;
+              } // case 96
               case 114: {
                 emu.grasscutter.net.proto.TowerFloorRecordOuterClass.TowerFloorRecord m =
                     input.readMessage(
@@ -1639,9 +1649,14 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
                 }
                 break;
               } // case 114
+              case 120: {
+                commemorativeRewardId_ = input.readUInt32();
+                bitField0_ |= 0x00000040;
+                break;
+              } // case 120
               case 2056: {
-                nextScheduleChangeTime_ = input.readUInt32();
-                bitField0_ |= 0x00000200;
+                scheduleStartTime_ = input.readUInt32();
+                bitField0_ |= 0x00020000;
                 break;
               } // case 2056
               case 5296: {
@@ -1656,26 +1671,11 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
                 bitField0_ |= 0x00000004;
                 break;
               } // case 13802
-              case 160000: {
-                commemorativeRewardId_ = input.readUInt32();
-                bitField0_ |= 0x00000040;
-                break;
-              } // case 160000
               case 160008: {
                 eFABCDDNIFA_ = input.readUInt32();
                 bitField0_ |= 0x00000800;
                 break;
               } // case 160008
-              case 160016: {
-                validTowerRecordNum_ = input.readUInt32();
-                bitField0_ |= 0x00002000;
-                break;
-              } // case 160016
-              case 160024: {
-                skipToFloorIndex_ = input.readUInt32();
-                bitField0_ |= 0x00004000;
-                break;
-              } // case 160024
               case 160032: {
                 gKIFECKDHKD_ = input.readUInt32();
                 bitField0_ |= 0x00010000;
@@ -1725,7 +1725,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
         return internalGetFloorOpenTimeMap().getMap().size();
       }
       /**
-       * <code>map&lt;uint32, uint32&gt; floor_open_time_map = 3;</code>
+       * <code>map&lt;uint32, uint32&gt; floor_open_time_map = 2;</code>
        */
       @java.lang.Override
       public boolean containsFloorOpenTimeMap(
@@ -1742,14 +1742,14 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
         return getFloorOpenTimeMapMap();
       }
       /**
-       * <code>map&lt;uint32, uint32&gt; floor_open_time_map = 3;</code>
+       * <code>map&lt;uint32, uint32&gt; floor_open_time_map = 2;</code>
        */
       @java.lang.Override
       public java.util.Map<java.lang.Integer, java.lang.Integer> getFloorOpenTimeMapMap() {
         return internalGetFloorOpenTimeMap().getMap();
       }
       /**
-       * <code>map&lt;uint32, uint32&gt; floor_open_time_map = 3;</code>
+       * <code>map&lt;uint32, uint32&gt; floor_open_time_map = 2;</code>
        */
       @java.lang.Override
       public int getFloorOpenTimeMapOrDefault(
@@ -1761,7 +1761,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
         return map.containsKey(key) ? map.get(key) : defaultValue;
       }
       /**
-       * <code>map&lt;uint32, uint32&gt; floor_open_time_map = 3;</code>
+       * <code>map&lt;uint32, uint32&gt; floor_open_time_map = 2;</code>
        */
       @java.lang.Override
       public int getFloorOpenTimeMapOrThrow(
@@ -1781,7 +1781,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
         return this;
       }
       /**
-       * <code>map&lt;uint32, uint32&gt; floor_open_time_map = 3;</code>
+       * <code>map&lt;uint32, uint32&gt; floor_open_time_map = 2;</code>
        */
       public Builder removeFloorOpenTimeMap(
           int key) {
@@ -1800,7 +1800,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
         return internalGetMutableFloorOpenTimeMap().getMutableMap();
       }
       /**
-       * <code>map&lt;uint32, uint32&gt; floor_open_time_map = 3;</code>
+       * <code>map&lt;uint32, uint32&gt; floor_open_time_map = 2;</code>
        */
       public Builder putFloorOpenTimeMap(
           int key,
@@ -1813,7 +1813,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
         return this;
       }
       /**
-       * <code>map&lt;uint32, uint32&gt; floor_open_time_map = 3;</code>
+       * <code>map&lt;uint32, uint32&gt; floor_open_time_map = 2;</code>
        */
       public Builder putAllFloorOpenTimeMap(
           java.util.Map<java.lang.Integer, java.lang.Integer> values) {
@@ -2322,7 +2322,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
         return internalGetSkipFloorGrantedRewardItemMap().getMap().size();
       }
       /**
-       * <code>map&lt;uint32, uint32&gt; skip_floor_granted_reward_item_map = 2;</code>
+       * <code>map&lt;uint32, uint32&gt; skip_floor_granted_reward_item_map = 3;</code>
        */
       @java.lang.Override
       public boolean containsSkipFloorGrantedRewardItemMap(
@@ -2339,14 +2339,14 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
         return getSkipFloorGrantedRewardItemMapMap();
       }
       /**
-       * <code>map&lt;uint32, uint32&gt; skip_floor_granted_reward_item_map = 2;</code>
+       * <code>map&lt;uint32, uint32&gt; skip_floor_granted_reward_item_map = 3;</code>
        */
       @java.lang.Override
       public java.util.Map<java.lang.Integer, java.lang.Integer> getSkipFloorGrantedRewardItemMapMap() {
         return internalGetSkipFloorGrantedRewardItemMap().getMap();
       }
       /**
-       * <code>map&lt;uint32, uint32&gt; skip_floor_granted_reward_item_map = 2;</code>
+       * <code>map&lt;uint32, uint32&gt; skip_floor_granted_reward_item_map = 3;</code>
        */
       @java.lang.Override
       public int getSkipFloorGrantedRewardItemMapOrDefault(
@@ -2358,7 +2358,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
         return map.containsKey(key) ? map.get(key) : defaultValue;
       }
       /**
-       * <code>map&lt;uint32, uint32&gt; skip_floor_granted_reward_item_map = 2;</code>
+       * <code>map&lt;uint32, uint32&gt; skip_floor_granted_reward_item_map = 3;</code>
        */
       @java.lang.Override
       public int getSkipFloorGrantedRewardItemMapOrThrow(
@@ -2378,7 +2378,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
         return this;
       }
       /**
-       * <code>map&lt;uint32, uint32&gt; skip_floor_granted_reward_item_map = 2;</code>
+       * <code>map&lt;uint32, uint32&gt; skip_floor_granted_reward_item_map = 3;</code>
        */
       public Builder removeSkipFloorGrantedRewardItemMap(
           int key) {
@@ -2397,7 +2397,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
         return internalGetMutableSkipFloorGrantedRewardItemMap().getMutableMap();
       }
       /**
-       * <code>map&lt;uint32, uint32&gt; skip_floor_granted_reward_item_map = 2;</code>
+       * <code>map&lt;uint32, uint32&gt; skip_floor_granted_reward_item_map = 3;</code>
        */
       public Builder putSkipFloorGrantedRewardItemMap(
           int key,
@@ -2410,7 +2410,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
         return this;
       }
       /**
-       * <code>map&lt;uint32, uint32&gt; skip_floor_granted_reward_item_map = 2;</code>
+       * <code>map&lt;uint32, uint32&gt; skip_floor_granted_reward_item_map = 3;</code>
        */
       public Builder putAllSkipFloorGrantedRewardItemMap(
           java.util.Map<java.lang.Integer, java.lang.Integer> values) {
@@ -2541,7 +2541,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
 
       private int commemorativeRewardId_ ;
       /**
-       * <code>uint32 commemorative_reward_id = 20000;</code>
+       * <code>uint32 commemorative_reward_id = 15;</code>
        * @return The commemorativeRewardId.
        */
       @java.lang.Override
@@ -2549,7 +2549,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
         return commemorativeRewardId_;
       }
       /**
-       * <code>uint32 commemorative_reward_id = 20000;</code>
+       * <code>uint32 commemorative_reward_id = 15;</code>
        * @param value The commemorativeRewardId to set.
        * @return This builder for chaining.
        */
@@ -2561,7 +2561,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
         return this;
       }
       /**
-       * <code>uint32 commemorative_reward_id = 20000;</code>
+       * <code>uint32 commemorative_reward_id = 15;</code>
        * @return This builder for chaining.
        */
       public Builder clearCommemorativeRewardId() {
@@ -2637,7 +2637,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
 
       private int nextScheduleChangeTime_ ;
       /**
-       * <code>uint32 next_schedule_change_time = 257;</code>
+       * <code>uint32 next_schedule_change_time = 5;</code>
        * @return The nextScheduleChangeTime.
        */
       @java.lang.Override
@@ -2645,7 +2645,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
         return nextScheduleChangeTime_;
       }
       /**
-       * <code>uint32 next_schedule_change_time = 257;</code>
+       * <code>uint32 next_schedule_change_time = 5;</code>
        * @param value The nextScheduleChangeTime to set.
        * @return This builder for chaining.
        */
@@ -2657,7 +2657,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
         return this;
       }
       /**
-       * <code>uint32 next_schedule_change_time = 257;</code>
+       * <code>uint32 next_schedule_change_time = 5;</code>
        * @return This builder for chaining.
        */
       public Builder clearNextScheduleChangeTime() {
@@ -2785,7 +2785,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
 
       private int validTowerRecordNum_ ;
       /**
-       * <code>uint32 valid_tower_record_num = 20002;</code>
+       * <code>uint32 valid_tower_record_num = 12;</code>
        * @return The validTowerRecordNum.
        */
       @java.lang.Override
@@ -2793,7 +2793,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
         return validTowerRecordNum_;
       }
       /**
-       * <code>uint32 valid_tower_record_num = 20002;</code>
+       * <code>uint32 valid_tower_record_num = 12;</code>
        * @param value The validTowerRecordNum to set.
        * @return This builder for chaining.
        */
@@ -2805,7 +2805,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
         return this;
       }
       /**
-       * <code>uint32 valid_tower_record_num = 20002;</code>
+       * <code>uint32 valid_tower_record_num = 12;</code>
        * @return This builder for chaining.
        */
       public Builder clearValidTowerRecordNum() {
@@ -2817,7 +2817,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
 
       private int skipToFloorIndex_ ;
       /**
-       * <code>uint32 skip_to_floor_index = 20003;</code>
+       * <code>uint32 skip_to_floor_index = 1;</code>
        * @return The skipToFloorIndex.
        */
       @java.lang.Override
@@ -2825,7 +2825,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
         return skipToFloorIndex_;
       }
       /**
-       * <code>uint32 skip_to_floor_index = 20003;</code>
+       * <code>uint32 skip_to_floor_index = 1;</code>
        * @param value The skipToFloorIndex to set.
        * @return This builder for chaining.
        */
@@ -2837,7 +2837,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
         return this;
       }
       /**
-       * <code>uint32 skip_to_floor_index = 20003;</code>
+       * <code>uint32 skip_to_floor_index = 1;</code>
        * @return This builder for chaining.
        */
       public Builder clearSkipToFloorIndex() {
@@ -2913,7 +2913,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
 
       private int scheduleStartTime_ ;
       /**
-       * <code>uint32 schedule_start_time = 5;</code>
+       * <code>uint32 schedule_start_time = 257;</code>
        * @return The scheduleStartTime.
        */
       @java.lang.Override
@@ -2921,7 +2921,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
         return scheduleStartTime_;
       }
       /**
-       * <code>uint32 schedule_start_time = 5;</code>
+       * <code>uint32 schedule_start_time = 257;</code>
        * @param value The scheduleStartTime to set.
        * @return This builder for chaining.
        */
@@ -2933,7 +2933,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
         return this;
       }
       /**
-       * <code>uint32 schedule_start_time = 5;</code>
+       * <code>uint32 schedule_start_time = 257;</code>
        * @return This builder for chaining.
        */
       public Builder clearScheduleStartTime() {
@@ -3020,37 +3020,37 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
     java.lang.String[] descriptorData = {
       "\n\025TowerAllDataRsp.proto\032\031TowerCurLevelRe" +
       "cord.proto\032\026TowerFloorRecord.proto\032\027Towe" +
-      "rMonthlyBrief.proto\"\215\t\n\017TowerAllDataRsp\022" +
-      "C\n\023floor_open_time_map\030\003 \003(\0132&.TowerAllD" +
+      "rMonthlyBrief.proto\"\207\t\n\017TowerAllDataRsp\022" +
+      "C\n\023floor_open_time_map\030\002 \003(\0132&.TowerAllD" +
       "ataRsp.FloorOpenTimeMapEntry\022.\n\020cur_leve" +
       "l_record\030\010 \001(\0132\024.TowerCurLevelRecord\0228\n\033" +
       "last_schedule_monthly_brief\030\275\r \001(\0132\022.Tow" +
       "erMonthlyBrief\0222\n\027tower_floor_record_lis" +
       "t\030\016 \003(\0132\021.TowerFloorRecord\022_\n\"skip_floor" +
-      "_granted_reward_item_map\030\002 \003(\01323.TowerAl" +
+      "_granted_reward_item_map\030\003 \003(\01323.TowerAl" +
       "lDataRsp.SkipFloorGrantedRewardItemMapEn" +
       "try\022)\n\rmonthly_brief\030\013 \001(\0132\022.TowerMonthl" +
-      "yBrief\022!\n\027commemorative_reward_id\030\240\234\001 \001(" +
-      "\r\022\"\n\032is_finished_entrance_floor\030\007 \001(\010\022\031\n" +
-      "\021is_first_interact\030\n \001(\010\022\"\n\031next_schedul" +
-      "e_change_time\030\201\002 \001(\r\022G\n\027_tower_skip_floo" +
-      "r_state\030\226\005 \001(\0162%.TowerAllDataRsp._TowerS" +
-      "kipFloorState\022\025\n\013EFABCDDNIFA\030\241\234\001 \001(\r\022\017\n\007" +
-      "retcode\030\t \001(\005\022 \n\026valid_tower_record_num\030" +
-      "\242\234\001 \001(\r\022\035\n\023skip_to_floor_index\030\243\234\001 \001(\r\022\031" +
-      "\n\021tower_schedule_id\030\006 \001(\r\022\025\n\013GKIFECKDHKD" +
-      "\030\244\234\001 \001(\r\022\033\n\023schedule_start_time\030\005 \001(\r\0327\n" +
-      "\025FloorOpenTimeMapEntry\022\013\n\003key\030\001 \001(\r\022\r\n\005v" +
-      "alue\030\002 \001(\r:\0028\001\032D\n\"SkipFloorGrantedReward" +
-      "ItemMapEntry\022\013\n\003key\030\001 \001(\r\022\r\n\005value\030\002 \001(\r" +
-      ":\0028\001\"\204\002\n\024_TowerSkipFloorState\0224\n0_TowerS" +
-      "kipFloorState_TOWER_SKIP_FLOOR_STATE_NON" +
-      "E\020\000\022<\n8_TowerSkipFloorState_TOWER_SKIP_F" +
-      "LOOR_STATE_CAN_NOT_SKIP\020\001\022:\n6_TowerSkipF" +
-      "loorState_TOWER_SKIP_FLOOR_STATE_HAS_REW" +
-      "ARD\020\002\022<\n8_TowerSkipFloorState_TOWER_SKIP" +
-      "_FLOOR_STATE_TAKEN_REWARD\020\003B\033\n\031emu.grass" +
-      "cutter.net.protob\006proto3"
+      "yBrief\022\037\n\027commemorative_reward_id\030\017 \001(\r\022" +
+      "\"\n\032is_finished_entrance_floor\030\007 \001(\010\022\031\n\021i" +
+      "s_first_interact\030\n \001(\010\022!\n\031next_schedule_" +
+      "change_time\030\005 \001(\r\022G\n\027_tower_skip_floor_s" +
+      "tate\030\226\005 \001(\0162%.TowerAllDataRsp._TowerSkip" +
+      "FloorState\022\025\n\013EFABCDDNIFA\030\241\234\001 \001(\r\022\017\n\007ret" +
+      "code\030\t \001(\005\022\036\n\026valid_tower_record_num\030\014 \001" +
+      "(\r\022\033\n\023skip_to_floor_index\030\001 \001(\r\022\031\n\021tower" +
+      "_schedule_id\030\006 \001(\r\022\025\n\013GKIFECKDHKD\030\244\234\001 \001(" +
+      "\r\022\034\n\023schedule_start_time\030\201\002 \001(\r\0327\n\025Floor" +
+      "OpenTimeMapEntry\022\013\n\003key\030\001 \001(\r\022\r\n\005value\030\002" +
+      " \001(\r:\0028\001\032D\n\"SkipFloorGrantedRewardItemMa" +
+      "pEntry\022\013\n\003key\030\001 \001(\r\022\r\n\005value\030\002 \001(\r:\0028\001\"\204" +
+      "\002\n\024_TowerSkipFloorState\0224\n0_TowerSkipFlo" +
+      "orState_TOWER_SKIP_FLOOR_STATE_NONE\020\000\022<\n" +
+      "8_TowerSkipFloorState_TOWER_SKIP_FLOOR_S" +
+      "TATE_CAN_NOT_SKIP\020\001\022:\n6_TowerSkipFloorSt" +
+      "ate_TOWER_SKIP_FLOOR_STATE_HAS_REWARD\020\002\022" +
+      "<\n8_TowerSkipFloorState_TOWER_SKIP_FLOOR" +
+      "_STATE_TAKEN_REWARD\020\003B\033\n\031emu.grasscutter" +
+      ".net.protob\006proto3"
     };
     descriptor = com.google.protobuf.Descriptors.FileDescriptor
       .internalBuildGeneratedFileFrom(descriptorData,

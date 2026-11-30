@@ -1064,17 +1064,21 @@ public final class AbilityManager extends BasePlayerManager {
         // so the server never knew the modifier and could not resolve the CreateGadget the client
         // sent when it expired: the corolla was never made. Monsters only, so avatar handling,
         // which was built around this guard, is unchanged.
+        var scene = this.player.getScene();
+        if (scene == null) {
+            return;
+        }
         var parentNameForGuard = modChange.getParentAbilityName();
         boolean hasParentName =
                 !parentNameForGuard.getStr().isEmpty() || parentNameForGuard.hasHash();
         boolean monsterWithParentName =
                 hasParentName
-                        && this.player.getScene().getEntityById(invoke.getEntityId())
+                        && scene.getEntityById(invoke.getEntityId())
                                 instanceof EntityMonster;
         if ((head.getInstancedAbilityId() == 0 && !isRemove && !monsterWithParentName)
                 || head.getInstancedModifierId() > 2000) {
             emu.grasscutter.game.world.BossTraceHelper.dropped(
-                    this.player.getScene().getEntityById(invoke.getEntityId()),
+                    scene.getEntityById(invoke.getEntityId()),
                     "modifier change (abilityIdx=" + head.getInstancedAbilityId()
                             + " modId=" + head.getInstancedModifierId()
                             + " localId=" + modChange.getModifierLocalId()
@@ -1085,11 +1089,11 @@ public final class AbilityManager extends BasePlayerManager {
         // is_serverbuff_modifier has no named counterpart in the 7.0 AbilityInvokeEntryHead.
         if (false) {
 
-            this.player.getScene().broadcastPacket(new PacketAbilityInvocationsNotify(invoke));
+            scene.broadcastPacket(new PacketAbilityInvocationsNotify(invoke));
             return;
         }
 
-        var entity = this.player.getScene().getEntityById(invoke.getEntityId());
+        var entity = scene.getEntityById(invoke.getEntityId());
         if (entity == null) {
             if (DebugConstants.LOG_ABILITIES) {
                 Grasscutter.getLogger().debug("Entity not found: {}", invoke.getEntityId());
@@ -1118,7 +1122,7 @@ public final class AbilityManager extends BasePlayerManager {
 
             if (instancedAbilityData == null) {
                 if (head.getTargetId() != 0) {
-                    var targetEntity = this.player.getScene().getEntityById(head.getTargetId());
+                    var targetEntity = scene.getEntityById(head.getTargetId());
                     if (targetEntity != null) {
                         // An id of 0 means "no instanced ability" and is common - without the lower
                         // bound that becomes get(-1) rather than a miss.

@@ -1148,7 +1148,20 @@ public final class AbilityManager extends BasePlayerManager {
                 return;
             }
 
-            if (instancedAbility == null || fromParentName) {
+            // Hymn reapplies modifiers when a stack changes. Reuse the weapon instance holding
+            // its refined specials instead of rebuilding the ability and rerunning its init hooks.
+            boolean hymn = fromParentName && HymnOfTheMaelstrom.isAbilityName(resolvedParentName);
+            if (hymn) {
+                instancedAbility = HymnOfTheMaelstrom.findInstance(scene.getEntityById(head.getTargetId()));
+                if (instancedAbility == null) instancedAbility = HymnOfTheMaelstrom.findInstance(entity);
+                if (instancedAbility == null) {
+                    for (var avatar : this.player.getTeamManager().getActiveTeam()) {
+                        instancedAbility = HymnOfTheMaelstrom.findInstance(avatar);
+                        if (instancedAbility != null) break;
+                    }
+                }
+            }
+            if (instancedAbility == null || (fromParentName && !hymn)) {
                 instancedAbility = new Ability(instancedAbilityData, entity, player);
             }
 
@@ -1207,7 +1220,7 @@ public final class AbilityManager extends BasePlayerManager {
                 }
             }
 
-            if (fromParentName && !hasOrchestration && resolvedParentName != null) {
+            if (fromParentName && !hymn && !hasOrchestration && resolvedParentName != null) {
                 outer:
                 for (var avatarEntity : this.player.getTeamManager().getActiveTeam()) {
                     for (var a : avatarEntity.getInstancedAbilities()) {

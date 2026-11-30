@@ -1,5 +1,7 @@
 package emu.grasscutter.game.ability;
 
+import emu.grasscutter.game.entity.GameEntity;
+
 /** Keeps the weapon's client-side reaction and healing stack counters from being replayed. */
 public final class HymnOfTheMaelstrom {
     private static final String ABILITY = "Weapon_Catalyst_Bludnye";
@@ -21,6 +23,19 @@ public final class HymnOfTheMaelstrom {
     }
 
     private static boolean isHymn(Ability ability) {
-        return ability != null && ability.getData() != null && ABILITY.equals(ability.getData().abilityName);
+        return ability != null && ability.getData() != null && isAbilityName(ability.getData().abilityName);
+    }
+
+    static boolean isAbilityName(String name) {
+        return ABILITY.equals(name);
+    }
+
+    static Ability findInstance(GameEntity entity) {
+        if (entity != null) {
+            for (var ability : entity.getInstancedAbilities()) {
+                if (isHymn(ability)) return ability;
+            }
+        }
+        return null;
     }
 }

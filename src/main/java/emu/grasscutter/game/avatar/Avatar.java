@@ -652,16 +652,38 @@ public class Avatar {
         recalcStats(false);
     }
 
+    /** Mirror a client-owned HP buff for heal and damage calculations without echoing it back. */
+    public void refreshClientOwnedHpRatio(EntityAvatar entity) {
+        var maxHp = FightProperty.FIGHT_PROP_MAX_HP;
+        var curHp = FightProperty.FIGHT_PROP_CUR_HP;
+        synchronized (entity) {
+            float previousMax = this.getFightProperty(maxHp);
+            float baseMax = this.fightPropOverrides.getOrDefault(maxHp.getId(),
+                    compoundValue(FightProperty.getCompoundProperty(maxHp)));
+            float nextMax = baseMax * (1f + AbilityMaxHpRatioHelper.totalRatio(entity))
+                    * WaterResonanceHelper.maxHpMultiplier(this);
+            if (!Float.isFinite(nextMax) || nextMax <= 1f || previousMax == nextMax) return;
+
+            float fraction = previousMax > 0
+                    ? Math.clamp(this.getFightProperty(curHp) / previousMax, 0f, 1f) : 1f;
+            this.setFightProperty(maxHp, nextMax);
+            this.setFightProperty(curHp, nextMax * fraction);
+
+            var scene = entity.getScene();
+            var player = this.getPlayer();
+            if (player != null && player.hasSentLoginPackets() && scene != null && scene.getPlayerCount() > 1) {
+                scene.broadcastPacketToOthers(player,
+                        new PacketEntityFightPropUpdateNotify(entity, List.of(maxHp, curHp)));
+            }
+        }
+    }
+
+    private float compoundValue(FightProperty.CompoundProperty property) {
+        return this.getFightProperty(property.getFlat())
+                + this.getFightProperty(property.getBase()) * (1f + this.getFightProperty(property.getPercent()));
+    }
+
     public void recalcStats(boolean forceSendAbilityChange) {
-        recalcStats(forceSendAbilityChange, false);
-    }
-
-    /** Hymn's client-owned ATK buff shares the entity with its server-mirrored HP modifier. */
-    public void recalcHpRatioStats() {
-        recalcStats(false, true);
-    }
-
-    private void recalcStats(boolean forceSendAbilityChange, boolean hpOnly) {
         // Setup
         var data = this.getAvatarData();
         var promoteData =
@@ -925,12 +947,7 @@ public class Avatar {
 
         // Set % stats
         FightProperty.forEachCompoundProperty(
-                c ->
-                        this.setFightProperty(
-                                c.getResult(),
-                                this.getFightProperty(c.getFlat())
-                                        + (this.getFightProperty(c.getBase())
-                                                * (1f + this.getFightProperty(c.getPercent())))));
+                c -> this.setFightProperty(c.getResult(), compoundValue(c)));
 
         // Reapply all overrides
         this.fightProperties.putAll(this.fightPropOverrides);
@@ -958,26 +975,19 @@ public class Avatar {
         runRecalcHook("MaxHPRatio afterRecalc", () -> AbilityMaxHpRatioHelper.afterRecalc(this));
         runRecalcHook("WaterResonance afterRecalc", () -> WaterResonanceHelper.afterRecalc(this));
         AvatarStatePersist.afterRecalc(this);
-        runRecalcHook("Symphonist recalc hook", () -> SymphonistWeaponHelper.onAfterRecalc(this, !hpOnly));
+        runRecalcHook("Symphonist recalc hook", () -> SymphonistWeaponHelper.onAfterRecalc(this));
 
         // Packet
         if (getPlayer() != null && getPlayer().hasSentLoginPackets()) {
-            if (!hpOnly) this.queueFightPropNotify();
+            this.queueFightPropNotify();
             EntityAvatar entity = this.getAsEntity();
             float maxHp = this.getFightProperty(FightProperty.FIGHT_PROP_MAX_HP);
             if (previousMaxHp != maxHp) {
-                if (hpOnly) {
-                    getPlayer().sendPacket(new PacketAvatarFightPropUpdateNotify(this, Map.of(
-                            FightProperty.FIGHT_PROP_MAX_HP.getId(), maxHp,
-                            FightProperty.FIGHT_PROP_CUR_HP.getId(),
-                            this.getFightProperty(FightProperty.FIGHT_PROP_CUR_HP))));
-                }
                 if (entity != null && entity.getScene() != null) {
                     entity.getScene().broadcastPacket(new PacketEntityFightPropUpdateNotify(
                             entity, List.of(FightProperty.FIGHT_PROP_MAX_HP, FightProperty.FIGHT_PROP_CUR_HP)));
                 }
             }
-            if (hpOnly) return;
             if (entity != null
                     && (!this.getExtraAbilityEmbryos().equals(prevExtraAbilityEmbryos)
                             || forceSendAbilityChange)) {

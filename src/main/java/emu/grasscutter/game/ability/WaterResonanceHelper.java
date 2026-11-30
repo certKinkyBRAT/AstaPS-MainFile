@@ -39,6 +39,11 @@ public final class WaterResonanceHelper {
         return intSet != null && intSet.contains(ElementType.Water.getTeamResonanceId());
     }
 
+    public static float maxHpMultiplier(Avatar avatar) {
+        var player = avatar.getPlayer();
+        return hasWaterResonance(player) && isOnActiveTeam(player, avatar) ? 1f + HP_BONUS : 1f;
+    }
+
     public static void refresh(Player player) {
         if (player == null || player.getTeamManager() == null) {
             return;
@@ -61,13 +66,8 @@ public final class WaterResonanceHelper {
         if (avatar == null || Boolean.TRUE.equals(IN_APPLY.get())) {
             return;
         }
-        Player player = avatar.getPlayer();
-        if (player == null || !WaterResonanceHelper.hasWaterResonance(player)) {
-            return;
-        }
-        if (!WaterResonanceHelper.isOnActiveTeam(player, avatar)) {
-            return;
-        }
+        float multiplier = maxHpMultiplier(avatar);
+        if (multiplier == 1f) return;
         IN_APPLY.set(Boolean.TRUE);
         try {
             float f;
@@ -76,7 +76,7 @@ public final class WaterResonanceHelper {
             if (f2 <= 1.0f || Float.isNaN(f2)) {
                 return;
             }
-            float f4 = f2 * 1.25f;
+            float f4 = f2 * multiplier;
             float f5 = f = f3 > 0.0f ? f3 / f2 : 1.0f;
             if (f > 1.0f) {
                 f = 1.0f;

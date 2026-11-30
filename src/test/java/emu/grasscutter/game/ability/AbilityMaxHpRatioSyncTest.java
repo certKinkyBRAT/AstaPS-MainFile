@@ -3,6 +3,7 @@ package emu.grasscutter.game.ability;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import emu.grasscutter.data.binout.AbilityModifier;
 import emu.grasscutter.data.excels.avatar.AvatarData;
@@ -14,9 +15,7 @@ import emu.grasscutter.game.props.FightProperty;
 import emu.grasscutter.net.packet.BasePacket;
 import emu.grasscutter.net.packet.PacketOpcodes;
 import emu.grasscutter.net.proto.AvatarFightPropNotifyOuterClass.AvatarFightPropNotify;
-import emu.grasscutter.net.proto.AvatarFightPropUpdateNotifyOuterClass.AvatarFightPropUpdateNotify;
 import emu.grasscutter.utils.JsonUtils;
-import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.Test;
 
@@ -54,10 +53,12 @@ class AbilityMaxHpRatioSyncTest {
     }
 
     @Test
-    void hymnReactionReplacesItsNormalTierAndSendsOnlyHp() throws Exception {
+    void hymnMirrorsHpWithoutRebuildingStatsOrEchoingTheWieldersBuff() {
         var player = new RecordingPlayer();
         player.setUid(14525);
         var entity = halfHealthAvatar(player);
+        var avatar = entity.getAvatar();
+        avatar.setFightProperty(FightProperty.FIGHT_PROP_CUR_ATTACK, 321f);
         String weak = "Weapon_Bludnye_Buff_Weak1";
         String strong = "Weapon_Bludnye_Buff_Strong1";
         var weakData = JsonUtils.decode(
@@ -67,27 +68,23 @@ class AbilityMaxHpRatioSyncTest {
 
         try {
             entity.onAddAbilityModifier(weakData, null, weak);
+            assertHp(entity, 4212f);
             entity.onAddAbilityModifier(strongData, null, strong);
             AbilityMaxHpRatioHelper.onModifierRemoved(null, weak, entity);
-            assertEquals(4333.5f, entity.getFightProperty(FightProperty.FIGHT_PROP_MAX_HP), 0.01f);
-            assertEquals(2, player.packets.size());
+            assertHp(entity, 4333.5f);
 
             AbilityMaxHpRatioHelper.onModifierRemoved(null, strong, entity);
-            assertEquals(3, player.packets.size());
-            float[] expectedMax = {4212f, 4333.5f, 4050f};
-            int maxId = FightProperty.FIGHT_PROP_MAX_HP.getId();
-            int curId = FightProperty.FIGHT_PROP_CUR_HP.getId();
-            for (int i = 0; i < expectedMax.length; i++) {
-                var packet = player.packets.get(i);
-                assertEquals(PacketOpcodes.AvatarFightPropUpdateNotify, packet.getOpcode());
-                var props = AvatarFightPropUpdateNotify.parseFrom(packet.getData()).getFightPropMapMap();
-                assertEquals(Set.of(maxId, curId), props.keySet());
-                assertEquals(expectedMax[i], props.get(maxId), 0.01f);
-                assertEquals(expectedMax[i] / 2f, props.get(curId), 0.01f);
-            }
+            assertHp(entity, 4050f);
+            assertEquals(321f, avatar.getFightProperty(FightProperty.FIGHT_PROP_CUR_ATTACK));
+            assertTrue(player.packets.isEmpty());
         } finally {
             AbilityMaxHpRatioHelper.clear(entity);
         }
+    }
+
+    private static void assertHp(EntityAvatar entity, float maxHp) {
+        assertEquals(maxHp, entity.getFightProperty(FightProperty.FIGHT_PROP_MAX_HP), 0.01f);
+        assertEquals(maxHp / 2f, entity.getFightProperty(FightProperty.FIGHT_PROP_CUR_HP), 0.01f);
     }
 
     private static EntityAvatar halfHealthAvatar(Player player) {

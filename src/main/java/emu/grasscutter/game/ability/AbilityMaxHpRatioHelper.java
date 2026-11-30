@@ -158,7 +158,7 @@ public final class AbilityMaxHpRatioHelper {
             if (entity instanceof EntityAvatar avatarEntity && avatarEntity.getAvatar() != null) {
                 // A stat modifier changes numbers, so there is no need to resend the client ability block.
                 if (hymn) {
-                    avatarEntity.getAvatar().recalcHpRatioStats();
+                    avatarEntity.getAvatar().refreshClientOwnedHpRatio(avatarEntity);
                 } else {
                     avatarEntity.getAvatar().recalcStats();
                 }

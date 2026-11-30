@@ -13,22 +13,29 @@ import java.util.*;
 public class PacketAvatarExpeditionGetRewardRsp extends BasePacket {
     public PacketAvatarExpeditionGetRewardRsp(
             Map<Long, ExpeditionInfo> expeditionInfo,
-            Collection<_AvatarExpeditionRewardInfo> rewardInfos) {
-        this(expeditionInfo, rewardInfos, Retcode.RET_SUCC);
-    }
-
-    public PacketAvatarExpeditionGetRewardRsp(
-            Map<Long, ExpeditionInfo> expeditionInfo,
-            Collection<_AvatarExpeditionRewardInfo> rewardInfos, Retcode result) {
+            Collection<_AvatarExpeditionRewardInfo> rewardInfos,
+            int retcode) {
         super(PacketOpcodes.AvatarExpeditionGetRewardRsp);
 
         AvatarExpeditionGetRewardRsp.Builder proto =
-                AvatarExpeditionGetRewardRsp.newBuilder().setRetcode(result.getNumber());
+                AvatarExpeditionGetRewardRsp.newBuilder().setRetcode(retcode);
         expeditionInfo.forEach((key, e) -> proto.putExpeditionInfoMap(key, e.toProto()));
         if (rewardInfos != null) {
             proto.addAllExpeditionRewardList(rewardInfos);
         }
         this.setData(proto.build());
+    }
+
+    public PacketAvatarExpeditionGetRewardRsp(
+            Map<Long, ExpeditionInfo> expeditionInfo,
+            Collection<_AvatarExpeditionRewardInfo> rewardInfos) {
+        this(expeditionInfo, rewardInfos, Retcode.RET_SUCC_VALUE);
+    }
+
+    public PacketAvatarExpeditionGetRewardRsp(
+            Map<Long, ExpeditionInfo> expeditionInfo,
+            Collection<_AvatarExpeditionRewardInfo> rewardInfos, Retcode result) {
+        this(expeditionInfo, rewardInfos, result.getNumber());
     }
 
     public static _AvatarExpeditionRewardInfo toRewardInfo(

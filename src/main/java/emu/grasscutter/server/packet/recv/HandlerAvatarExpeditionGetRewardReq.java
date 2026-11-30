@@ -2,7 +2,6 @@ package emu.grasscutter.server.packet.recv;
 
 import emu.grasscutter.game.expedition.*;
 import emu.grasscutter.game.inventory.GameItem;
-import emu.grasscutter.game.inventory.InventoryAddResult.Status;
 import emu.grasscutter.game.props.ActionReason;
 import emu.grasscutter.net.packet.*;
 import emu.grasscutter.net.proto.AvatarExpeditionGetRewardReqOuterClass.AvatarExpeditionGetRewardReq;
@@ -59,7 +58,9 @@ public class HandlerAvatarExpeditionGetRewardReq extends PacketHandler {
             ExpeditionInfo expInfo = entry.getValue();
             List<GameItem> items;
             try {
-                items = ExpeditionHelper.rollRewards(player, expInfo);
+                var rolled = ExpeditionHelper.rollRewards(player, expInfo);
+                if (rolled.isEmpty()) continue;
+                items = rolled.get();
             } catch (IllegalArgumentException | IllegalStateException | ArithmeticException invalidData) {
                 continue;
             }

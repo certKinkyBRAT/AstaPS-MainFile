@@ -93,12 +93,13 @@ public enum QuestContent implements QuestTrigger {
     QUEST_CONTENT_PRESENT_AT_SPECIFIC_SCENE(177),
     QUEST_CONTENT_LEAVE_VEHICLE(182),
     QUEST_CONTENT_PARENT_QUEST_STATE_EQUAL(186),
+    // Name-based resource conditions use distinct internal handler keys.
+    QUEST_CONTENT_SPECIFIC_WIDGET_ATTACHED(-1),
+    QUEST_CONTENT_LEAVE_SCENE_RANGE_AND_ROOM(-5),
     // The resource names identify these events. Negative values are handler keys only.
     QUEST_CONTENT_ENTER_FEATURE_TAG_VEHICLE(-2),
     QUEST_CONTENT_LEAVE_FEATURE_TAG_VEHICLE(-3),
     QUEST_CONTENT_FINISH_ANY_FOOD_COOK(-4),
-    QUEST_CONTENT_SPECIFIC_WIDGET_ATTACHED(-1),
-    QUEST_CONTENT_LEAVE_SCENE_RANGE_AND_ROOM(-5),
     QUEST_CONTENT_UNKNOWN(9999);
 
     private final int value;

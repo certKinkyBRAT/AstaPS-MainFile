@@ -161,6 +161,41 @@ public final class MultiplayerSystemTest {
     }
 
     @Test
+    void crossSceneJoinDetachesTheApplicantFromTheirOriginalScene() {
+        int originId = 9931;
+        int destinationId = 9932;
+        var originData = TestWorld.sceneData(originId, SceneType.SCENE_WORLD);
+        var destinationData = TestWorld.sceneData(destinationId, SceneType.SCENE_WORLD);
+        var previousOrigin = GameData.getSceneDataMap().put(originId, originData);
+        var previousDestination = GameData.getSceneDataMap().put(destinationId, destinationData);
+        try {
+            var originalWorld = outsider.getWorld();
+            var originalScene = new Scene(originalWorld, originData);
+            var destination = new Scene(party, destinationData);
+            originalWorld.registerScene(originalScene);
+            party.registerScene(destination);
+            originalScene.getPlayers().add(outsider);
+            outsider.setScene(originalScene);
+            outsider.setSceneId(originId);
+            destination.getPlayers().add(host);
+            host.setScene(destination);
+            host.setSceneId(destinationId);
+            host.getCoopRequests().put(outsider.getUid(), new CoopRequest(outsider));
+
+            system.applyEnterMpReply(host, outsider.getUid(), true);
+
+            assertFalse(originalScene.getPlayers().contains(outsider));
+            assertTrue(destination.getPlayers().contains(outsider));
+            assertSame(destination, outsider.getScene());
+        } finally {
+            if (previousOrigin == null) GameData.getSceneDataMap().remove(originId);
+            else GameData.getSceneDataMap().put(originId, previousOrigin);
+            if (previousDestination == null) GameData.getSceneDataMap().remove(destinationId);
+            else GameData.getSceneDataMap().put(destinationId, previousDestination);
+        }
+    }
+
+    @Test
     void nativeHostDeclineRoutesToTheApplicantsResultNotify() throws Exception {
         host.getCoopRequests().put(outsider.getUid(), new CoopRequest(outsider));
         var session = new GameSession(server) {

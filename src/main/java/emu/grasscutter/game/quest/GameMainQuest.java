@@ -648,20 +648,12 @@ public class GameMainQuest {
 
             for (GameQuest subQuestWithCond : subQuestsWithCond) {
                 val failCond = subQuestWithCond.getQuestData().getFailCond();
-                boolean progressChanged = false;
-
-                for (int i = 0; i < failCond.size(); i++) {
-                    val condition = failCond.get(i);
-                    if (condition.getType() == condType) {
-                        boolean result =
-                                this.getOwner()
-                                        .getServer()
-                                        .getQuestSystem()
-                                        .triggerContent(subQuestWithCond, condition, paramStr, params);
-                        progressChanged |= QuestProgress.recordMatch(
-                                subQuestWithCond.getFailProgressList(), i, result);
-                    }
-                }
+                boolean progressChanged = updateContentProgress(
+                        getOwner().getServer().getQuestSystem(),
+                        subQuestWithCond,
+                        failCond,
+                        subQuestWithCond.getFailProgressList(),
+                        condType, paramStr, params);
 
                 if (progressChanged) getOwner().sendPacket(new PacketQuestProgressUpdateNotify(subQuestWithCond));
                 boolean shouldFail =
@@ -732,20 +724,12 @@ public class GameMainQuest {
 
             for (GameQuest subQuestWithCond : subQuestsWithCond) {
                 val finishCond = subQuestWithCond.getQuestData().getFinishCond();
-                boolean progressChanged = false;
-
-                for (int i = 0; i < finishCond.size(); i++) {
-                    val condition = finishCond.get(i);
-                    if (condition.getType() == condType) {
-                        boolean result =
-                                this.getOwner()
-                                        .getServer()
-                                        .getQuestSystem()
-                                        .triggerContent(subQuestWithCond, condition, paramStr, params);
-                        progressChanged |= QuestProgress.recordMatch(
-                                subQuestWithCond.getFinishProgressList(), i, result);
-                    }
-                }
+                boolean progressChanged = updateContentProgress(
+                        getOwner().getServer().getQuestSystem(),
+                        subQuestWithCond,
+                        finishCond,
+                        subQuestWithCond.getFinishProgressList(),
+                        condType, paramStr, params);
 
                 if (progressChanged) getOwner().sendPacket(new PacketQuestProgressUpdateNotify(subQuestWithCond));
                 boolean shouldFinish =

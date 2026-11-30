@@ -8,8 +8,8 @@ import com.google.gson.Gson;
 
 import emu.grasscutter.data.excels.ItemData;
 import emu.grasscutter.data.excels.quest.QuestData;
-import emu.grasscutter.game.inventory.Inventory;
 import emu.grasscutter.game.inventory.GameItem;
+import emu.grasscutter.game.inventory.Inventory;
 import emu.grasscutter.game.player.Player;
 import emu.grasscutter.game.quest.*;
 import emu.grasscutter.game.quest.enums.QuestContent;
@@ -23,6 +23,16 @@ import java.util.*;
 
 /** Quest completion/failure events must match their own scene or monster group. */
 final class QuestContentEventSourceTest {
+    @Test
+    void internalHandlerKeysDoNotOverwriteAnotherResourceCondition() {
+        var keys = new java.util.HashSet<Integer>();
+        for (var content : QuestContent.values()) {
+            if (content.getValue() < 0) {
+                assertTrue(keys.add(content.getValue()), "Duplicate handler key: " + content);
+            }
+        }
+    }
+
     @Test
     void enteringUnrelatedSceneCannotSatisfySceneThreeQuest() {
         assertTrue(ContentEnterMyWorld.matchesScene(3, 3, 3));

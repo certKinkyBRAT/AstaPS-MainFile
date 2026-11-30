@@ -3,11 +3,11 @@ package emu.grasscutter.game.entity;
 import static org.junit.jupiter.api.Assertions.*;
 
 import emu.grasscutter.ServerResourceFixture;
-import emu.grasscutter.data.GameData;
 import emu.grasscutter.data.binout.config.ConfigEntityGadget;
+import emu.grasscutter.data.excels.quest.QuestData;
+import emu.grasscutter.data.GameData;
 import emu.grasscutter.data.excels.FeatureTagGroupData;
 import emu.grasscutter.data.excels.avatar.VehicleData;
-import emu.grasscutter.data.excels.quest.QuestData;
 import emu.grasscutter.game.avatar.Avatar;
 import emu.grasscutter.game.player.Player;
 import emu.grasscutter.game.player.TeamManager;
@@ -88,51 +88,6 @@ final class VehicleQuestEventsTest {
                         QuestContent.QUEST_CONTENT_LEAVE_VEHICLE),
                 guest.quests.types());
         assertFalse(vehicle.updateMember(member(99, 9), false));
-    }
-
-    @Test
-    void nativeQucusaurTagReportsBoardingAndDismountingThroughQuestEvents() {
-        var nativeVehicle = JsonUtils.decode(
-                "{ID:45003041,featureTagGroupID:30000014}", VehicleData.class);
-        var nativeGroup = JsonUtils.decode(
-                "{groupID:30000014,tagIDs:[30010,30014,30102,30103,0]}", FeatureTagGroupData.class);
-        var vehicles = GameData.getVehicleDataMap();
-        var tags = GameData.getFeatureTagGroupDataMap();
-        assertSame(tags, GameData.getMapByResourceDef(FeatureTagGroupData.class));
-        var originalVehicle = vehicles.put(nativeVehicle.getId(), nativeVehicle);
-        var originalGroup = tags.put(nativeGroup.getId(), nativeGroup);
-        try {
-            var owner = new TestPlayer(42);
-            var scene = new TestWorld.TestScene(TestWorld.create(owner), 3, SceneType.SCENE_WORLD);
-            var vehicle = new EntityVehicle(scene, owner, 45003041, 0, new Position(), new Position());
-            assertTrue(vehicle.updateMember(member(42, 7), true));
-            assertFalse(vehicle.updateMember(member(42, 7), true));
-            assertTrue(vehicle.updateMember(member(42, 7), false));
-            assertEquals(
-                    List.of(
-                            QuestContent.QUEST_CONTENT_ENTER_VEHICLE,
-                            QuestContent.QUEST_CONTENT_ENTER_FEATURE_TAG_VEHICLE,
-                            QuestContent.QUEST_CONTENT_LEAVE_VEHICLE,
-                            QuestContent.QUEST_CONTENT_LEAVE_FEATURE_TAG_VEHICLE),
-                    owner.quests.types());
-            assertEquals(List.of(45003041, 30010, 45003041, 30010), owner.quests.firstParams());
-
-            var condition = new QuestData.QuestContentCondition();
-            condition.setType(QuestContent.QUEST_CONTENT_ENTER_FEATURE_TAG_VEHICLE);
-            condition.setParam(new int[] {30014, 0}); // Native objective 1501915.
-            var handlers = new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<
-                    emu.grasscutter.game.quest.content.BaseContent>();
-            new QuestSystem(null).registerHandler(
-                    handlers, emu.grasscutter.game.quest.content.ContentEnterVehicle.class);
-            var handler = handlers.get(condition.getType().getValue());
-            assertTrue(handler.execute(null, condition, "", nativeGroup.getTagIds()));
-            assertFalse(handler.execute(null, condition, "", 45003041));
-        } finally {
-            if (originalVehicle == null) vehicles.remove(nativeVehicle.getId());
-            else vehicles.put(nativeVehicle.getId(), originalVehicle);
-            if (originalGroup == null) tags.remove(nativeGroup.getId());
-            else tags.put(nativeGroup.getId(), originalGroup);
-        }
     }
 
     @Test
@@ -228,8 +183,64 @@ final class VehicleQuestEventsTest {
         QuestManager.eventExecutor.submit(() -> {}).get(5, TimeUnit.SECONDS);
     }
 
+    @Test
+    void nativeQucusaurTagReportsBoardingAndDismountingThroughQuestEvents() {
+        var nativeVehicle = JsonUtils.decode(
+                "{ID:45003041,featureTagGroupID:30000014}", VehicleData.class);
+        var nativeGroup = JsonUtils.decode(
+                "{groupID:30000014,tagIDs:[30010,30014,30102,30103,0]}", FeatureTagGroupData.class);
+        var vehicles = GameData.getVehicleDataMap();
+        var tags = GameData.getFeatureTagGroupDataMap();
+        assertSame(tags, GameData.getMapByResourceDef(FeatureTagGroupData.class));
+        var originalVehicle = vehicles.put(nativeVehicle.getId(), nativeVehicle);
+        var originalGroup = tags.put(nativeGroup.getId(), nativeGroup);
+        try {
+            var owner = new TestPlayer(42);
+            var scene = new TestWorld.TestScene(TestWorld.create(owner), 3, SceneType.SCENE_WORLD);
+            var vehicle = new EntityVehicle(scene, owner, 45003041, 0, new Position(), new Position());
+            assertTrue(vehicle.updateMember(member(42, 7), true));
+            assertFalse(vehicle.updateMember(member(42, 7), true));
+            assertTrue(vehicle.updateMember(member(42, 7), false));
+            assertEquals(
+                    List.of(
+                            QuestContent.QUEST_CONTENT_ENTER_VEHICLE,
+                            QuestContent.QUEST_CONTENT_ENTER_FEATURE_TAG_VEHICLE,
+                            QuestContent.QUEST_CONTENT_LEAVE_VEHICLE,
+                            QuestContent.QUEST_CONTENT_LEAVE_FEATURE_TAG_VEHICLE),
+                    owner.quests.types());
+            assertEquals(List.of(45003041, 30010, 45003041, 30010), owner.quests.firstParams());
+
+            var condition = new QuestData.QuestContentCondition();
+            condition.setType(QuestContent.QUEST_CONTENT_ENTER_FEATURE_TAG_VEHICLE);
+            condition.setParam(new int[] {30014, 0}); // Native objective 1501915.
+            var handlers = new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<
+                    emu.grasscutter.game.quest.content.BaseContent>();
+            new QuestSystem(null).registerHandler(
+                    handlers, emu.grasscutter.game.quest.content.ContentEnterVehicle.class);
+            var handler = handlers.get(condition.getType().getValue());
+            assertTrue(handler.execute(null, condition, "", nativeGroup.getTagIds()));
+            assertFalse(handler.execute(null, condition, "", 45003041));
+        } finally {
+            if (originalVehicle == null) vehicles.remove(nativeVehicle.getId());
+            else vehicles.put(nativeVehicle.getId(), originalVehicle);
+            if (originalGroup == null) tags.remove(nativeGroup.getId());
+            else tags.put(nativeGroup.getId(), originalGroup);
+        }
+    }
+
     private static VehicleMember member(int uid, long guid) {
         return VehicleMember.newBuilder().setUid(uid).setAvatarGuid(guid).build();
+    }
+
+    private static final class TestVehicle extends EntityVehicle {
+        TestVehicle(Scene scene, Player owner, int gadgetId) {
+            super(scene, owner, gadgetId, 0, new Position(), new Position());
+        }
+
+        @Override
+        protected void fillFightProps(ConfigEntityGadget config) {
+            // Membership tests do not need to initialize the shared lookup from gadget resources.
+        }
     }
 
     @Test
@@ -301,21 +312,10 @@ final class VehicleQuestEventsTest {
         @Override public void send(BasePacket packet) { packets.add(packet); }
     }
 
-    private static final class TestVehicle extends EntityVehicle {
-        TestVehicle(Scene scene, Player owner, int gadgetId) {
-            super(scene, owner, gadgetId, 0, new Position(), new Position());
-        }
-
-        @Override
-        protected void fillFightProps(ConfigEntityGadget config) {
-            // Membership tests do not need to initialize the shared lookup from gadget resources.
-        }
-    }
-
     private static final class TestPlayer extends Player {
         final QuestEventRecorder quests = new QuestEventRecorder(this);
-        private final TeamManager team = new TeamManager(this);
         final List<PacketVehicleInteractRsp> vehiclePackets = new ArrayList<>();
+        private final TeamManager team = new TeamManager(this);
 
         TestPlayer(int uid) {
             setUid(uid);

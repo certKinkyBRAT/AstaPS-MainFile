@@ -5,6 +5,8 @@ import emu.grasscutter.game.dungeons.dungeon_results.BaseDungeonResult;
 import emu.grasscutter.game.dungeons.dungeon_results.BaseDungeonResult.DungeonEndReason;
 import emu.grasscutter.game.dungeons.dungeon_results.TowerResult;
 import emu.grasscutter.game.inventory.GameItem;
+import emu.grasscutter.game.inventory.InventoryGrantBuilder;
+import emu.grasscutter.game.tower.TowerLevelRecord;
 import emu.grasscutter.game.props.ActionReason;
 import emu.grasscutter.game.tower.TowerRewards;
 import emu.grasscutter.server.packet.send.*;
@@ -87,15 +89,19 @@ public class TowerDungeonSettleListener implements DungeonSettleListener {
         emu.grasscutter.Grasscutter.getLogger().info(
                 "Tower settled uid={} dungeon={} floor={} level={} result={} stars={} nextChamber={} nextFloor={}",
                 player.getUid(), dungeonData.getId(), floorId, levelId, endReason, stars, hasNextLevel, nextFloorId);
-        scene.broadcastPacket(new PacketDungeonSettleNotify(result));
+        if (result instanceof TowerResult clearedChamber) {
+            scene.broadcastPacket(clearedChamber.toLevelEndPacket());
+        } else {
+            scene.broadcastPacket(new PacketDungeonSettleNotify(result));
+        }
     }
 
     /** First-clear chamber loot from the rotation reward group, with a chamber-row fallback. */
     private static List<GameItem> grantFirstPassRewards(
             emu.grasscutter.game.tower.TowerManager towerManager, int levelId) {
-        var record = towerManager.getRecordMap().get(towerManager.getCurrentFloorId());
-        int prevStars = record != null ? record.getLevelStars(levelId) : 0;
-        if (prevStars > 0) {
+        var record = towerManager.getRecordMap().computeIfAbsent(towerManager.getCurrentFloorId(), TowerLevelRecord::new);
+        int prevStars = record.getLevelStars(levelId);
+        if (record.hasPassedLevel(levelId) && !record.isChamberRewardPending(levelId)) {
             emu.grasscutter.Grasscutter.getLogger()
                     .info(
                             "Tower firstPass skip uid={} floor={} levelId={} prevStars={}",
@@ -130,13 +136,21 @@ public class TowerDungeonSettleListener implements DungeonSettleListener {
         List<GameItem> items = new ArrayList<>();
         for (var param : reward.getRewardItemList()) {
             if (param == null || param.getId() <= 0 || param.getCount() <= 0) continue;
-            items.add(new GameItem(param.getId(), param.getCount()));
+            try {
+                items.addAll(InventoryGrantBuilder.create(GameData.getItemDataMap().get(param.getId()),
+                        Math.multiplyExact(param.getCount(), 20), 1));
+            } catch (IllegalArgumentException | ArithmeticException invalidReward) {
+                record.setChamberRewardPending(levelId, true);
+                return List.of();
+            }
         }
         if (!items.isEmpty()) {
-            towerManager
+            var grant = towerManager
                     .getPlayer()
                     .getInventory()
                     .addItems(items, ActionReason.TowerFirstPassReward);
+            record.setChamberRewardPending(levelId, !grant.allAccepted());
+            if (!grant.allAccepted()) return List.of();
             emu.grasscutter.Grasscutter.getLogger()
                     .info(
                             "Tower firstPass grant uid={} floor={} levelId={} rewardId={} items={}",

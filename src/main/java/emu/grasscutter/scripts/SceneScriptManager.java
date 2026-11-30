@@ -1023,10 +1023,16 @@ public class SceneScriptManager {
 
     public void startMonsterTideInGroup(
             String source, SceneGroup group, Integer[] ordersConfigId, int tideCount, int sceneLimit) {
+        startMonsterTideInGroup(source, group, ordersConfigId, tideCount, sceneLimit, sceneLimit);
+    }
+
+    public void startMonsterTideInGroup(String source, SceneGroup group, Integer[] ordersConfigId,
+            int tideCount, int minimum, int maximum) {
         ScriptMonsterTideService tide;
         synchronized (this) {
             if (destroyed) return;
-            tide = ScriptMonsterTideService.prepare(this, source, group, tideCount, sceneLimit, ordersConfigId);
+            tide = ScriptMonsterTideService.prepare(this, source, group, tideCount, maximum, ordersConfigId);
+            tide.setRefillThreshold(minimum);
             this.scriptMonsterTideService = tide;
             this.monsterTides.add(tide);
         }

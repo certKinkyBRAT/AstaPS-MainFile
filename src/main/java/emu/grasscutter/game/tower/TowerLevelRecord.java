@@ -11,6 +11,17 @@ public class TowerLevelRecord {
     private Map<Integer, Integer> passedLevelMap;
 
     private int floorStarRewardProgress;
+    private Set<Integer> pendingChamberRewards = new HashSet<>();
+
+    public boolean isChamberRewardPending(int levelId) {
+        return pendingChamberRewards != null && pendingChamberRewards.contains(levelId);
+    }
+
+    public void setChamberRewardPending(int levelId, boolean pending) {
+        if (pendingChamberRewards == null) pendingChamberRewards = new HashSet<>();
+        if (pending) pendingChamberRewards.add(levelId);
+        else pendingChamberRewards.remove(levelId);
+    }
 
     public TowerLevelRecord() {}
 
@@ -29,6 +40,11 @@ public class TowerLevelRecord {
                 && String.valueOf(levelId).equals(String.valueOf(e.getKey())));
         passedLevelMap.put(levelId, stars);
         return this;
+    }
+
+    public boolean hasPassedLevel(int levelId) {
+        Map<?, ?> levels = passedLevelMap;
+        return levels != null && (levels.containsKey(levelId) || levels.containsKey(String.valueOf(levelId)));
     }
 
     public int getLevelStars(int levelId) {

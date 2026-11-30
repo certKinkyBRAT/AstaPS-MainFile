@@ -366,16 +366,16 @@ public final class TowerScheduleAvailabilityTest {
     }
 
     @Test
-    void chamberClearAndLastChamberAdvertiseDifferentContinueActions() {
+    void chamberClearAndLastChamberAdvertiseDifferentContinueActions() throws Exception {
         var dungeon = GameData.getDungeonDataMap().get(4009);
         var stats = new DungeonEndStats(10, 120, 0, DungeonEndReason.COMPLETED);
-        var nextChamber = new TowerResult(dungeon, stats, null, 3, true, true, 2010, List.of())
-                .getProto().build();
+        var packet = new TowerResult(dungeon, stats, null, 3, true, true, 2010, List.of()).toLevelEndPacket();
+        assertEquals(9862, packet.getOpcode());
+        var nextChamber = emu.grasscutter.net.proto.TowerLevelEndNotifyOuterClass.TowerLevelEndNotify.parseFrom(packet.getData());
         assertTrue(nextChamber.getIsSuccess());
-        assertTrue(nextChamber.getTowerLevelEndNotify().getIsSuccess());
-        assertEquals(1, nextChamber.getTowerLevelEndNotify().getContinueState());
-        assertEquals(0, nextChamber.getTowerLevelEndNotify().getNextFloorId());
-        assertEquals(List.of(1, 2, 3), nextChamber.getTowerLevelEndNotify().getFinishedStarCondListList());
+        assertEquals(1, nextChamber.getContinueState());
+        assertEquals(0, nextChamber.getNextFloorId());
+        assertEquals(List.of(1, 2, 3), nextChamber.getFinishedStarCondListList());
 
         var nextFloor = new TowerResult(dungeon, stats, null, 3, false, true, 2010, List.of())
                 .getProto().build().getTowerLevelEndNotify();

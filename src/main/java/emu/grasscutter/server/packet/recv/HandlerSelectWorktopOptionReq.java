@@ -25,6 +25,7 @@ public class HandlerSelectWorktopOptionReq extends PacketHandler {
             var scene = player.getScene();
             var entity = scene == null ? null : scene.getEntityById(req.getGadgetEntityId());
 
+            if (player.getTowerManager().isMidHalfTransitionPending()) return;
             if (!(entity instanceof EntityGadget gadget)) {
                 retcode = Retcode.RET_GADGET_NOT_EXIST;
                 return;

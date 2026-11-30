@@ -5,6 +5,8 @@ import emu.grasscutter.game.dungeons.DungeonEndStats;
 import emu.grasscutter.game.dungeons.challenge.WorldChallenge;
 import emu.grasscutter.game.inventory.GameItem;
 import emu.grasscutter.game.tower.TowerManager;
+import emu.grasscutter.net.packet.BasePacket;
+import emu.grasscutter.net.packet.PacketOpcodes;
 import emu.grasscutter.net.proto.*;
 import emu.grasscutter.net.proto.TowerLevelEndNotifyOuterClass.TowerLevelEndNotify;
 import java.util.Collections;
@@ -60,8 +62,18 @@ public class TowerResult extends BaseDungeonResult {
     private static final int CONTINUE_STATE_CAN_ENTER_NEXT_LEVEL = 1;
     private static final int CONTINUE_STATE_CAN_ENTER_NEXT_FLOOR = 2;
 
+    public BasePacket toLevelEndPacket() {
+        var packet = new BasePacket(PacketOpcodes.TowerLevelEndNotify);
+        packet.setData(levelEndInfo());
+        return packet;
+    }
+
     @Override
     protected void onProto(DungeonSettleNotifyOuterClass.DungeonSettleNotify.Builder builder) {
+        builder.setTowerLevelEndNotify(levelEndInfo());
+    }
+
+    private TowerLevelEndNotify.Builder levelEndInfo() {
         var continueStatus = CONTINUE_STATE_CAN_NOT_CONTINUE;
         boolean success =
                 getDungeonStats().getDungeonResult() == DungeonEndReason.COMPLETED
@@ -95,6 +107,6 @@ public class TowerResult extends BaseDungeonResult {
         if (nextFloorId > 0 && canJump) {
             towerLevelEndNotify.setNextFloorId(nextFloorId);
         }
-        builder.setTowerLevelEndNotify(towerLevelEndNotify.build());
+        return towerLevelEndNotify;
     }
 }

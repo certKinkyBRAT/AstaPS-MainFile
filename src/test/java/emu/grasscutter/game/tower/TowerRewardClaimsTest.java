@@ -187,11 +187,25 @@ final class TowerRewardClaimsTest {
         method.setAccessible(true);
         var items = (List<?>) method.invoke(null, manager, 131);
         assertEquals(1, items.size());
-        assertEquals(2, player.inventory.total());
+        assertEquals(40, player.inventory.total());
         assertEquals(ActionReason.TowerFirstPassReward, player.inventory.reason);
-        record.setLevelStars(131, 3);
+        record.setLevelStars(131, 0);
         assertTrue(((List<?>) method.invoke(null, manager, 131)).isEmpty());
-        assertEquals(2, player.inventory.total());
+        assertEquals(40, player.inventory.total());
+    }
+
+    @Test
+    void refusedChamberTreasureCanBeCollectedOnReplay() throws Exception {
+        var method = TowerDungeonSettleListener.class.getDeclaredMethod(
+                "grantFirstPassRewards", TowerManager.class, int.class);
+        method.setAccessible(true);
+        player.inventory.allowGrant = false;
+        assertTrue(((List<?>) method.invoke(null, manager, 131)).isEmpty());
+        record.setLevelStars(131, 3);
+        player.inventory.allowGrant = true;
+        method.invoke(null, manager, 131);
+        method.invoke(null, manager, 131);
+        assertEquals(40, player.inventory.total());
     }
 
     @Test

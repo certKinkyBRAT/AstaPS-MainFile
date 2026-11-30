@@ -16,6 +16,11 @@ public class HandlerCutSceneFinishNotify extends PacketHandler {
         var player = session.getPlayer();
         if (player == null) return;
 
+        if (cutsceneId == emu.grasscutter.game.tower.TowerManager.HALF_TRANSITION_CUTSCENE
+                && player.getTowerManager().isMidHalfTransitionPending()) {
+            return; // The scheduled team swap releases the black screen.
+        }
+
         // Ack so the client dismisses the cutscene overlay.
         session.send(new PacketCutSceneEndNotify(cutsceneId));
 

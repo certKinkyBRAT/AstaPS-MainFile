@@ -406,7 +406,10 @@ public class ScriptLib {
         if (group == null || group.monsters == null) {
             return 1;
         }
-        this.getSceneScriptManager().startMonsterTideInGroup(Integer.toString(sourceId), group, ordersConfigId, tideCount, sceneLimit);
+        var scripts = getSceneScriptManager();
+        var dungeon = scripts.getScene().getDungeonManager();
+        int maximum = dungeon != null && dungeon.isTowerDungeon() ? Math.max(sceneLimit, param6) : sceneLimit;
+        scripts.startMonsterTideInGroup(Integer.toString(sourceId), group, ordersConfigId, tideCount, sceneLimit, maximum);
         return 0;
     }
 

@@ -23,6 +23,7 @@ public final class TeamCommand implements CommandHandler {
         var commandLine = new CommandLine(new Root(sender));
         commandLine.setExpandAtFiles(false);
         commandLine.setUnmatchedOptionsArePositionalParams(true);
+        commandLine.addSubcommand("create", new Create(sender, targetPlayer));
         commandLine.addSubcommand("add", new Add(sender, targetPlayer));
         commandLine.addSubcommand("remove", new Remove(sender, targetPlayer));
         commandLine.addSubcommand("set", new Set(sender, targetPlayer));
@@ -64,6 +65,19 @@ public final class TeamCommand implements CommandHandler {
                             new PacketChangeMpTeamAvatarRsp(
                                     targetPlayer,
                                     targetPlayer.getTeamManager().getCurrentTeamInfo()));
+        }
+    }
+
+    @picocli.CommandLine.Command(name = "create")
+    private record Create(Player sender, Player targetPlayer) implements Runnable {
+        @Override
+        public void run() {
+            int id = targetPlayer.getTeamManager().addNewCustomTeam();
+            if (id == 0) {
+                CommandOutput.sendTranslatedMessage(sender, "commands.team.presets_full");
+            } else {
+                CommandOutput.sendTranslatedMessage(sender, "commands.team.preset_created", id);
+            }
         }
     }
 

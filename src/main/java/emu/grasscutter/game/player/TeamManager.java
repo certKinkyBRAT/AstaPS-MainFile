@@ -1222,25 +1222,17 @@ public final class TeamManager extends BasePlayerDataManager {
         }
     }
 
-    public synchronized void addNewCustomTeam() {
+    /** Returns the new preset ID, or zero when all backup slots are in use. */
+    public synchronized int addNewCustomTeam() {
+        for (int id = GameConstants.DEFAULT_TEAMS + 1; id <= GameConstants.MAX_TEAMS; id++) {
+            if (this.teams.containsKey(id)) continue;
 
-        if (this.teams.size() == GameConstants.MAX_TEAMS) {
-            player.sendPacket(new PacketAddBackupAvatarTeamRsp(Retcode.RET_FAIL));
-            return;
+            this.teams.put(id, new TeamInfo());
+            player.save();
+            player.sendPacket(new PacketAvatarTeamAllDataNotify(player));
+            return id;
         }
-
-        int id = -1;
-        for (int i = 5; i <= GameConstants.MAX_TEAMS; i++) {
-            if (!this.teams.containsKey(i)) {
-                id = i;
-                break;
-            }
-        }
-
-        this.teams.put(id, new TeamInfo());
-
-        player.sendPacket(new PacketAvatarTeamAllDataNotify(player));
-        player.sendPacket(new PacketAddBackupAvatarTeamRsp());
+        return 0;
     }
 
     public synchronized void removeCustomTeam(int id) {

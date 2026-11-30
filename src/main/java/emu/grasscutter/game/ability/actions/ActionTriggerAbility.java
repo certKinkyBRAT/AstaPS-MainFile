@@ -16,6 +16,15 @@ public final class ActionTriggerAbility extends AbilityActionHandler {
             Ability ability, AbilityModifierAction action, ByteString abilityData, GameEntity target) {
         Grasscutter.getLogger().debug("[Ability] TriggerAbility: {}", action.abilityName);
 
+        // Odette's client runs these on the shadow and its movement gadget. Replaying
+        // onAbilityStart here drops AbilityTriggerType and can run the Burst attack lock
+        // while the client is playing a normal attack.
+        if ("Avatar_Odette_ElementalArt_Partner".equals(action.abilityName)
+                || "Avatar_Odette_ElementalArt_Partner_MoveAsist".equals(action.abilityName)
+                || "Avatar_Odette_ElementalArt_Partner_MoveController".equals(action.abilityName)) {
+            return true;
+        }
+
         var player = ability.getPlayerOwner();
         if (player == null) {
             Grasscutter.getLogger().error("No player owner found for ability {}", ability);

@@ -41,6 +41,23 @@ import sun.misc.Unsafe;
 @ExtendWith(ServerResourceFixture.class)
 class CombatActionProtocolRegressionTest {
     @Test
+    void odetteClientAnimationTriggersDoNotStartAnotherServerAbility() throws Exception {
+        var shadow = new TestEntity(73, null);
+        var ability = ability(shadow, null);
+        var action = new AbilityModifierAction();
+        var handler = new ActionTriggerAbility();
+        for (String name : List.of("Avatar_Odette_ElementalArt_Partner",
+                "Avatar_Odette_ElementalArt_Partner_MoveAsist",
+                "Avatar_Odette_ElementalArt_Partner_MoveController")) {
+            action.abilityName = name;
+            assertTrue(handler.execute(ability, action, ByteString.EMPTY, shadow), name);
+        }
+        // The avatar's separate renewal ability still needs the usual player/world path.
+        action.abilityName = "Avatar_Odette_Burst_CreatePartner";
+        assertFalse(handler.execute(ability, action, ByteString.EMPTY, shadow));
+    }
+
+    @Test
     void hymnReactionReplayDoesNotChangeTheClientsMarkerOrStackCount() throws Exception {
         var wielder = new TestEntity(17, null);
         var hymn = ability(wielder, null);

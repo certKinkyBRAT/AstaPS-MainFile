@@ -18,7 +18,7 @@ public class AvatarData extends GameResource {
     @Getter private String bodyType;
     @Getter private String useType;
     @Getter private String qualityType;
-    @Getter private int chargeEfficiency;
+    @Getter private float chargeEfficiency = 1f;
     @Getter private int initialWeapon;
     @Getter private WeaponType weaponType;
     @Getter private String imageName;
@@ -40,7 +40,7 @@ public class AvatarData extends GameResource {
     private float defenseBase;
     private float critical;
     private float criticalHurt;
-    /** Flat base EM (Lauma 200 / Nefer 100); most avatars leave this at 0. */
+    /** Flat base Elemental Mastery from the avatar definition. */
     @Getter private float elementMastery;
 
     private List<PropGrowCurve> propGrowCurves;

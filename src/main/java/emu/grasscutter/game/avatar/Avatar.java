@@ -696,9 +696,7 @@ public class Avatar {
                 FightProperty.FIGHT_PROP_BASE_DEFENSE, data.getBaseDefense(this.getLevel()));
         this.setFightProperty(FightProperty.FIGHT_PROP_CRITICAL, data.getBaseCritical());
         this.setFightProperty(FightProperty.FIGHT_PROP_CRITICAL_HURT, data.getBaseCriticalHurt());
-        this.setFightProperty(FightProperty.FIGHT_PROP_CHARGE_EFFICIENCY, 1f);
-        // Character-sheet base EM (AvatarExcelConfigData.elementMastery), e.g. Lauma 200 / Nefer 100.
-        // Ascension EM (if any) is added below via promoteData.
+        this.setFightProperty(FightProperty.FIGHT_PROP_CHARGE_EFFICIENCY, data.getChargeEfficiency());
         this.setFightProperty(FightProperty.FIGHT_PROP_ELEMENT_MASTERY, data.getElementMastery());
         this.setFightProperty(FightProperty.FIGHT_PROP_CUR_SPECIAL_ENERGY, specialEnergy);
         this.setFightProperty(FightProperty.FIGHT_PROP_CUR_NATLAN_HP, nyxValue);

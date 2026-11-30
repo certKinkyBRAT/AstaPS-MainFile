@@ -44,6 +44,8 @@ public class TowerManager extends BasePlayerManager {
     @Getter private boolean awaitingTeamReconfigure;
     /** Last chamber star count computed while a challenge was still available. */
     private int lastSettledStars = 0;
+    private Scene clearedChamberScene;
+    private TowerCurLevelRecord clearedChamberRecord;
 
     private record MidHalfTransition(
             Scene scene, int teamId, Position pos, Position rot, List<List<Long>> teams) {}
@@ -316,7 +318,7 @@ public class TowerManager extends BasePlayerManager {
     }
 
     /**
-     * When the daily/pinned rotation advances, clear stars and chest claims on floors 9-12. Floors
+     * When the scheduled rotation advances, clear stars and chest claims on floors 9-12. Floors
      * 9-10 often keep the same floorId across rotations, so without this wipe the client still shows
      * yesterday's checkmarks while monsters already changed.
      *
@@ -330,7 +332,15 @@ public class TowerManager extends BasePlayerManager {
 
         int currentId = schedule.getScheduleId();
         int lastId = getTowerData().lastScheduleId;
-        if (lastId == currentId) return;
+        long period = towerSystem.rotationPeriod(new Date());
+        var data = getTowerData();
+        if (lastId == currentId && (period == 0 || data.lastRotationPeriod == period)) return;
+        if (lastId == currentId && data.lastRotationPeriod == 0) {
+            data.lastRotationPeriod = period;
+            player.save();
+            return;
+        }
+        data.lastRotationPeriod = period;
 
         var scheduleFloorList = towerSystem.getScheduleFloors();
         var scheduleFloors = new HashSet<>(scheduleFloorList);
@@ -640,6 +650,8 @@ public class TowerManager extends BasePlayerManager {
     }
 
     public void clearAbyssResume() {
+        clearedChamberScene = null;
+        clearedChamberRecord = null;
         var data = getTowerData();
         data.abyssTeamGuids = new ArrayList<>();
         data.abyssTempTeamIndex = -1;
@@ -649,6 +661,7 @@ public class TowerManager extends BasePlayerManager {
     }
 
     public TowerCurLevelRecord getChamberRecordForMenu() {
+        if (clearedChamberRecord != null && clearedChamberScene == player.getScene()) return clearedChamberRecord;
         var data = getTowerData();
         if (TowerAbyssFix.isInTowerDungeon(player)
                 && (inProgress || isMidHalfTransitionPending() || data.abyssTempTeamIndex > 0)) {
@@ -681,6 +694,8 @@ public class TowerManager extends BasePlayerManager {
     }
 
     public void leaveChamber() {
+        clearedChamberScene = null;
+        clearedChamberRecord = null;
         var data = getTowerData();
         if (!hasChamberCheckpoint()) {
             clearAbyssResume();
@@ -867,6 +882,13 @@ public class TowerManager extends BasePlayerManager {
         }
 
         var dungeonId = levelData.getDungeonId();
+        var currentScene = player.getScene();
+        var active = currentScene != null ? currentScene.getDungeonManager() : null;
+        if (!restartFloor && active != null && active.isTowerDungeon() && !active.isEnded()
+                && active.getDungeonData().getId() == dungeonId) {
+            player.sendPacket(new PacketTowerEnterLevelRsp(getCurrentFloorId(), getCurrentLevel(), towerData.currentBuffOfferings));
+            return true;
+        }
         if (GameData.getDungeonDataMap().get(dungeonId) == null) {
             restoreLevel(previousFloorId, previousLevel, previousLevelId);
             return false;
@@ -892,6 +914,8 @@ public class TowerManager extends BasePlayerManager {
             return false;
         }
 
+        clearedChamberScene = null;
+        clearedChamberRecord = null;
         // make sure user can exit dungeon correctly
         player.getScene().setPrevScene(getTowerData().entryScene);
         player.getScene().setPrevScenePoint(enterPointId);
@@ -916,6 +940,29 @@ public class TowerManager extends BasePlayerManager {
         Grasscutter.getLogger().info("Tower entered uid={} floor={} chamber={} dungeon={} restartFloor={}",
                 player.getUid(), getCurrentFloorId(), getCurrentLevel(), dungeonId, restartFloor);
         return true;
+    }
+
+    public void scheduleNextChamber(DungeonManager completed) {
+        int floor = getCurrentFloorId();
+        int chamber = getCurrentLevel();
+        player.getServer().getScheduler().scheduleDelayedTask(() -> {
+            synchronized (this) {
+                var scene = player.getScene();
+                if (scene == null || scene.getDungeonManager() != completed || !completed.isTowerDungeon()
+                        || !completed.isEnded() || !getTowerData().resumeAbyssOnLogin
+                        || !hasChamberCheckpoint() || !player.isOnline()) return;
+                getRecordMap(); // An hourly rollover invalidates the old checkpoint.
+                if (!hasChamberCheckpoint() || getCurrentFloorId() != floor || getCurrentLevel() != chamber) return;
+                enterLevel(scene.getPrevScenePoint(), false);
+            }
+        }, secondsToSchedulerDelay(5));
+    }
+
+    public void refreshSecondHalfHud() {
+        if (getTowerData().abyssTempTeamIndex <= 0) return;
+        player.sendPacket(new PacketTowerAllDataRsp(player.getServer().getTowerSystem(), this));
+        notifyCurLevelRecordChange();
+        notifyStarConditions(0);
     }
 
     private void notifyStarConditions(int lostStar) {
@@ -1029,6 +1076,10 @@ public class TowerManager extends BasePlayerManager {
             }
         }
 
+        if (player.getScene() != null && getCurrentLevel() < LEVELS_PER_FLOOR) {
+            clearedChamberScene = player.getScene();
+            clearedChamberRecord = buildChamberRecord(currentFloorId, getCurrentLevel(), getTowerData().abyssTempTeamIndex <= 0);
+        }
         this.getTowerData().currentLevel++;
         getTowerData().chamberCheckpoint = hasNextLevel();
         getTowerData().selectedTowerBuffId = 0;

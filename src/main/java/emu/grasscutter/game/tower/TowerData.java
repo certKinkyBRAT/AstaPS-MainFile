@@ -24,6 +24,7 @@ public class TowerData {
      * schedule floors (9-12) are wiped; entrance floors stay.
      */
     int lastScheduleId;
+    long lastRotationPeriod;
 
     /**
      * This period's skip start floor index (9 / 10 / 11). From 5.1+: full-star floor 12 last period

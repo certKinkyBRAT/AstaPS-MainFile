@@ -263,7 +263,26 @@ public final class TowerScheduleAvailabilityTest {
     }
 
     @Test
-    void dailyPoolExcludesIncompleteRotationsAndAppliesLimitAfterFiltering() throws Exception {
+    void repeatedRotationResetsMoonProgressOncePerHour() throws Exception {
+        var system = system(schedule("schedules"));
+        markFixtureScenesScripted(system);
+        GAME_OPTIONS.tower.scheduleId = 0;
+        GAME_OPTIONS.tower.rotate = true;
+        GAME_OPTIONS.tower.rotationPool = 1;
+        var player = player(system);
+        var manager = new TowerManager(player);
+        var data = player.getTowerData();
+        data.lastScheduleId = SCHEDULE_ID;
+        data.lastRotationPeriod = system.rotationPeriod(new Date()) - 3_600_000L;
+        data.recordMap = new HashMap<>();
+        data.recordMap.put(2009, new TowerLevelRecord(2009).setLevelStars(901, 3));
+        assertEquals(0, manager.getRecordMap().get(2009).getStarCount());
+        manager.getRecordMap().get(2009).setLevelStars(901, 3);
+        assertEquals(3, manager.getRecordMap().get(2009).getStarCount());
+    }
+
+    @Test
+    void hourlyPoolExcludesIncompleteRotationsAndAppliesLimitAfterFiltering() throws Exception {
         var system = system(schedule("schedules"));
         var complete = schedule("schedules", 46, SCHEDULE_FLOORS);
         var incomplete = schedule("schedules", 47, List.of(2009, 2010, 2011, 2013));
@@ -281,7 +300,7 @@ public final class TowerScheduleAvailabilityTest {
 
         GAME_OPTIONS.tower.rotationPool = 0;
         int today = system.getCurrentTowerScheduleData(Date.from(day)).getScheduleId();
-        int tomorrow = system.getCurrentTowerScheduleData(Date.from(day.plusSeconds(86_400))).getScheduleId();
+        int tomorrow = system.getCurrentTowerScheduleData(Date.from(day.plusSeconds(3_600))).getScheduleId();
         assertEquals(java.util.Set.of(45, 46), java.util.Set.of(today, tomorrow));
     }
 
@@ -365,6 +384,39 @@ public final class TowerScheduleAvailabilityTest {
         assertFalse(data.resumeAbyssOnLogin);
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void completedChamberAdvancesUnlessThePlayerLeaves(boolean exit) throws Exception {
+        var system = system(schedule("schedules"));
+        var player = player(system);
+        var scheduler = new emu.grasscutter.server.scheduler.ServerTaskScheduler();
+        field(GameServer.class, "scheduler").set(player.server, scheduler);
+        var scene = allocate(emu.grasscutter.game.world.Scene.class);
+        field(Player.class, "scene").set(player, scene);
+        var completed = allocate(emu.grasscutter.game.dungeons.DungeonManager.class);
+        field(completed.getClass(), "ended").set(completed, new java.util.concurrent.atomic.AtomicBoolean(true));
+        completed.setTowerDungeon(true);
+        scene.setDungeonManager(completed);
+        var data = player.getTowerData();
+        data.lastScheduleId = SCHEDULE_ID;
+        data.currentFloorId = 2009;
+        data.currentLevel = 2;
+        data.chamberCheckpoint = true;
+        var entered = new java.util.ArrayList<Integer>();
+        var manager = new TowerManager(player) {
+            @Override
+            public boolean enterLevel(int point, boolean restart) {
+                entered.add(getCurrentLevel());
+                return true;
+            }
+        };
+        manager.rememberAbyssTeams(List.of(List.of(11L), List.of(22L)), 0);
+        manager.scheduleNextChamber(completed);
+        if (exit) manager.leaveChamber();
+        for (int tick = 0; tick < 5001; tick++) scheduler.runTasks();
+        assertEquals(exit ? List.of() : List.of(3), entered);
+    }
+
     @Test
     void chamberClearAndLastChamberAdvertiseDifferentContinueActions() throws Exception {
         var dungeon = GameData.getDungeonDataMap().get(4009);
@@ -441,6 +493,9 @@ public final class TowerScheduleAvailabilityTest {
     private static final class RecordingPlayer extends Player {
         private GameServer server;
         private int saves;
+
+        @Override
+        public boolean isOnline() { return true; }
 
         @Override
         public GameServer getServer() {

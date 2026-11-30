@@ -10,7 +10,8 @@ import emu.grasscutter.scripts.data.SceneGroup;
 import emu.grasscutter.server.game.*;
 import emu.grasscutter.utils.FileUtils;
 import java.nio.file.Files;
-import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.time.ZoneId;
 import java.util.*;
 import java.util.stream.Collectors;
 import javax.script.Bindings;
@@ -169,7 +170,7 @@ public class TowerSystem extends BaseGameSystem {
         return playableSchedules;
     }
 
-    /** A positive pool caps the daily cycle at the newest playable schedules. */
+    /** A positive pool caps the hourly cycle at the newest playable schedules. */
     private List<Integer> getRotationPool() {
         var all = getPlayableSchedules();
         int pool = GAME_OPTIONS.tower.rotationPool;
@@ -206,10 +207,12 @@ public class TowerSystem extends BaseGameSystem {
         return calendar;
     }
 
-    /** Days since a fixed epoch, so consecutive days pick consecutive rotations. */
-    private static long periodOrdinal(Calendar start) {
-        return LocalDate.ofYearDay(start.get(Calendar.YEAR), start.get(Calendar.DAY_OF_YEAR))
-                .toEpochDay();
+    private static Date hourlyStart(Date now) {
+        return Date.from(now.toInstant().atZone(ZoneId.systemDefault()).truncatedTo(ChronoUnit.HOURS).toInstant());
+    }
+
+    long rotationPeriod(Date now) {
+        return isRotating() ? hourlyStart(now).getTime() : 0;
     }
 
     /** Whether the rotation moves on its own, rather than staying on the newest playable one. */
@@ -224,7 +227,11 @@ public class TowerSystem extends BaseGameSystem {
     }
 
     ScheduleWindow getScheduleWindow(Date now) {
-        if (!isRotating() && towerScheduleConfig != null) {
+        if (isRotating()) {
+            var start = hourlyStart(now);
+            return new ScheduleWindow(start, Date.from(start.toInstant().plus(1, ChronoUnit.HOURS)));
+        }
+        if (towerScheduleConfig != null) {
             var start = towerScheduleConfig.getScheduleStartTime();
             var end = towerScheduleConfig.getNextScheduleChangeTime();
             if (start != null && end != null && start.before(end) && end.after(now)) {
@@ -264,7 +271,7 @@ public class TowerSystem extends BaseGameSystem {
         if (isRotating()) {
             var pool = getRotationPool();
             if (!pool.isEmpty()) {
-                int index = Math.floorMod(periodOrdinal(periodStart(now)), pool.size());
+                int index = Math.floorMod(Math.floorDiv(rotationPeriod(now), 3_600_000L), pool.size());
                 return GameData.getTowerScheduleDataMap().get(pool.get(index).intValue());
             }
         } else {

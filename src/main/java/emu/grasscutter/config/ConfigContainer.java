@@ -554,7 +554,7 @@ public class ConfigContainer {
             public int scheduleId = 0;
 
             /**
-             * Cycle through playable rotations daily at 04:00 server time.
+             * Cycle through playable rotations at the start of each server-local hour.
              *
              * <p>Off by default, which keeps the newest playable rotation selected.
              */

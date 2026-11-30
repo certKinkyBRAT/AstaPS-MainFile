@@ -125,11 +125,12 @@ class TowerScheduleWindowTest {
     }
 
     @Test
-    void rotationUsesTheDailyWindowInsteadOfTheStaticConfig() {
+    void rotationAdvancesAtTheTopOfEveryHour() {
         GAME_OPTIONS.tower.rotate = true;
         configureWindow(date(2022, 6, 1, 0, 0), date(2030, 6, 30, 0, 0));
 
-        assertWindow(date(2026, 10, 7, 12, 0), date(2026, 10, 7, 4, 0), date(2026, 10, 8, 4, 0));
+        assertWindow(date(2026, 10, 7, 12, 59), date(2026, 10, 7, 12, 0), date(2026, 10, 7, 13, 0));
+        assertWindow(date(2026, 10, 7, 13, 0), date(2026, 10, 7, 13, 0), date(2026, 10, 7, 14, 0));
     }
 
     @Test

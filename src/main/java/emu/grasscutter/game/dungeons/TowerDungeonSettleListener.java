@@ -49,6 +49,12 @@ public class TowerDungeonSettleListener implements DungeonSettleListener {
                         })) {
             return;
         }
+        towerManager.getRecordMap();
+        var activeLevel = towerManager.resolveCurrentLevelData();
+        if (activeLevel == null || activeLevel.getDungeonId() != dungeonData.getId()) {
+            player.getServer().getDungeonSystem().exitDungeon(player);
+            return;
+        }
         var floorId = towerManager.getCurrentFloorId();
         var levelId = towerManager.getCurrentLevelId();
         var stars = towerManager.getCurLevelStars();
@@ -91,6 +97,8 @@ public class TowerDungeonSettleListener implements DungeonSettleListener {
                 player.getUid(), dungeonData.getId(), floorId, levelId, endReason, stars, hasNextLevel, nextFloorId);
         if (result instanceof TowerResult clearedChamber) {
             scene.broadcastPacket(clearedChamber.toLevelEndPacket());
+            if (hasNextLevel) towerManager.scheduleNextChamber(dungeonManager);
+            else scene.broadcastPacket(new PacketDungeonSettleNotify(result));
         } else {
             scene.broadcastPacket(new PacketDungeonSettleNotify(result));
         }

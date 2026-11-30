@@ -62,8 +62,9 @@ public class HandlerTowerSurrenderReq extends PacketHandler {
         }
 
         if (inTower) {
+            if (player.getTowerManager().isInProgress()) player.getTowerManager().clearAbyssResume();
             player.getTowerManager().clearAwaitingTeamReconfigure();
-            TowerAbyssFix.endChallengeUi(player);
+            TowerAbyssFix.endChallengeUi(player, true);
             player.getTowerManager().onEnd();
             var scene = player.getScene();
             if (scene != null) {

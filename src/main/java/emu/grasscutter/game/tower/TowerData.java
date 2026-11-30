@@ -11,6 +11,9 @@ public class TowerData {
     int currentFloorId;
 
     int currentLevel;
+
+    /** A cleared chamber has a next chamber on the same floor. */
+    boolean chamberCheckpoint;
     @Transient int currentLevelId;
 
     /** floorId - Record */

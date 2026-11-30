@@ -2,11 +2,14 @@ package emu.grasscutter.server.packet.recv;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.google.protobuf.CodedInputStream;
 import com.google.protobuf.CodedOutputStream;
 import emu.grasscutter.data.excels.tower.TowerLevelData;
 import emu.grasscutter.net.proto.TowerAllDataRspOuterClass.TowerAllDataRsp;
+import emu.grasscutter.net.proto.TowerCurLevelRecordChangeNotifyOuterClass.TowerCurLevelRecordChangeNotify;
 import emu.grasscutter.net.proto.TowerCurLevelRecordOuterClass.TowerCurLevelRecord;
 import emu.grasscutter.net.proto.TowerLevelStarCondNotifyOuterClass.TowerLevelStarCondNotify;
+import emu.grasscutter.server.packet.send.PacketTowerCurLevelRecordChangeNotify;
 import emu.grasscutter.server.packet.send.PacketTowerLevelStarCondNotify;
 import emu.grasscutter.utils.JsonUtils;
 import emu.grasscutter.net.proto.TowerTeamOuterClass.TowerTeam;
@@ -136,5 +139,29 @@ public class TowerTeamRecoveryTest {
         assertEquals(1, failed.size());
         assertEquals(3, failed.getFirst().getStarCondIndex());
         assertTrue(failed.getFirst().getIsFail());
+    }
+
+    @Test
+    void lowerHalfPublishesAnExplicitFalseAndKeepsTheCurrentChamber() throws Exception {
+        var packet = new PacketTowerCurLevelRecordChangeNotify(1044, 2, false);
+        var notice = TowerCurLevelRecordChangeNotify.parseFrom(packet.getData());
+        var record = notice.getCurLevelRecord();
+        assertFalse(record.getIsUpperPart());
+        assertEquals(1044, record.getCurFloorId());
+        assertEquals(2, record.getCurLevelIndex());
+
+        var wire = CodedInputStream.newInstance(packet.getData());
+        assertEquals((14 << 3) | 2, wire.readTag());
+        var recordWire = CodedInputStream.newInstance(wire.readByteArray());
+        boolean sawHalf = false;
+        for (int tag; (tag = recordWire.readTag()) != 0; ) {
+            if (tag == (2 << 3)) {
+                assertFalse(recordWire.readBool());
+                sawHalf = true;
+            } else {
+                recordWire.skipField(tag);
+            }
+        }
+        assertTrue(sawHalf);
     }
 }

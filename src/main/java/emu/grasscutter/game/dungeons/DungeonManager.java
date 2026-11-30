@@ -477,11 +477,11 @@ public final class DungeonManager {
     }
 
     private void dispatchSettlement(BaseDungeonResult.DungeonEndReason endReason) {
+        if (isTowerDungeon() && !scene.getPlayers().isEmpty()) {
+            scene.getPlayers().getFirst().getTowerManager().onEnd();
+        }
         if (scene.getDungeonSettleListeners() != null) {
             scene.getDungeonSettleListeners().forEach(o -> o.onDungeonSettle(this, endReason));
-        }
-        if (isTowerDungeon()) {
-            scene.getPlayers().get(0).getTowerManager().onEnd();
         }
     }
 

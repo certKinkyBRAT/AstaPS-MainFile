@@ -52,6 +52,7 @@ public class PacketTowerAllDataRsp extends BasePacket {
         var builder =
                 TowerAllDataRsp.newBuilder()
                         .setTowerScheduleId(schedule.getScheduleId())
+                        .setCurLevelRecord(towerManager.getChamberRecordForMenu())
                         .addAllTowerFloorRecordList(recordList)
                         .setScheduleStartTime(scheduleStart)
                         .setValidTowerRecordNum(Math.max(validRecordCount, recordList.isEmpty() ? 0 : 1))

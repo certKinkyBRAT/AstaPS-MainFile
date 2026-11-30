@@ -19,7 +19,7 @@ public class TowerDungeonSettleListener implements DungeonSettleListener {
 
         var dungeonData = dungeonManager.getDungeonData();
         var players = scene.getPlayers();
-        if (players.isEmpty()) {
+        if (players.isEmpty() || endReason == DungeonEndReason.QUIT) {
             return;
         }
         var player = players.get(0);
@@ -84,6 +84,9 @@ public class TowerDungeonSettleListener implements DungeonSettleListener {
                                 rewards)
                         : new BaseDungeonResult(dungeonData, dungeonStats);
 
+        emu.grasscutter.Grasscutter.getLogger().info(
+                "Tower settled uid={} dungeon={} floor={} level={} result={} stars={} nextChamber={} nextFloor={}",
+                player.getUid(), dungeonData.getId(), floorId, levelId, endReason, stars, hasNextLevel, nextFloorId);
         scene.broadcastPacket(new PacketDungeonSettleNotify(result));
     }
 

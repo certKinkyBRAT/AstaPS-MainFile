@@ -170,13 +170,9 @@ public final class TowerAbyssFix {
         var challenge = scene.getChallenge();
         if (challenge == null) return;
         try {
-            if (quiet) {
-                challenge.abortQuiet();
-            } else if (challenge.inProgress()) {
-                challenge.fail();
-            } else {
-                // Already finished server-side but client may still show the HUD.
-                player.sendPacket(new PacketDungeonChallengeFinishNotify(challenge));
+            if (challenge.inProgress()) {
+                if (quiet) challenge.abortQuiet();
+                else challenge.fail();
             }
         } catch (Throwable t) {
             Grasscutter.getLogger()

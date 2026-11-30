@@ -10,6 +10,9 @@ import emu.grasscutter.data.excels.dungeon.DungeonData;
 import emu.grasscutter.data.excels.tower.TowerFloorData;
 import emu.grasscutter.data.excels.tower.TowerLevelData;
 import emu.grasscutter.data.excels.tower.TowerScheduleData;
+import emu.grasscutter.game.dungeons.DungeonEndStats;
+import emu.grasscutter.game.dungeons.dungeon_results.BaseDungeonResult.DungeonEndReason;
+import emu.grasscutter.game.dungeons.dungeon_results.TowerResult;
 import emu.grasscutter.game.player.Player;
 import emu.grasscutter.net.proto.RetcodeOuterClass.Retcode;
 import emu.grasscutter.net.proto.TowerAllDataRspOuterClass.TowerAllDataRsp;
@@ -333,6 +336,51 @@ public final class TowerScheduleAvailabilityTest {
     private static void markFixtureScenesScripted(TowerSystem system) throws Exception {
         var scenes = (Map<Integer, Boolean>) field(TowerSystem.class, "scriptedScenes").get(system);
         for (int index = 1; index <= 12; index++) scenes.put(5000 + index, true);
+    }
+
+    @Test
+    void exitForNowKeepsTheNextChamberAndBothTeamsEvenAfterAZeroStarClear() throws Exception {
+        var system = system(schedule("schedules"));
+        var player = player(system);
+        var data = player.getTowerData();
+        data.lastScheduleId = SCHEDULE_ID;
+        data.currentFloorId = 2009;
+        var manager = new TowerManager(player);
+        manager.rememberAbyssTeams(List.of(List.of(11L), List.of(22L)), 1);
+
+        manager.notifyCurLevelRecordChangeWhenDone(0);
+        assertEquals(902, manager.resolveCurrentLevelData().getId());
+        manager.leaveChamber();
+        manager.clearEntry();
+
+        var restored = new TowerManager(player);
+        var response = TowerAllDataRsp.parseFrom(new PacketTowerAllDataRsp(system, restored).getData());
+        var record = response.getCurLevelRecord();
+        assertFalse(record.getIsEmpty());
+        assertTrue(record.getIsUpperPart());
+        assertEquals(2009, record.getCurFloorId());
+        assertEquals(2, record.getCurLevelIndex());
+        assertEquals(List.of(11L), record.getTowerTeamList(0).getAvatarGuidListList());
+        assertEquals(List.of(22L), record.getTowerTeamList(1).getAvatarGuidListList());
+        assertFalse(data.resumeAbyssOnLogin);
+    }
+
+    @Test
+    void chamberClearAndLastChamberAdvertiseDifferentContinueActions() {
+        var dungeon = GameData.getDungeonDataMap().get(4009);
+        var stats = new DungeonEndStats(10, 120, 0, DungeonEndReason.COMPLETED);
+        var nextChamber = new TowerResult(dungeon, stats, null, 3, true, true, 2010, List.of())
+                .getProto().build();
+        assertTrue(nextChamber.getIsSuccess());
+        assertTrue(nextChamber.getTowerLevelEndNotify().getIsSuccess());
+        assertEquals(1, nextChamber.getTowerLevelEndNotify().getContinueState());
+        assertEquals(0, nextChamber.getTowerLevelEndNotify().getNextFloorId());
+        assertEquals(List.of(1, 2, 3), nextChamber.getTowerLevelEndNotify().getFinishedStarCondListList());
+
+        var nextFloor = new TowerResult(dungeon, stats, null, 3, false, true, 2010, List.of())
+                .getProto().build().getTowerLevelEndNotify();
+        assertEquals(2, nextFloor.getContinueState());
+        assertEquals(2010, nextFloor.getNextFloorId());
     }
 
     private static TowerScheduleData schedule(String key) {

@@ -69,11 +69,15 @@ class AbilityMaxHpRatioSyncTest {
         try {
             entity.onAddAbilityModifier(weakData, null, weak);
             assertHp(entity, 4212f);
-            entity.onAddAbilityModifier(strongData, null, strong);
+            entity.onAddAbilityModifier(strongData, null, strong, 21);
             AbilityMaxHpRatioHelper.onModifierRemoved(null, weak, entity);
             assertHp(entity, 4333.5f);
 
-            AbilityMaxHpRatioHelper.onModifierRemoved(null, strong, entity);
+            entity.onAddAbilityModifier(strongData, null, strong, 22);
+            AbilityMaxHpRatioHelper.onModifierRemoved(null, strong, entity, 21);
+            assertHp(entity, 4333.5f);
+
+            AbilityMaxHpRatioHelper.onModifierRemoved(null, strong, entity, 22);
             assertHp(entity, 4050f);
             assertEquals(321f, avatar.getFightProperty(FightProperty.FIGHT_PROP_CUR_ATTACK));
             assertTrue(player.packets.isEmpty());

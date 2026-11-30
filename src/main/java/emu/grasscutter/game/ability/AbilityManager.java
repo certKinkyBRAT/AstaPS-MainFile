@@ -1237,7 +1237,8 @@ public final class AbilityManager extends BasePlayerManager {
             AbilityModifierController modifier =
                 new AbilityModifierController(instancedAbility, instancedAbilityData, modifierData);
 
-            if (!fromParentName || !hasOrchestration) {
+            if (!fromParentName || !hasOrchestration
+                    || (hymn && AbilityMaxHpRatioHelper.hasMaxHpRatio(modifierData))) {
                 entity.getInstancedModifiers().put(head.getInstancedModifierId(), modifier);
             }
 
@@ -1308,7 +1309,8 @@ public final class AbilityManager extends BasePlayerManager {
             // Hypostasis LockHP / Invincible / ShieldBar arrive as client MODIFIER_CHANGE.
             try {
                 // This also applies Max HP ratios and tracks the modifier's limbo state.
-                entity.onAddAbilityModifier(modifierData, instancedAbility, resolvedModName);
+                entity.onAddAbilityModifier(modifierData, instancedAbility, resolvedModName,
+                        head.getInstancedModifierId());
                 emu.grasscutter.game.world.BossTraceHelper.modifier(
                         entity, true, instancedAbilityData.abilityName, resolvedModName);
                 emu.grasscutter.game.world.EffigyCombatHelper.onModifiersChanged(entity);
@@ -1406,7 +1408,8 @@ public final class AbilityManager extends BasePlayerManager {
                     if (modName == null) {
                         modName = "instanced_" + head.getInstancedModifierId();
                     }
-                    AbilityMaxHpRatioHelper.onModifierRemoved(removed.getAbility(), modName, entity);
+                    AbilityMaxHpRatioHelper.onModifierRemoved(removed.getAbility(), modName, entity,
+                            head.getInstancedModifierId());
                 }
             } catch (Throwable t) {
                 Grasscutter.getLogger().warn("[MaxHPRatio] modifierChange remove failed: {}", t.toString());

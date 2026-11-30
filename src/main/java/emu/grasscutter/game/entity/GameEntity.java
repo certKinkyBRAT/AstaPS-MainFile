@@ -320,10 +320,15 @@ public abstract class GameEntity {
      * is known (needed to resolve DynamicFloat ability specials).
      */
     public void onAddAbilityModifier(AbilityModifier data, emu.grasscutter.game.ability.Ability ability, String modifierName) {
+        onAddAbilityModifier(data, ability, modifierName, null);
+    }
+
+    public void onAddAbilityModifier(AbilityModifier data, emu.grasscutter.game.ability.Ability ability,
+            String modifierName, Integer instanceId) {
         onAddAbilityModifier(data);
         if (modifierName != null) {
             emu.grasscutter.game.ability.AbilityMaxHpRatioHelper.onModifierAdded(
-                    ability, modifierName, data, this);
+                    ability, modifierName, data, this, instanceId);
             if (ability != null && data != null && data.state == AbilityModifier.State.Limbo) {
                 this.trackLimboModifier(ability, modifierName, limboThresholdOf(data));
             }

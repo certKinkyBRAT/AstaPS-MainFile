@@ -42,7 +42,7 @@ public final class AbilityMaxHpRatioHelper {
 
     private AbilityMaxHpRatioHelper() {}
 
-    private record Entry(AbilityModifier data, Ability ability) {
+    private record Entry(AbilityModifier data, Ability ability, Integer instanceId) {
         float ratio() {
             if (data == null || data.properties == null) {
                 return 0f;
@@ -71,10 +71,16 @@ public final class AbilityMaxHpRatioHelper {
 
     public static void onModifierAdded(
             Ability ability, String modifierName, AbilityModifier data, GameEntity entity) {
+        onModifierAdded(ability, modifierName, data, entity, null);
+    }
+
+    public static void onModifierAdded(
+            Ability ability, String modifierName, AbilityModifier data, GameEntity entity,
+            Integer instanceId) {
         if (entity == null || modifierName == null || !hasMaxHpRatio(data)) {
             return;
         }
-        Entry entry = new Entry(data, ability);
+        Entry entry = new Entry(data, ability, instanceId);
         if (entry.ratio() == 0f) {
             return;
         }
@@ -89,15 +95,29 @@ public final class AbilityMaxHpRatioHelper {
     }
 
     public static void onModifierRemoved(Ability ability, String modifierName, GameEntity entity) {
+        onModifierRemoved(ability, modifierName, entity, null);
+    }
+
+    public static void onModifierRemoved(
+            Ability ability, String modifierName, GameEntity entity, Integer instanceId) {
         if (entity == null || modifierName == null) {
             return;
         }
         Map<String, Entry> live = ACTIVE.get(entity.getId());
-        if (live == null || live.remove(modifierName) == null) {
+        if (live == null) {
+            return;
+        }
+        // Two successive client instances can share the exact same modifier definition.
+        Entry current = live.get(modifierName);
+        if (current == null
+                || (instanceId != null && current.instanceId() != null
+                        && !instanceId.equals(current.instanceId()))
+                || !live.remove(modifierName, current)) {
             return;
         }
         if (live.isEmpty()) {
-            ACTIVE.remove(entity.getId());
+            ACTIVE.computeIfPresent(entity.getId(), (id, entries) ->
+                    entries == live && entries.isEmpty() ? null : entries);
         }
         refresh(entity, HYMN_TIERS.contains(modifierName));
     }
@@ -118,7 +138,8 @@ public final class AbilityMaxHpRatioHelper {
         for (var e : live.entrySet()) {
             AbilityModifier tracked = ability.getData().modifiers.get(e.getKey());
             if (tracked != null && tracked == e.getValue().data()) {
-                live.put(e.getKey(), new Entry(tracked, ability));
+                live.replace(e.getKey(), e.getValue(),
+                        new Entry(tracked, ability, e.getValue().instanceId()));
                 changed = true;
             }
         }

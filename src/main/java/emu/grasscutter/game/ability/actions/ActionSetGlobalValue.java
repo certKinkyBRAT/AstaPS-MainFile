@@ -6,6 +6,7 @@ import emu.grasscutter.game.ability.Ability;
 import emu.grasscutter.game.ability.AbilityManager;
 import emu.grasscutter.game.ability.ArlecchinoBoLSync;
 import emu.grasscutter.game.ability.ArlecchinoBurstBoL;
+import emu.grasscutter.game.ability.HymnOfTheMaelstrom;
 import emu.grasscutter.game.ability.MavuikaSpiritHelper;
 import emu.grasscutter.game.ability.XilonenC6HealHelper;
 import emu.grasscutter.game.entity.*;
@@ -31,9 +32,9 @@ public final class ActionSetGlobalValue extends AbilityActionHandler {
     @Override
     public boolean execute(
             Ability ability, AbilityModifierAction action, ByteString abilityData, GameEntity target) {
-                var properties = propertiesFor(ability);
-
                 var valueKey = action.key;
+                if (HymnOfTheMaelstrom.isClientOwnedGlobal(ability, valueKey)) return true;
+                var properties = propertiesFor(ability);
                 float computedValue = action.writtenValue().get(properties, 0f);
                 Player owner = ability != null ? ability.getPlayerOwner() : null;
                 if (owner == null && target != null && target.getScene() != null) {

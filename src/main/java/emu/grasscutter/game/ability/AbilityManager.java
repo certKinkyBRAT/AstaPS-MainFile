@@ -1064,17 +1064,21 @@ public final class AbilityManager extends BasePlayerManager {
         // so the server never knew the modifier and could not resolve the CreateGadget the client
         // sent when it expired: the corolla was never made. Monsters only, so avatar handling,
         // which was built around this guard, is unchanged.
+        var scene = this.player.getScene();
+        if (scene == null) {
+            return;
+        }
         var parentNameForGuard = modChange.getParentAbilityName();
         boolean hasParentName =
                 !parentNameForGuard.getStr().isEmpty() || parentNameForGuard.hasHash();
         boolean monsterWithParentName =
                 hasParentName
-                        && this.player.getScene().getEntityById(invoke.getEntityId())
+                        && scene.getEntityById(invoke.getEntityId())
                                 instanceof EntityMonster;
         if ((head.getInstancedAbilityId() == 0 && !isRemove && !monsterWithParentName)
                 || head.getInstancedModifierId() > 2000) {
             emu.grasscutter.game.world.BossTraceHelper.dropped(
-                    this.player.getScene().getEntityById(invoke.getEntityId()),
+                    scene.getEntityById(invoke.getEntityId()),
                     "modifier change (abilityIdx=" + head.getInstancedAbilityId()
                             + " modId=" + head.getInstancedModifierId()
                             + " localId=" + modChange.getModifierLocalId()
@@ -1085,11 +1089,11 @@ public final class AbilityManager extends BasePlayerManager {
         // is_serverbuff_modifier has no named counterpart in the 7.0 AbilityInvokeEntryHead.
         if (false) {
 
-            this.player.getScene().broadcastPacket(new PacketAbilityInvocationsNotify(invoke));
+            scene.broadcastPacket(new PacketAbilityInvocationsNotify(invoke));
             return;
         }
 
-        var entity = this.player.getScene().getEntityById(invoke.getEntityId());
+        var entity = scene.getEntityById(invoke.getEntityId());
         if (entity == null) {
             if (DebugConstants.LOG_ABILITIES) {
                 Grasscutter.getLogger().debug("Entity not found: {}", invoke.getEntityId());
@@ -1118,7 +1122,7 @@ public final class AbilityManager extends BasePlayerManager {
 
             if (instancedAbilityData == null) {
                 if (head.getTargetId() != 0) {
-                    var targetEntity = this.player.getScene().getEntityById(head.getTargetId());
+                    var targetEntity = scene.getEntityById(head.getTargetId());
                     if (targetEntity != null) {
                         // An id of 0 means "no instanced ability" and is common - without the lower
                         // bound that becomes get(-1) rather than a miss.
@@ -1148,7 +1152,20 @@ public final class AbilityManager extends BasePlayerManager {
                 return;
             }
 
-            if (instancedAbility == null || fromParentName) {
+            // Hymn reapplies modifiers when a stack changes. Reuse the weapon instance holding
+            // its refined specials instead of rebuilding the ability and rerunning its init hooks.
+            boolean hymn = fromParentName && HymnOfTheMaelstrom.isAbilityName(resolvedParentName);
+            if (hymn) {
+                instancedAbility = HymnOfTheMaelstrom.findInstance(scene.getEntityById(head.getTargetId()));
+                if (instancedAbility == null) instancedAbility = HymnOfTheMaelstrom.findInstance(entity);
+                if (instancedAbility == null) {
+                    for (var avatar : this.player.getTeamManager().getActiveTeam()) {
+                        instancedAbility = HymnOfTheMaelstrom.findInstance(avatar);
+                        if (instancedAbility != null) break;
+                    }
+                }
+            }
+            if (instancedAbility == null || (fromParentName && !hymn)) {
                 instancedAbility = new Ability(instancedAbilityData, entity, player);
             }
 
@@ -1207,7 +1224,7 @@ public final class AbilityManager extends BasePlayerManager {
                 }
             }
 
-            if (fromParentName && !hasOrchestration && resolvedParentName != null) {
+            if (fromParentName && !hymn && !hasOrchestration && resolvedParentName != null) {
                 outer:
                 for (var avatarEntity : this.player.getTeamManager().getActiveTeam()) {
                     for (var a : avatarEntity.getInstancedAbilities()) {
@@ -1224,7 +1241,8 @@ public final class AbilityManager extends BasePlayerManager {
             AbilityModifierController modifier =
                 new AbilityModifierController(instancedAbility, instancedAbilityData, modifierData);
 
-            if (!fromParentName || !hasOrchestration) {
+            if (!fromParentName || !hasOrchestration
+                    || (hymn && AbilityMaxHpRatioHelper.hasMaxHpRatio(modifierData))) {
                 entity.getInstancedModifiers().put(head.getInstancedModifierId(), modifier);
             }
 
@@ -1276,8 +1294,6 @@ public final class AbilityManager extends BasePlayerManager {
             } catch (Throwable ignored) {
             }
 
-            // Max HP ratio props (Yelan C4 / Furina overflow / Columbina C2, etc.) arrive as
-            // client MODIFIER_CHANGE, not via ActionAttachModifier - apply here.
             String resolvedModName = null;
             try {
                 for (var e : instancedAbilityData.modifiers.entrySet()) {
@@ -1290,19 +1306,15 @@ public final class AbilityManager extends BasePlayerManager {
                     resolvedModName =
                             instancedAbilityData.modifierNameAt(modChange.getModifierLocalId());
                 }
-                if (resolvedModName != null && AbilityMaxHpRatioHelper.hasMaxHpRatio(modifierData)) {
-                    AbilityMaxHpRatioHelper.onModifierAdded(
-                            instancedAbility, resolvedModName, modifierData, entity);
-                }
             } catch (Throwable t) {
-                Grasscutter.getLogger().warn("[MaxHPRatio] modifierChange add failed: {}", t.toString());
+                Grasscutter.getLogger().warn("Unable to resolve modifier name: {}", t.toString());
             }
 
             // Hypostasis LockHP / Invincible / ShieldBar arrive as client MODIFIER_CHANGE.
             try {
-                // Same resolved name the MaxHPRatio block above uses: the limbo bookkeeping keys on
-                // ability + modifier name, and a null name would leave the modifier untracked.
-                entity.onAddAbilityModifier(modifierData, instancedAbility, resolvedModName);
+                // This also applies Max HP ratios and tracks the modifier's limbo state.
+                entity.onAddAbilityModifier(modifierData, instancedAbility, resolvedModName,
+                        head.getInstancedModifierId());
                 emu.grasscutter.game.world.BossTraceHelper.modifier(
                         entity, true, instancedAbilityData.abilityName, resolvedModName);
                 emu.grasscutter.game.world.EffigyCombatHelper.onModifiersChanged(entity);
@@ -1400,7 +1412,8 @@ public final class AbilityManager extends BasePlayerManager {
                     if (modName == null) {
                         modName = "instanced_" + head.getInstancedModifierId();
                     }
-                    AbilityMaxHpRatioHelper.onModifierRemoved(removed.getAbility(), modName, entity);
+                    AbilityMaxHpRatioHelper.onModifierRemoved(removed.getAbility(), modName, entity,
+                            head.getInstancedModifierId());
                 }
             } catch (Throwable t) {
                 Grasscutter.getLogger().warn("[MaxHPRatio] modifierChange remove failed: {}", t.toString());

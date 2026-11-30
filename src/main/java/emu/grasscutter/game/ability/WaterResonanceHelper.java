@@ -19,16 +19,10 @@ package emu.grasscutter.game.ability;
 import emu.grasscutter.Grasscutter;
 import emu.grasscutter.game.avatar.Avatar;
 import emu.grasscutter.game.entity.EntityAvatar;
-import emu.grasscutter.game.entity.GameEntity;
 import emu.grasscutter.game.player.Player;
 import emu.grasscutter.game.props.ElementType;
 import emu.grasscutter.game.props.FightProperty;
-import emu.grasscutter.net.packet.BasePacket;
-import emu.grasscutter.server.packet.send.PacketAvatarFightPropNotify;
-import emu.grasscutter.server.packet.send.PacketEntityFightPropUpdateNotify;
 import it.unimi.dsi.fastutil.ints.IntSet;
-import java.util.Arrays;
-import java.util.List;
 
 public final class WaterResonanceHelper {
     private static final float HP_BONUS = 0.25f;
@@ -43,6 +37,11 @@ public final class WaterResonanceHelper {
         }
         IntSet intSet = player.getTeamManager().getTeamResonances();
         return intSet != null && intSet.contains(ElementType.Water.getTeamResonanceId());
+    }
+
+    public static float maxHpMultiplier(Avatar avatar) {
+        var player = avatar.getPlayer();
+        return hasWaterResonance(player) && isOnActiveTeam(player, avatar) ? 1f + HP_BONUS : 1f;
     }
 
     public static void refresh(Player player) {
@@ -67,13 +66,8 @@ public final class WaterResonanceHelper {
         if (avatar == null || Boolean.TRUE.equals(IN_APPLY.get())) {
             return;
         }
-        Player player = avatar.getPlayer();
-        if (player == null || !WaterResonanceHelper.hasWaterResonance(player)) {
-            return;
-        }
-        if (!WaterResonanceHelper.isOnActiveTeam(player, avatar)) {
-            return;
-        }
+        float multiplier = maxHpMultiplier(avatar);
+        if (multiplier == 1f) return;
         IN_APPLY.set(Boolean.TRUE);
         try {
             float f;
@@ -82,7 +76,7 @@ public final class WaterResonanceHelper {
             if (f2 <= 1.0f || Float.isNaN(f2)) {
                 return;
             }
-            float f4 = f2 * 1.25f;
+            float f4 = f2 * multiplier;
             float f5 = f = f3 > 0.0f ? f3 / f2 : 1.0f;
             if (f > 1.0f) {
                 f = 1.0f;
@@ -90,21 +84,6 @@ public final class WaterResonanceHelper {
             float f6 = f4 * f;
             avatar.setFightProperty(FightProperty.FIGHT_PROP_MAX_HP, f4);
             avatar.setFightProperty(FightProperty.FIGHT_PROP_CUR_HP, f6);
-            EntityAvatar entityAvatar = WaterResonanceHelper.findEntity(player, avatar);
-            if (entityAvatar != null) {
-                entityAvatar.setFightProperty(FightProperty.FIGHT_PROP_MAX_HP, f4);
-                entityAvatar.setFightProperty(FightProperty.FIGHT_PROP_CUR_HP, f6);
-            }
-            player.sendPacket((BasePacket)new PacketAvatarFightPropNotify(avatar));
-            if (entityAvatar != null) {
-                List<FightProperty> list = Arrays.asList(FightProperty.FIGHT_PROP_MAX_HP, FightProperty.FIGHT_PROP_CUR_HP);
-                PacketEntityFightPropUpdateNotify packetEntityFightPropUpdateNotify = new PacketEntityFightPropUpdateNotify((GameEntity)entityAvatar, list);
-                player.sendPacket((BasePacket)packetEntityFightPropUpdateNotify);
-                if (entityAvatar.getScene() != null) {
-                    entityAvatar.getScene().broadcastPacket((BasePacket)packetEntityFightPropUpdateNotify);
-                }
-            }
-            Grasscutter.getLogger().info("Water resonance HP +25% avatarId={} {} -> {} (uid={})", new Object[]{avatar.getAvatarId(), Float.valueOf(f2), Float.valueOf(f4), player.getUid()});
         }
         catch (Throwable throwable) {
             Grasscutter.getLogger().warn("WaterResonance afterRecalc failed: {}", (Object)throwable.toString());
@@ -122,12 +101,5 @@ public final class WaterResonanceHelper {
         return false;
     }
 
-    private static EntityAvatar findEntity(Player player, Avatar avatar) {
-        for (EntityAvatar entityAvatar : player.getTeamManager().getActiveTeam()) {
-            if (entityAvatar == null || entityAvatar.getAvatar() == null || entityAvatar.getAvatar().getGuid() != avatar.getGuid()) continue;
-            return entityAvatar;
-        }
-        return null;
-    }
 }
 

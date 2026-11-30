@@ -6,6 +6,7 @@ package emu.grasscutter.game.ability.mixins;
 import com.google.protobuf.ByteString;
 import emu.grasscutter.data.binout.AbilityMixinData;
 import emu.grasscutter.game.ability.Ability;
+import emu.grasscutter.game.ability.HymnOfTheMaelstrom;
 import emu.grasscutter.game.ability.mixins.AbilityMixin;
 import emu.grasscutter.game.ability.mixins.AbilityMixinHandler;
 import emu.grasscutter.game.entity.GameEntity;
@@ -23,6 +24,7 @@ extends AbilityMixinHandler {
             return false;
         }
         String string = abilityMixinData.globalValueKey;
+        if (HymnOfTheMaelstrom.isClientOwnedGlobal(ability, string)) return true;
         Map<String, Float> map = gameEntity2.getGlobalAbilityValues();
         if (map == null) {
             return false;

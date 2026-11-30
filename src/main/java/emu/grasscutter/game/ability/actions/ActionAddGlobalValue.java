@@ -4,6 +4,7 @@ import com.google.protobuf.ByteString;
 import emu.grasscutter.data.binout.AbilityModifier.AbilityModifierAction;
 import emu.grasscutter.game.ability.Ability;
 import emu.grasscutter.game.ability.AbilityManager;
+import emu.grasscutter.game.ability.HymnOfTheMaelstrom;
 import emu.grasscutter.game.ability.PredicateEvaluator;
 import emu.grasscutter.game.entity.GameEntity;
 import emu.grasscutter.server.packet.send.PacketServerGlobalValueChangeNotify;
@@ -15,6 +16,7 @@ public final class ActionAddGlobalValue extends AbilityActionHandler {
     @Override
     public boolean execute(
             Ability ability, AbilityModifierAction action, ByteString abilityData, GameEntity target) {
+        if (HymnOfTheMaelstrom.isClientOwnedGlobal(ability, action.key)) return true;
         if (action.predicates != null && !action.predicates.isEmpty()) {
             @SuppressWarnings("unchecked")
             List<Map<String, Object>> preds = (List<Map<String, Object>>) (List<?>) action.predicates;

@@ -50,13 +50,13 @@ public class TowerManager extends BasePlayerManager {
         if (now < nextBriefUpdate) return;
         var system = player.getServer().getTowerSystem();
         var date = new Date(now);
-        var schedule = system.getCurrentTowerScheduleData(date);
+        var schedule = system.getPlayerSchedule(getTowerData().lastScheduleId, date);
         if (schedule == null) {
             nextBriefUpdate = now + 60_000;
             return;
         }
         var window = system.getScheduleWindow(date);
-        nextBriefUpdate = window.endTime().getTime();
+        nextBriefUpdate = TowerSystem.isCompletionResetEnabled() ? Long.MAX_VALUE : window.endTime().getTime();
         var records = getTowerData().recordMap;
         var entrance = schedule.getEntranceFloorId();
         var lastEntrance = records == null || entrance == null || entrance.isEmpty()
@@ -337,17 +337,63 @@ public class TowerManager extends BasePlayerManager {
         return recordMap;
     }
 
-    /**
-     * When the scheduled rotation advances, clear stars and chest claims on floors 9-12. Floors
-     * 9-10 often keep the same floorId across rotations, so without this wipe the client still shows
-     * yesterday's checkmarks while monsters already changed.
-     *
-     * <p>Also applies the 5.1+ skip-floor rule: full-star floor 12 last period starts at 11 (skip
-     * 9-10); full-star floor 11 starts at 10 (skip 9).
-     */
+    public emu.grasscutter.data.excels.tower.TowerScheduleData getCurrentSchedule() {
+        var system = player.getServer().getTowerSystem();
+        return TowerSystem.isCompletionResetEnabled()
+                ? system.getPlayerSchedule(getTowerData().lastScheduleId, new Date())
+                : system.getCurrentTowerScheduleData();
+    }
+
+    public synchronized void resetCompletedSchedule() {
+        if (!TowerSystem.isCompletionResetEnabled() || TowerAbyssFix.isInTowerDungeon(player)) return;
+        var records = getRecordMap();
+        var schedule = getCurrentSchedule();
+        var floors = TowerSystem.getScheduleFloors(schedule);
+        if (floors.size() != 4) return;
+
+        for (int floor : floors) {
+            var record = records.get(floor);
+            int firstLevel = getFirstLevelId(floor);
+            if (firstLevel <= 0 || record == null) return;
+            for (int i = 0; i < LEVELS_PER_FLOOR; i++) {
+                if (record.getLevelStars(firstLevel + i) != STARS_PER_LEVEL
+                        || record.isChamberRewardPending(firstLevel + i)) return;
+            }
+        }
+
+        // Use the same reward claim cursor as the menu so a retry cannot claim a tier twice.
+        for (int floor : floors) {
+            var record = records.get(floor);
+            if (record.getFloorStarRewardProgress() < STARS_PER_FLOOR) claimFloorStarReward(floor);
+            if (record.getFloorStarRewardProgress() < STARS_PER_FLOOR) return;
+        }
+
+        var system = player.getServer().getTowerSystem();
+        var next = system.getNextPersonalSchedule(schedule);
+        var nextFloors = TowerSystem.getScheduleFloors(next);
+        records.keySet().removeIf(id -> floors.contains(id) || nextFloors.contains(id));
+        getTowerData().lastScheduleId = next.getScheduleId();
+        getTowerData().lastRotationPeriod = 0;
+        clearScheduleRun();
+        applySkipFloorUnlock(records, nextFloors, 0);
+        player.save();
+        nextBriefUpdate = 0;
+        refreshScheduleBrief(System.currentTimeMillis());
+        player.dropMessage("Spiral Abyss reset after your 36-star clear. Floor Star Rewards were collected.");
+    }
+
+    private void clearScheduleRun() {
+        var data = getTowerData();
+        data.currentFloorId = 0;
+        data.currentLevel = 0;
+        data.currentLevelId = 0;
+        clearAbyssResume();
+    }
+
+    /** Apply a timed rotation and its floor skip rewards when the schedule changes. */
     private void syncScheduleProgress(Map<Integer, TowerLevelRecord> recordMap) {
         var towerSystem = player.getServer().getTowerSystem();
-        var schedule = towerSystem.getCurrentTowerScheduleData();
+        var schedule = getCurrentSchedule();
         if (schedule == null) return;
 
         int currentId = schedule.getScheduleId();
@@ -362,7 +408,7 @@ public class TowerManager extends BasePlayerManager {
         }
         data.lastRotationPeriod = period;
 
-        var scheduleFloorList = towerSystem.getScheduleFloors();
+        var scheduleFloorList = TowerSystem.getScheduleFloors(schedule);
         var scheduleFloors = new HashSet<>(scheduleFloorList);
         int previousBest = bestFullStarScheduleFloorIndex(recordMap, scheduleFloors);
 
@@ -381,12 +427,9 @@ public class TowerManager extends BasePlayerManager {
                 .removeIf(floorId -> scheduleFloors.contains(floorId) || !allowed.contains(floorId));
 
         getTowerData().lastScheduleId = currentId;
-        getTowerData().currentFloorId = 0;
-        getTowerData().currentLevel = 0;
-        getTowerData().currentLevelId = 0;
-        clearAbyssResume();
+        clearScheduleRun();
 
-        applySkipFloorUnlock(recordMap, scheduleFloorList, previousBest);
+        applySkipFloorUnlock(recordMap, scheduleFloorList, TowerSystem.isCompletionResetEnabled() ? 0 : previousBest);
         player.save();
 
         Grasscutter.getLogger()
@@ -484,7 +527,7 @@ public class TowerManager extends BasePlayerManager {
     private void mergeFirstPassRewards(int floorId, Map<Integer, Integer> into) {
         int firstLevelId = getFirstLevelId(floorId);
         if (firstLevelId == 0) return;
-        var schedule = player.getServer().getTowerSystem().getCurrentTowerScheduleData();
+        var schedule = getCurrentSchedule();
         var floorData = GameData.getTowerFloorDataMap().get(floorId);
         for (int i = 0; i < LEVELS_PER_FLOOR; i++) {
             var levelData = GameData.getTowerLevelDataMap().get(firstLevelId + i);
@@ -512,7 +555,7 @@ public class TowerManager extends BasePlayerManager {
     private void grantEntranceFloors(Map<Integer, TowerLevelRecord> recordMap) {
         if (!GAME_OPTIONS.tower.skipEntranceFloors) return;
 
-        var schedule = player.getServer().getTowerSystem().getCurrentTowerScheduleData();
+        var schedule = getCurrentSchedule();
         if (schedule == null) return;
 
         var entranceFloors = schedule.getEntranceFloorId();
@@ -560,10 +603,7 @@ public class TowerManager extends BasePlayerManager {
                 });
         if (!hasScheduleRecord) {
             int firstScheduleFloor =
-                    player
-                            .getServer()
-                            .getTowerSystem()
-                            .getNextFloorId(entranceFloors.get(entranceFloors.size() - 1));
+                    TowerSystem.getNextFloorId(schedule, entranceFloors.getLast());
             if (firstScheduleFloor > 0) {
                 recordMap.computeIfAbsent(firstScheduleFloor, TowerLevelRecord::new);
             }
@@ -1141,18 +1181,11 @@ public class TowerManager extends BasePlayerManager {
     }
 
     public int getNextFloorId() {
-        return this.player
-                .getServer()
-                .getTowerSystem()
-                .getNextFloorId(this.getTowerData().currentFloorId);
+        return TowerSystem.getNextFloorId(getCurrentSchedule(), getCurrentFloorId());
     }
 
     public boolean hasNextFloor() {
-        return this.player
-                        .getServer()
-                        .getTowerSystem()
-                        .getNextFloorId(this.getTowerData().currentFloorId)
-                > 0;
+        return getNextFloorId() > 0;
     }
 
     private void cancelHalfTransition() {
@@ -1204,7 +1237,7 @@ public class TowerManager extends BasePlayerManager {
             return false;
         }
 
-        var schedule = player.getServer().getTowerSystem().getCurrentTowerScheduleData();
+        var schedule = getCurrentSchedule();
         var totals = new LinkedHashMap<Integer, Integer>();
         int progress = claimed;
         while (progress + 3 <= 9 && stars >= progress + 3) {
@@ -1410,7 +1443,7 @@ public class TowerManager extends BasePlayerManager {
     /** Roll and cache the three buff cards for the current chamber. */
     public List<Integer> rollCurrentChamberBuffs() {
         var levelData = getCurrentTowerLevelDataMap();
-        var schedule = player.getServer().getTowerSystem().getCurrentTowerScheduleData();
+        var schedule = getCurrentSchedule();
         int scheduleId = schedule != null ? schedule.getScheduleId() : 0;
         var offerings = TowerBuffHelper.rollBuffOfferings(levelData, scheduleId);
         var data = getTowerData();

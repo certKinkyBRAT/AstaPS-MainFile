@@ -53,6 +53,7 @@ public final class TowerScheduleAvailabilityTest {
     private final Map<Map<Integer, ?>, Map<Integer, ?>> originalResources = new IdentityHashMap<>();
     private int originalScheduleId;
     private boolean originalRotate;
+    private boolean originalCompletionReset;
     private int originalRotationPool;
     private boolean originalSkipEntranceFloors;
 
@@ -60,6 +61,8 @@ public final class TowerScheduleAvailabilityTest {
     void prepareResources() {
         originalScheduleId = GAME_OPTIONS.tower.scheduleId;
         originalRotate = GAME_OPTIONS.tower.rotate;
+        originalCompletionReset = GAME_OPTIONS.tower.resetOnFullClear;
+        GAME_OPTIONS.tower.resetOnFullClear = false;
         originalRotationPool = GAME_OPTIONS.tower.rotationPool;
         originalSkipEntranceFloors = GAME_OPTIONS.tower.skipEntranceFloors;
         GAME_OPTIONS.tower.scheduleId = SCHEDULE_ID;
@@ -107,6 +110,7 @@ public final class TowerScheduleAvailabilityTest {
                 });
         GAME_OPTIONS.tower.scheduleId = originalScheduleId;
         GAME_OPTIONS.tower.rotate = originalRotate;
+        GAME_OPTIONS.tower.resetOnFullClear = originalCompletionReset;
         GAME_OPTIONS.tower.rotationPool = originalRotationPool;
         GAME_OPTIONS.tower.skipEntranceFloors = originalSkipEntranceFloors;
     }
@@ -470,6 +474,41 @@ public final class TowerScheduleAvailabilityTest {
         assertEquals(List.of(end / 1000), player.briefFields.get(4));
     }
 
+    @Test
+    void completionResetRequiresAll36StarsAndOnlyResetsTheClearingPlayer() throws Exception {
+        GAME_OPTIONS.tower.resetOnFullClear = true;
+        GAME_OPTIONS.tower.rotate = true;
+        var system = system(schedule("schedules"));
+        var winner = new TowerManager(player(system));
+        var otherPlayer = new TowerManager(player(system));
+        assertEquals(0, system.rotationPeriod(new Date()));
+        var records = winner.getRecordMap();
+        var otherRecords = otherPlayer.getRecordMap();
+        otherRecords.get(2009).setLevelStars(901, 2);
+
+        for (int i = 9; i <= 12; i++) {
+            var record = new TowerLevelRecord(2000 + i);
+            for (int chamber = 1; chamber <= 3; chamber++) {
+                record.setLevelStars(i * 100 + chamber, 3);
+            }
+            record.setFloorStarRewardProgress(9);
+            records.put(2000 + i, record);
+        }
+        records.get(2012).setLevelStars(1203, 2);
+        winner.resetCompletedSchedule();
+        assertEquals(8, records.get(2012).getStarCount());
+
+        records.get(2012).setLevelStars(1203, 3);
+        winner.resetCompletedSchedule();
+        assertFalse(records.containsKey(2012));
+        assertEquals(0, records.get(2009).getStarCount());
+        assertEquals(9, records.get(1008).getStarCount());
+        assertEquals(2, otherRecords.get(2009).getStarCount());
+
+        var response = TowerAllDataRsp.parseFrom(new PacketTowerAllDataRsp(system, winner).getData());
+        assertEquals(0, response.getNextScheduleChangeTime());
+    }
+
     private static TowerScheduleData schedule(String key) {
         return schedule(key, SCHEDULE_ID, SCHEDULE_FLOORS);
     }
@@ -528,6 +567,9 @@ public final class TowerScheduleAvailabilityTest {
     private static final class RecordingPlayer extends Player {
         private GameServer server;
         private int saves;
+
+        @Override
+        public void dropMessage(Object message) {}
         private int briefCount;
         private Map<Integer, List<Object>> briefFields;
 

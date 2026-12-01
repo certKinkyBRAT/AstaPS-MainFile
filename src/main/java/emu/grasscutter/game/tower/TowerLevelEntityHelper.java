@@ -23,7 +23,7 @@ public final class TowerLevelEntityHelper {
         var names = new ArrayList<String>();
         if (player == null || player.getTowerManager() == null) return names;
 
-        var schedule = player.getServer().getTowerSystem().getCurrentTowerScheduleData();
+        var schedule = player.getTowerManager().getCurrentSchedule();
         if (schedule != null && schedule.getMonthlyLevelConfigId() > 0) {
             appendConfigNames(names, schedule.getMonthlyLevelConfigId());
         }

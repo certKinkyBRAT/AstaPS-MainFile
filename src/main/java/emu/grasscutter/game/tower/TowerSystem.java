@@ -242,7 +242,27 @@ public class TowerSystem extends BaseGameSystem {
 
     /** Whether the rotation moves on its own, rather than staying on the newest playable one. */
     private static boolean isRotating() {
-        return GAME_OPTIONS.tower.scheduleId <= 0 && GAME_OPTIONS.tower.rotate;
+        return GAME_OPTIONS.tower.scheduleId <= 0 && GAME_OPTIONS.tower.rotate && !isCompletionResetEnabled();
+    }
+
+    public static boolean isCompletionResetEnabled() {
+        return GAME_OPTIONS.tower.resetOnFullClear;
+    }
+
+    TowerScheduleData getPlayerSchedule(int savedScheduleId, Date now) {
+        if (isCompletionResetEnabled() && GAME_OPTIONS.tower.scheduleId <= 0
+                && getPlayableSchedules().contains(savedScheduleId)) {
+            return GameData.getTowerScheduleDataMap().get(savedScheduleId);
+        }
+        return getCurrentTowerScheduleData(now);
+    }
+
+    TowerScheduleData getNextPersonalSchedule(TowerScheduleData current) {
+        if (GAME_OPTIONS.tower.scheduleId > 0) return current;
+        var pool = getRotationPool();
+        if (pool.isEmpty()) return current;
+        int next = (pool.indexOf(current.getScheduleId()) + 1) % pool.size();
+        return GameData.getTowerScheduleDataMap().get(pool.get(next).intValue());
     }
 
     public record ScheduleWindow(Date startTime, Date endTime) {}
@@ -322,18 +342,24 @@ public class TowerSystem extends BaseGameSystem {
     }
 
     public List<Integer> getScheduleFloors() {
-        var schedule = this.getCurrentTowerScheduleData();
+        return getScheduleFloors(getCurrentTowerScheduleData());
+    }
+
+    public static List<Integer> getScheduleFloors(TowerScheduleData schedule) {
         // TowerScheduleData.onLoad drops the empty slots, so the first one left is the live half.
         if (schedule == null || schedule.getSchedules().isEmpty()) return List.of();
         return schedule.getSchedules().get(0).getFloorList();
     }
 
     public int getNextFloorId(int floorId) {
-        var schedule = this.getCurrentTowerScheduleData();
+        return getNextFloorId(getCurrentTowerScheduleData(), floorId);
+    }
+
+    static int getNextFloorId(TowerScheduleData schedule, int floorId) {
         if (schedule == null) return 0;
 
         var entranceFloors = schedule.getEntranceFloorId();
-        var scheduleFloors = getScheduleFloors();
+        var scheduleFloors = getScheduleFloors(schedule);
         var nextId = 0;
 
         // find in entrance floors first

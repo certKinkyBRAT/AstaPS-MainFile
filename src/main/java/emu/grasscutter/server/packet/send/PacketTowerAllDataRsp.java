@@ -15,7 +15,8 @@ public class PacketTowerAllDataRsp extends BasePacket {
     public PacketTowerAllDataRsp(TowerSystem towerScheduleManager, TowerManager towerManager) {
         super(PacketOpcodes.TowerAllDataRsp);
 
-        var schedule = towerScheduleManager.getCurrentTowerScheduleData();
+        var schedule = towerManager == null
+                ? towerScheduleManager.getCurrentTowerScheduleData() : towerManager.getCurrentSchedule();
         if (schedule == null) {
             this.setData(TowerAllDataRsp.newBuilder().setRetcode(Retcode.RET_TOWER_NOT_OPEN_VALUE));
             return;
@@ -30,7 +31,7 @@ public class PacketTowerAllDataRsp extends BasePacket {
         var scheduleStart = DateHelper.getUnixTime(scheduleWindow.startTime());
 
         var openTimeMap =
-                towerScheduleManager.getScheduleFloors().stream()
+                TowerSystem.getScheduleFloors(schedule).stream()
                         .collect(Collectors.toMap(x -> x, y -> scheduleStart));
 
         int validRecordCount =
@@ -59,7 +60,7 @@ public class PacketTowerAllDataRsp extends BasePacket {
                         .setSkipToFloorIndex(skipTo)
                         .setTowerSkipFloorState(skipState)
                         .setNextScheduleChangeTime(
-                                DateHelper.getUnixTime(scheduleWindow.endTime()))
+                                TowerSystem.isCompletionResetEnabled() ? 0 : DateHelper.getUnixTime(scheduleWindow.endTime()))
                         .putAllFloorOpenTimeMap(openTimeMap)
                         .setIsFinishedEntranceFloor(towerManager.canEnterScheduleFloor());
 

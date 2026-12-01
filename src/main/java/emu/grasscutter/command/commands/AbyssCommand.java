@@ -18,6 +18,10 @@ public final class AbyssCommand implements CommandHandler {
     private record Args(Player sender) implements Runnable {
         @Override
         public void run() {
+            if (emu.grasscutter.game.tower.TowerSystem.isCompletionResetEnabled()) {
+                CommandOutput.sendMessage(sender, "Spiral Abyss resets after you earn 36 stars on Floors 9–12.");
+                return;
+            }
             var tower = Grasscutter.getGameServer().getTowerSystem();
             long remaining = Math.max(0, tower.getNextScheduleChangeTime().getTime() - System.currentTimeMillis());
             long seconds = (remaining + 999) / 1000;

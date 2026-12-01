@@ -133,7 +133,7 @@ public class TowerDungeonSettleListener implements DungeonSettleListener {
             levelData = towerManager.getCurrentTowerLevelDataMap();
         }
         var schedule =
-                towerManager.getPlayer().getServer().getTowerSystem().getCurrentTowerScheduleData();
+                towerManager.getCurrentSchedule();
         var floorData = GameData.getTowerFloorDataMap().get(towerManager.getCurrentFloorId());
         int rewardId = TowerRewards.chamberRewardId(schedule, floorData, levelData);
         if (rewardId <= 0) {
@@ -142,10 +142,12 @@ public class TowerDungeonSettleListener implements DungeonSettleListener {
                             "Tower firstPass missing reward uid={} levelId={}",
                             towerManager.getPlayer().getUid(),
                             levelId);
+            record.setChamberRewardPending(levelId, true);
             return List.of();
         }
         var reward = GameData.getRewardDataMap().get(rewardId);
         if (reward == null || reward.getRewardItemList() == null) {
+            record.setChamberRewardPending(levelId, true);
             return List.of();
         }
 

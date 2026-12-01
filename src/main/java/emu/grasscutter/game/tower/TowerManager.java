@@ -968,17 +968,19 @@ public class TowerManager extends BasePlayerManager {
     public void scheduleNextChamber(DungeonManager completed) {
         int floor = getCurrentFloorId();
         int chamber = getCurrentLevel();
+        boolean floorCleared = chamber > LEVELS_PER_FLOOR;
         player.getServer().getScheduler().scheduleDelayedTask(() -> {
             synchronized (this) {
                 var scene = player.getScene();
                 if (scene == null || scene.getDungeonManager() != completed || !completed.isTowerDungeon()
                         || !completed.isEnded() || !getTowerData().resumeAbyssOnLogin
-                        || !hasChamberCheckpoint() || !player.isOnline()) return;
+                        || !player.isOnline()) return;
                 getRecordMap(); // An hourly rollover invalidates the old checkpoint.
-                if (!hasChamberCheckpoint() || getCurrentFloorId() != floor || getCurrentLevel() != chamber) return;
+                if (getCurrentFloorId() != floor || getCurrentLevel() != chamber) return;
+                if (floorCleared ? !hasNextFloor() : !hasChamberCheckpoint()) return;
                 enterLevel(scene.getPrevScenePoint(), false);
             }
-        }, secondsToSchedulerDelay(5));
+        }, secondsToSchedulerDelay(floorCleared ? 30 : 5));
     }
 
     public void refreshSecondHalfHud() {

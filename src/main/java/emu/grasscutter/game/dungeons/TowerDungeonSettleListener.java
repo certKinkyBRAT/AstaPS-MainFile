@@ -59,7 +59,7 @@ public class TowerDungeonSettleListener implements DungeonSettleListener {
         var levelId = towerManager.getCurrentLevelId();
         var stars = towerManager.getCurLevelStars();
         var hasNextLevel = towerManager.getCurrentLevel() < 3;
-        var canJump = towerManager.hasNextFloor();
+        var canJump = !hasNextLevel && towerManager.hasNextFloor();
         var nextFloorId = canJump ? towerManager.getNextFloorId() : 0;
         var challenge = scene.getChallenge();
         var finishedTime = challenge != null ? challenge.getFinishedTime() : 0;
@@ -96,15 +96,15 @@ public class TowerDungeonSettleListener implements DungeonSettleListener {
                 "Tower settled uid={} dungeon={} floor={} level={} result={} stars={} nextChamber={} nextFloor={}",
                 player.getUid(), dungeonData.getId(), floorId, levelId, endReason, stars, hasNextLevel, nextFloorId);
         if (result instanceof TowerResult clearedChamber) {
-            if (hasNextLevel) {
+            if (nextFloorId > 0) {
+                emu.grasscutter.game.tower.TowerAbyssFix.enableNextFloorKey(scene);
+                scene.broadcastPacket(new PacketTowerFloorRecordChangeNotify(nextFloorId, 0,
+                        towerManager.canEnterScheduleFloor(), towerManager.getRecordMap().get(nextFloorId)));
+            }
+            if (hasNextLevel || nextFloorId > 0) {
                 scene.broadcastPacket(clearedChamber.toLevelEndPacket());
                 towerManager.scheduleNextChamber(dungeonManager);
             } else {
-                if (nextFloorId > 0) {
-                    emu.grasscutter.game.tower.TowerAbyssFix.enableNextFloorKey(scene);
-                    scene.broadcastPacket(new PacketTowerFloorRecordChangeNotify(nextFloorId, 0,
-                            towerManager.canEnterScheduleFloor(), towerManager.getRecordMap().get(nextFloorId)));
-                }
                 scene.broadcastPacket(new PacketDungeonSettleNotify(result));
             }
         } else {

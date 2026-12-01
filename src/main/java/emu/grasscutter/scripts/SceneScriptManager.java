@@ -1511,6 +1511,12 @@ public class SceneScriptManager {
         }
 
         var data = GameData.getMonsterDataMap().get(monster.monster_id);
+        var dungeon = activeScene.getDungeonManager();
+        var players = activeScene.getPlayers();
+        if (dungeon != null && dungeon.isTowerDungeon() && !players.isEmpty()
+                && players.getFirst().getTowerManager().getCurrentFloorNumber() == 12) {
+            data = emu.grasscutter.game.tower.TowerFloorTwelve.selectMonster(monster.monster_id);
+        }
 
         if (data == null) {
             return null;

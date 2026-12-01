@@ -393,8 +393,8 @@ public final class TowerScheduleAvailabilityTest {
     }
 
     @ParameterizedTest
-    @ValueSource(booleans = {false, true})
-    void completedChamberAdvancesUnlessThePlayerLeaves(boolean exit) throws Exception {
+    @org.junit.jupiter.params.provider.CsvSource({"false,false", "false,true", "true,false", "true,true"})
+    void completedRoomAdvancesUnlessThePlayerLeaves(boolean floorCleared, boolean exit) throws Exception {
         var system = system(schedule("schedules"));
         var player = player(system);
         var scheduler = new emu.grasscutter.server.scheduler.ServerTaskScheduler();
@@ -408,8 +408,8 @@ public final class TowerScheduleAvailabilityTest {
         var data = player.getTowerData();
         data.lastScheduleId = SCHEDULE_ID;
         data.currentFloorId = 2009;
-        data.currentLevel = 2;
-        data.chamberCheckpoint = true;
+        data.currentLevel = floorCleared ? 3 : 2;
+        data.chamberCheckpoint = !floorCleared;
         var entered = new java.util.ArrayList<Integer>();
         var manager = new TowerManager(player) {
             @Override
@@ -421,8 +421,8 @@ public final class TowerScheduleAvailabilityTest {
         manager.rememberAbyssTeams(List.of(List.of(11L), List.of(22L)), 0);
         manager.scheduleNextChamber(completed);
         if (exit) manager.leaveChamber();
-        for (int tick = 0; tick < 5001; tick++) scheduler.runTasks();
-        assertEquals(exit ? List.of() : List.of(3), entered);
+        for (int tick = 0; tick <= (floorCleared ? 30_000 : 5_000); tick++) scheduler.runTasks();
+        assertEquals(exit ? List.of() : List.of(floorCleared ? 4 : 3), entered);
     }
 
     @Test
@@ -438,9 +438,11 @@ public final class TowerScheduleAvailabilityTest {
         assertEquals(List.of(1, 2, 3), nextChamber.getFinishedStarCondListList());
 
         var nextFloor = new TowerResult(dungeon, stats, null, 3, false, true, 2010, List.of())
-                .getProto().build().getTowerLevelEndNotify();
-        assertEquals(2, nextFloor.getContinueState());
-        assertEquals(2010, nextFloor.getNextFloorId());
+                .toLevelEndPacket();
+        assertEquals(9862, nextFloor.getOpcode());
+        var nextFloorResult = emu.grasscutter.net.proto.TowerLevelEndNotifyOuterClass.TowerLevelEndNotify.parseFrom(nextFloor.getData());
+        assertEquals(2, nextFloorResult.getContinueState());
+        assertEquals(2010, nextFloorResult.getNextFloorId());
     }
 
     @Test

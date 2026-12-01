@@ -503,7 +503,7 @@ public class EntityMonster extends GameEntity {
         // If in tower, scale max hp by
         //   +50%: Floors 3 – 7
         //  +100%: Floors 8 – 11
-        //  +150%: Floor 12
+        //  +400%: Floor 12 (double its previous final HP)
         var dungeonManager = getScene().getDungeonManager();
         // recalcStats() runs from the constructor, so a monster can be built while the scene has no
         // players yet (scene setup, or the teardown window in DungeonSystem.restartDungeon).
@@ -514,7 +514,7 @@ public class EntityMonster extends GameEntity {
             var floor = towerManager.getCurrentFloorNumber();
             float additionalScaleFactor = 0f;
             if (floor >= 12) {
-                additionalScaleFactor = 1.5f;
+                additionalScaleFactor = 4f;
             } else if (floor >= 8) {
                 additionalScaleFactor = 1.f;
             } else if (floor >= 3) {

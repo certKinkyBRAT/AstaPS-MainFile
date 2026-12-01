@@ -182,7 +182,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
     boolean getIsFirstInteract();
 
     /**
-     * <code>uint32 next_schedule_change_time = 257;</code>
+     * <code>uint32 next_schedule_change_time = 5;</code>
      * @return The nextScheduleChangeTime.
      */
     int getNextScheduleChangeTime();
@@ -235,7 +235,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
     int getGKIFECKDHKD();
 
     /**
-     * <code>uint32 schedule_start_time = 5;</code>
+     * <code>uint32 schedule_start_time = 257;</code>
      * @return The scheduleStartTime.
      */
     int getScheduleStartTime();
@@ -740,10 +740,10 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
       return isFirstInteract_;
     }
 
-    public static final int NEXT_SCHEDULE_CHANGE_TIME_FIELD_NUMBER = 257;
+    public static final int NEXT_SCHEDULE_CHANGE_TIME_FIELD_NUMBER = 5;
     private int nextScheduleChangeTime_ = 0;
     /**
-     * <code>uint32 next_schedule_change_time = 257;</code>
+     * <code>uint32 next_schedule_change_time = 5;</code>
      * @return The nextScheduleChangeTime.
      */
     @java.lang.Override
@@ -835,10 +835,10 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
       return gKIFECKDHKD_;
     }
 
-    public static final int SCHEDULE_START_TIME_FIELD_NUMBER = 5;
+    public static final int SCHEDULE_START_TIME_FIELD_NUMBER = 257;
     private int scheduleStartTime_ = 0;
     /**
-     * <code>uint32 schedule_start_time = 5;</code>
+     * <code>uint32 schedule_start_time = 257;</code>
      * @return The scheduleStartTime.
      */
     @java.lang.Override
@@ -875,8 +875,8 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
           internalGetSkipFloorGrantedRewardItemMap(),
           SkipFloorGrantedRewardItemMapDefaultEntryHolder.defaultEntry,
           3);
-      if (scheduleStartTime_ != 0) {
-        output.writeUInt32(5, scheduleStartTime_);
+      if (nextScheduleChangeTime_ != 0) {
+        output.writeUInt32(5, nextScheduleChangeTime_);
       }
       if (towerScheduleId_ != 0) {
         output.writeUInt32(6, towerScheduleId_);
@@ -905,8 +905,8 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
       if (commemorativeRewardId_ != 0) {
         output.writeUInt32(15, commemorativeRewardId_);
       }
-      if (nextScheduleChangeTime_ != 0) {
-        output.writeUInt32(257, nextScheduleChangeTime_);
+      if (scheduleStartTime_ != 0) {
+        output.writeUInt32(257, scheduleStartTime_);
       }
       if (TowerSkipFloorState_ != emu.grasscutter.net.proto.TowerAllDataRspOuterClass.TowerAllDataRsp._TowerSkipFloorState._TowerSkipFloorState_TOWER_SKIP_FLOOR_STATE_NONE.getNumber()) {
         output.writeEnum(662, TowerSkipFloorState_);
@@ -948,9 +948,9 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
         size += com.google.protobuf.CodedOutputStream
             .computeMessageSize(3, skipFloorGrantedRewardItemMap__);
       }
-      if (scheduleStartTime_ != 0) {
+      if (nextScheduleChangeTime_ != 0) {
         size += com.google.protobuf.CodedOutputStream
-          .computeUInt32Size(5, scheduleStartTime_);
+          .computeUInt32Size(5, nextScheduleChangeTime_);
       }
       if (towerScheduleId_ != 0) {
         size += com.google.protobuf.CodedOutputStream
@@ -993,9 +993,9 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
         size += com.google.protobuf.CodedOutputStream
           .computeUInt32Size(15, commemorativeRewardId_);
       }
-      if (nextScheduleChangeTime_ != 0) {
+      if (scheduleStartTime_ != 0) {
         size += com.google.protobuf.CodedOutputStream
-          .computeUInt32Size(257, nextScheduleChangeTime_);
+          .computeUInt32Size(257, scheduleStartTime_);
       }
       if (TowerSkipFloorState_ != emu.grasscutter.net.proto.TowerAllDataRspOuterClass.TowerAllDataRsp._TowerSkipFloorState._TowerSkipFloorState_TOWER_SKIP_FLOOR_STATE_NONE.getNumber()) {
         size += com.google.protobuf.CodedOutputStream
@@ -1593,8 +1593,8 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
                 break;
               } // case 26
               case 40: {
-                scheduleStartTime_ = input.readUInt32();
-                bitField0_ |= 0x00020000;
+                nextScheduleChangeTime_ = input.readUInt32();
+                bitField0_ |= 0x00000200;
                 break;
               } // case 40
               case 48: {
@@ -1655,8 +1655,8 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
                 break;
               } // case 120
               case 2056: {
-                nextScheduleChangeTime_ = input.readUInt32();
-                bitField0_ |= 0x00000200;
+                scheduleStartTime_ = input.readUInt32();
+                bitField0_ |= 0x00020000;
                 break;
               } // case 2056
               case 5296: {
@@ -2637,7 +2637,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
 
       private int nextScheduleChangeTime_ ;
       /**
-       * <code>uint32 next_schedule_change_time = 257;</code>
+       * <code>uint32 next_schedule_change_time = 5;</code>
        * @return The nextScheduleChangeTime.
        */
       @java.lang.Override
@@ -2645,7 +2645,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
         return nextScheduleChangeTime_;
       }
       /**
-       * <code>uint32 next_schedule_change_time = 257;</code>
+       * <code>uint32 next_schedule_change_time = 5;</code>
        * @param value The nextScheduleChangeTime to set.
        * @return This builder for chaining.
        */
@@ -2657,7 +2657,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
         return this;
       }
       /**
-       * <code>uint32 next_schedule_change_time = 257;</code>
+       * <code>uint32 next_schedule_change_time = 5;</code>
        * @return This builder for chaining.
        */
       public Builder clearNextScheduleChangeTime() {
@@ -2913,7 +2913,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
 
       private int scheduleStartTime_ ;
       /**
-       * <code>uint32 schedule_start_time = 5;</code>
+       * <code>uint32 schedule_start_time = 257;</code>
        * @return The scheduleStartTime.
        */
       @java.lang.Override
@@ -2921,7 +2921,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
         return scheduleStartTime_;
       }
       /**
-       * <code>uint32 schedule_start_time = 5;</code>
+       * <code>uint32 schedule_start_time = 257;</code>
        * @param value The scheduleStartTime to set.
        * @return This builder for chaining.
        */
@@ -2933,7 +2933,7 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
         return this;
       }
       /**
-       * <code>uint32 schedule_start_time = 5;</code>
+       * <code>uint32 schedule_start_time = 257;</code>
        * @return This builder for chaining.
        */
       public Builder clearScheduleStartTime() {
@@ -3032,14 +3032,14 @@ public final class TowerAllDataRspOuterClass extends com.google.protobuf.Generat
       "try\022)\n\rmonthly_brief\030\013 \001(\0132\022.TowerMonthl" +
       "yBrief\022\037\n\027commemorative_reward_id\030\017 \001(\r\022" +
       "\"\n\032is_finished_entrance_floor\030\007 \001(\010\022\031\n\021i" +
-      "s_first_interact\030\n \001(\010\022\"\n\031next_schedule_" +
-      "change_time\030\201\002 \001(\r\022G\n\027_tower_skip_floor_" +
-      "state\030\226\005 \001(\0162%.TowerAllDataRsp._TowerSki" +
-      "pFloorState\022\025\n\013EFABCDDNIFA\030\241\234\001 \001(\r\022\017\n\007re" +
-      "tcode\030\t \001(\005\022\036\n\026valid_tower_record_num\030\014 " +
-      "\001(\r\022\033\n\023skip_to_floor_index\030\001 \001(\r\022\031\n\021towe" +
-      "r_schedule_id\030\006 \001(\r\022\025\n\013GKIFECKDHKD\030\244\234\001 \001" +
-      "(\r\022\033\n\023schedule_start_time\030\005 \001(\r\0327\n\025Floor" +
+      "s_first_interact\030\n \001(\010\022!\n\031next_schedule_" +
+      "change_time\030\005 \001(\r\022G\n\027_tower_skip_floor_s" +
+      "tate\030\226\005 \001(\0162%.TowerAllDataRsp._TowerSkip" +
+      "FloorState\022\025\n\013EFABCDDNIFA\030\241\234\001 \001(\r\022\017\n\007ret" +
+      "code\030\t \001(\005\022\036\n\026valid_tower_record_num\030\014 \001" +
+      "(\r\022\033\n\023skip_to_floor_index\030\001 \001(\r\022\031\n\021tower" +
+      "_schedule_id\030\006 \001(\r\022\025\n\013GKIFECKDHKD\030\244\234\001 \001(" +
+      "\r\022\034\n\023schedule_start_time\030\201\002 \001(\r\0327\n\025Floor" +
       "OpenTimeMapEntry\022\013\n\003key\030\001 \001(\r\022\r\n\005value\030\002" +
       " \001(\r:\0028\001\032D\n\"SkipFloorGrantedRewardItemMa" +
       "pEntry\022\013\n\003key\030\001 \001(\r\022\r\n\005value\030\002 \001(\r:\0028\001\"\204" +

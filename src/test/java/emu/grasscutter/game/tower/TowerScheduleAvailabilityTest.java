@@ -216,9 +216,10 @@ public final class TowerScheduleAvailabilityTest {
         var brief = new emu.grasscutter.server.packet.send.PacketTowerBriefDataNotify(
                 SCHEDULE_ID, system.getScheduleWindow(), true);
         var fields = emu.grasscutter.utils.ProtoWire.parse(brief.getData());
-        assertEquals(List.of((long) response.getNextScheduleChangeTime()), fields.get(4));
-        assertEquals(List.of((long) response.getScheduleStartTime()), fields.get(7));
-        assertEquals(257, TowerAllDataRsp.NEXT_SCHEDULE_CHANGE_TIME_FIELD_NUMBER);
+        assertEquals(List.of((long) response.getNextScheduleChangeTime()), fields.get(7));
+        assertEquals(List.of((long) response.getScheduleStartTime()), fields.get(4));
+        assertEquals(List.of((long) response.getNextScheduleChangeTime()), fields.get(10));
+        assertEquals(5, TowerAllDataRsp.NEXT_SCHEDULE_CHANGE_TIME_FIELD_NUMBER);
         assertEquals(4, response.getFloorOpenTimeMapCount());
         for (int openTime : response.getFloorOpenTimeMapMap().values()) {
             assertEquals(response.getScheduleStartTime(), openTime);
@@ -442,6 +443,31 @@ public final class TowerScheduleAvailabilityTest {
         assertEquals(2010, nextFloor.getNextFloorId());
     }
 
+    @Test
+    void refreshesTheMenuDeadlineOnlyOncePerHour() throws Exception {
+        GAME_OPTIONS.tower.scheduleId = 0;
+        GAME_OPTIONS.tower.rotate = true;
+        var schedule = schedule("schedules");
+        var system = new TowerSystem(null) {
+            @Override
+            TowerScheduleData getCurrentTowerScheduleData(Date now) {
+                return schedule;
+            }
+        };
+        var player = player(system);
+        var manager = new TowerManager(player);
+        long end = system.getScheduleWindow().endTime().getTime();
+        manager.refreshScheduleBrief(end - 2_000);
+        manager.refreshScheduleBrief(end - 1_000);
+        assertEquals(1, player.briefCount);
+        assertEquals(List.of(end / 1000), player.briefFields.get(7));
+
+        manager.refreshScheduleBrief(end);
+        assertEquals(2, player.briefCount);
+        assertEquals(List.of(end / 1000 + 3600), player.briefFields.get(7));
+        assertEquals(List.of(end / 1000), player.briefFields.get(4));
+    }
+
     private static TowerScheduleData schedule(String key) {
         return schedule(key, SCHEDULE_ID, SCHEDULE_FLOORS);
     }
@@ -500,6 +526,18 @@ public final class TowerScheduleAvailabilityTest {
     private static final class RecordingPlayer extends Player {
         private GameServer server;
         private int saves;
+        private int briefCount;
+        private Map<Integer, List<Object>> briefFields;
+
+        @Override
+        public void sendPacket(emu.grasscutter.net.packet.BasePacket packet) {
+            if (packet instanceof emu.grasscutter.server.packet.send.PacketTowerBriefDataNotify) {
+                briefCount++;
+                briefFields = emu.grasscutter.utils.ProtoWire.parse(packet.getData());
+            } else {
+                super.sendPacket(packet);
+            }
+        }
 
         @Override
         public boolean isOnline() { return true; }

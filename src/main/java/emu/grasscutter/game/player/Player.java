@@ -1555,7 +1555,7 @@ public class Player implements PlayerHook, FieldFetch {
         var world = this.getWorld();
         if (world != null) {
 
-            if (towerManager != null) towerManager.refreshScheduleBrief(System.currentTimeMillis(), false);
+            if (towerManager != null) towerManager.refreshScheduleBrief(System.currentTimeMillis());
             this.sendPacket(new PacketWorldPlayerRTTNotify(world));
 
             long time = System.currentTimeMillis();

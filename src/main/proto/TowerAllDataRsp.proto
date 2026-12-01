@@ -22,7 +22,7 @@ message TowerAllDataRsp {
   uint32 commemorative_reward_id = 15;
   bool is_finished_entrance_floor = 7;
   bool is_first_interact = 10;
-  uint32 next_schedule_change_time = 257;
+  uint32 next_schedule_change_time = 5;
   TowerAllDataRsp._TowerSkipFloorState _tower_skip_floor_state = 662;
   uint32 EFABCDDNIFA = 20001;
   int32 retcode = 9;
@@ -30,5 +30,5 @@ message TowerAllDataRsp {
   uint32 skip_to_floor_index = 1;
   uint32 tower_schedule_id = 6;
   uint32 GKIFECKDHKD = 20004;
-  uint32 schedule_start_time = 5;
+  uint32 schedule_start_time = 257;
 }

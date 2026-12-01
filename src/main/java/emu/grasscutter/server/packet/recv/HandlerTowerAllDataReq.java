@@ -3,7 +3,6 @@ package emu.grasscutter.server.packet.recv;
 import emu.grasscutter.Grasscutter;
 import emu.grasscutter.net.packet.*;
 import emu.grasscutter.server.game.GameSession;
-import emu.grasscutter.game.player.EntryNotice;
 import emu.grasscutter.server.packet.send.PacketTowerAllDataRsp;
 import java.util.TreeMap;
 
@@ -29,9 +28,6 @@ public class HandlerTowerAllDataReq extends PacketHandler {
                             towerManager.canEnterScheduleFloor(),
                             stars);
         }
-
-        EntryNotice.sendOnce(player);
-        towerManager.refreshScheduleBrief(System.currentTimeMillis(), true);
 
         session.send(
                 new PacketTowerAllDataRsp(session.getServer().getTowerSystem(), towerManager));

@@ -46,8 +46,8 @@ public class TowerManager extends BasePlayerManager {
     private int lastSettledStars = 0;
     private long nextBriefUpdate;
 
-    public void refreshScheduleBrief(long now, boolean force) {
-        if (!force && now < nextBriefUpdate) return;
+    public void refreshScheduleBrief(long now) {
+        if (now < nextBriefUpdate) return;
         var system = player.getServer().getTowerSystem();
         var date = new Date(now);
         var schedule = system.getCurrentTowerScheduleData(date);

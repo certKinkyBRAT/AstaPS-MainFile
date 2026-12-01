@@ -48,38 +48,38 @@ public final class QueryCodexMonsterBeKilledNumRspOuterClass extends com.google.
     int getCodexIdList(int index);
 
     /**
-     * <code>repeated uint32 GOIJKJBPKAF = 20000;</code>
-     * @return A list containing the gOIJKJBPKAF.
+     * <code>repeated uint32 be_killed_num_list = 10;</code>
+     * @return A list containing the beKilledNumList.
      */
-    java.util.List<java.lang.Integer> getGOIJKJBPKAFList();
+    java.util.List<java.lang.Integer> getBeKilledNumListList();
     /**
-     * <code>repeated uint32 GOIJKJBPKAF = 20000;</code>
-     * @return The count of gOIJKJBPKAF.
+     * <code>repeated uint32 be_killed_num_list = 10;</code>
+     * @return The count of beKilledNumList.
      */
-    int getGOIJKJBPKAFCount();
+    int getBeKilledNumListCount();
     /**
-     * <code>repeated uint32 GOIJKJBPKAF = 20000;</code>
+     * <code>repeated uint32 be_killed_num_list = 10;</code>
      * @param index The index of the element to return.
-     * @return The gOIJKJBPKAF at the given index.
+     * @return The beKilledNumList at the given index.
      */
-    int getGOIJKJBPKAF(int index);
+    int getBeKilledNumList(int index);
 
     /**
-     * <code>repeated uint32 BMCNAMPBGAF = 20001;</code>
-     * @return A list containing the bMCNAMPBGAF.
+     * <code>repeated uint32 be_captured_num_list = 3;</code>
+     * @return A list containing the beCapturedNumList.
      */
-    java.util.List<java.lang.Integer> getBMCNAMPBGAFList();
+    java.util.List<java.lang.Integer> getBeCapturedNumListList();
     /**
-     * <code>repeated uint32 BMCNAMPBGAF = 20001;</code>
-     * @return The count of bMCNAMPBGAF.
+     * <code>repeated uint32 be_captured_num_list = 3;</code>
+     * @return The count of beCapturedNumList.
      */
-    int getBMCNAMPBGAFCount();
+    int getBeCapturedNumListCount();
     /**
-     * <code>repeated uint32 BMCNAMPBGAF = 20001;</code>
+     * <code>repeated uint32 be_captured_num_list = 3;</code>
      * @param index The index of the element to return.
-     * @return The bMCNAMPBGAF at the given index.
+     * @return The beCapturedNumList at the given index.
      */
-    int getBMCNAMPBGAF(int index);
+    int getBeCapturedNumList(int index);
 
     /**
      * <code>int32 retcode = 4;</code>
@@ -110,8 +110,8 @@ public final class QueryCodexMonsterBeKilledNumRspOuterClass extends com.google.
     }
     private QueryCodexMonsterBeKilledNumRsp() {
       codexIdList_ = emptyIntList();
-      gOIJKJBPKAF_ = emptyIntList();
-      bMCNAMPBGAF_ = emptyIntList();
+      beKilledNumList_ = emptyIntList();
+      beCapturedNumList_ = emptyIntList();
     }
 
     public static final com.google.protobuf.Descriptors.Descriptor
@@ -162,65 +162,65 @@ public final class QueryCodexMonsterBeKilledNumRspOuterClass extends com.google.
     }
     private int codexIdListMemoizedSerializedSize = -1;
 
-    public static final int GOIJKJBPKAF_FIELD_NUMBER = 20000;
+    public static final int BE_KILLED_NUM_LIST_FIELD_NUMBER = 10;
     @SuppressWarnings("serial")
-    private com.google.protobuf.Internal.IntList gOIJKJBPKAF_ =
+    private com.google.protobuf.Internal.IntList beKilledNumList_ =
         emptyIntList();
     /**
-     * <code>repeated uint32 GOIJKJBPKAF = 20000;</code>
-     * @return A list containing the gOIJKJBPKAF.
+     * <code>repeated uint32 be_killed_num_list = 10;</code>
+     * @return A list containing the beKilledNumList.
      */
     @java.lang.Override
     public java.util.List<java.lang.Integer>
-        getGOIJKJBPKAFList() {
-      return gOIJKJBPKAF_;
+        getBeKilledNumListList() {
+      return beKilledNumList_;
     }
     /**
-     * <code>repeated uint32 GOIJKJBPKAF = 20000;</code>
-     * @return The count of gOIJKJBPKAF.
+     * <code>repeated uint32 be_killed_num_list = 10;</code>
+     * @return The count of beKilledNumList.
      */
-    public int getGOIJKJBPKAFCount() {
-      return gOIJKJBPKAF_.size();
+    public int getBeKilledNumListCount() {
+      return beKilledNumList_.size();
     }
     /**
-     * <code>repeated uint32 GOIJKJBPKAF = 20000;</code>
+     * <code>repeated uint32 be_killed_num_list = 10;</code>
      * @param index The index of the element to return.
-     * @return The gOIJKJBPKAF at the given index.
+     * @return The beKilledNumList at the given index.
      */
-    public int getGOIJKJBPKAF(int index) {
-      return gOIJKJBPKAF_.getInt(index);
+    public int getBeKilledNumList(int index) {
+      return beKilledNumList_.getInt(index);
     }
-    private int gOIJKJBPKAFMemoizedSerializedSize = -1;
+    private int beKilledNumListMemoizedSerializedSize = -1;
 
-    public static final int BMCNAMPBGAF_FIELD_NUMBER = 20001;
+    public static final int BE_CAPTURED_NUM_LIST_FIELD_NUMBER = 3;
     @SuppressWarnings("serial")
-    private com.google.protobuf.Internal.IntList bMCNAMPBGAF_ =
+    private com.google.protobuf.Internal.IntList beCapturedNumList_ =
         emptyIntList();
     /**
-     * <code>repeated uint32 BMCNAMPBGAF = 20001;</code>
-     * @return A list containing the bMCNAMPBGAF.
+     * <code>repeated uint32 be_captured_num_list = 3;</code>
+     * @return A list containing the beCapturedNumList.
      */
     @java.lang.Override
     public java.util.List<java.lang.Integer>
-        getBMCNAMPBGAFList() {
-      return bMCNAMPBGAF_;
+        getBeCapturedNumListList() {
+      return beCapturedNumList_;
     }
     /**
-     * <code>repeated uint32 BMCNAMPBGAF = 20001;</code>
-     * @return The count of bMCNAMPBGAF.
+     * <code>repeated uint32 be_captured_num_list = 3;</code>
+     * @return The count of beCapturedNumList.
      */
-    public int getBMCNAMPBGAFCount() {
-      return bMCNAMPBGAF_.size();
+    public int getBeCapturedNumListCount() {
+      return beCapturedNumList_.size();
     }
     /**
-     * <code>repeated uint32 BMCNAMPBGAF = 20001;</code>
+     * <code>repeated uint32 be_captured_num_list = 3;</code>
      * @param index The index of the element to return.
-     * @return The bMCNAMPBGAF at the given index.
+     * @return The beCapturedNumList at the given index.
      */
-    public int getBMCNAMPBGAF(int index) {
-      return bMCNAMPBGAF_.getInt(index);
+    public int getBeCapturedNumList(int index) {
+      return beCapturedNumList_.getInt(index);
     }
-    private int bMCNAMPBGAFMemoizedSerializedSize = -1;
+    private int beCapturedNumListMemoizedSerializedSize = -1;
 
     public static final int RETCODE_FIELD_NUMBER = 4;
     private int retcode_ = 0;
@@ -248,6 +248,13 @@ public final class QueryCodexMonsterBeKilledNumRspOuterClass extends com.google.
     public void writeTo(com.google.protobuf.CodedOutputStream output)
                         throws java.io.IOException {
       getSerializedSize();
+      if (getBeCapturedNumListList().size() > 0) {
+        output.writeUInt32NoTag(26);
+        output.writeUInt32NoTag(beCapturedNumListMemoizedSerializedSize);
+      }
+      for (int i = 0; i < beCapturedNumList_.size(); i++) {
+        output.writeUInt32NoTag(beCapturedNumList_.getInt(i));
+      }
       if (retcode_ != 0) {
         output.writeInt32(4, retcode_);
       }
@@ -258,24 +265,31 @@ public final class QueryCodexMonsterBeKilledNumRspOuterClass extends com.google.
       for (int i = 0; i < codexIdList_.size(); i++) {
         output.writeUInt32NoTag(codexIdList_.getInt(i));
       }
-      if (getGOIJKJBPKAFList().size() > 0) {
-        output.writeUInt32NoTag(160002);
-        output.writeUInt32NoTag(gOIJKJBPKAFMemoizedSerializedSize);
+      if (getBeKilledNumListList().size() > 0) {
+        output.writeUInt32NoTag(82);
+        output.writeUInt32NoTag(beKilledNumListMemoizedSerializedSize);
       }
-      for (int i = 0; i < gOIJKJBPKAF_.size(); i++) {
-        output.writeUInt32NoTag(gOIJKJBPKAF_.getInt(i));
-      }
-      if (getBMCNAMPBGAFList().size() > 0) {
-        output.writeUInt32NoTag(160010);
-        output.writeUInt32NoTag(bMCNAMPBGAFMemoizedSerializedSize);
-      }
-      for (int i = 0; i < bMCNAMPBGAF_.size(); i++) {
-        output.writeUInt32NoTag(bMCNAMPBGAF_.getInt(i));
+      for (int i = 0; i < beKilledNumList_.size(); i++) {
+        output.writeUInt32NoTag(beKilledNumList_.getInt(i));
       }
       getUnknownFields().writeTo(output);
     }
     private int computeSerializedSize_0() {
       int size = 0;
+      {
+        int dataSize = 0;
+        for (int i = 0; i < beCapturedNumList_.size(); i++) {
+          dataSize += com.google.protobuf.CodedOutputStream
+            .computeUInt32SizeNoTag(beCapturedNumList_.getInt(i));
+        }
+        size += dataSize;
+        if (!getBeCapturedNumListList().isEmpty()) {
+          size += 1;
+          size += com.google.protobuf.CodedOutputStream
+              .computeInt32SizeNoTag(dataSize);
+        }
+        beCapturedNumListMemoizedSerializedSize = dataSize;
+      }
       if (retcode_ != 0) {
         size += com.google.protobuf.CodedOutputStream
           .computeInt32Size(4, retcode_);
@@ -296,31 +310,17 @@ public final class QueryCodexMonsterBeKilledNumRspOuterClass extends com.google.
       }
       {
         int dataSize = 0;
-        for (int i = 0; i < gOIJKJBPKAF_.size(); i++) {
+        for (int i = 0; i < beKilledNumList_.size(); i++) {
           dataSize += com.google.protobuf.CodedOutputStream
-            .computeUInt32SizeNoTag(gOIJKJBPKAF_.getInt(i));
+            .computeUInt32SizeNoTag(beKilledNumList_.getInt(i));
         }
         size += dataSize;
-        if (!getGOIJKJBPKAFList().isEmpty()) {
-          size += 3;
+        if (!getBeKilledNumListList().isEmpty()) {
+          size += 1;
           size += com.google.protobuf.CodedOutputStream
               .computeInt32SizeNoTag(dataSize);
         }
-        gOIJKJBPKAFMemoizedSerializedSize = dataSize;
-      }
-      {
-        int dataSize = 0;
-        for (int i = 0; i < bMCNAMPBGAF_.size(); i++) {
-          dataSize += com.google.protobuf.CodedOutputStream
-            .computeUInt32SizeNoTag(bMCNAMPBGAF_.getInt(i));
-        }
-        size += dataSize;
-        if (!getBMCNAMPBGAFList().isEmpty()) {
-          size += 3;
-          size += com.google.protobuf.CodedOutputStream
-              .computeInt32SizeNoTag(dataSize);
-        }
-        bMCNAMPBGAFMemoizedSerializedSize = dataSize;
+        beKilledNumListMemoizedSerializedSize = dataSize;
       }
       return size;
     }
@@ -348,10 +348,10 @@ public final class QueryCodexMonsterBeKilledNumRspOuterClass extends com.google.
 
       if (!getCodexIdListList()
           .equals(other.getCodexIdListList())) return false;
-      if (!getGOIJKJBPKAFList()
-          .equals(other.getGOIJKJBPKAFList())) return false;
-      if (!getBMCNAMPBGAFList()
-          .equals(other.getBMCNAMPBGAFList())) return false;
+      if (!getBeKilledNumListList()
+          .equals(other.getBeKilledNumListList())) return false;
+      if (!getBeCapturedNumListList()
+          .equals(other.getBeCapturedNumListList())) return false;
       if (getRetcode()
           != other.getRetcode()) return false;
       if (!getUnknownFields().equals(other.getUnknownFields())) return false;
@@ -369,13 +369,13 @@ public final class QueryCodexMonsterBeKilledNumRspOuterClass extends com.google.
         hash = (37 * hash) + CODEX_ID_LIST_FIELD_NUMBER;
         hash = (53 * hash) + getCodexIdListList().hashCode();
       }
-      if (getGOIJKJBPKAFCount() > 0) {
-        hash = (37 * hash) + GOIJKJBPKAF_FIELD_NUMBER;
-        hash = (53 * hash) + getGOIJKJBPKAFList().hashCode();
+      if (getBeKilledNumListCount() > 0) {
+        hash = (37 * hash) + BE_KILLED_NUM_LIST_FIELD_NUMBER;
+        hash = (53 * hash) + getBeKilledNumListList().hashCode();
       }
-      if (getBMCNAMPBGAFCount() > 0) {
-        hash = (37 * hash) + BMCNAMPBGAF_FIELD_NUMBER;
-        hash = (53 * hash) + getBMCNAMPBGAFList().hashCode();
+      if (getBeCapturedNumListCount() > 0) {
+        hash = (37 * hash) + BE_CAPTURED_NUM_LIST_FIELD_NUMBER;
+        hash = (53 * hash) + getBeCapturedNumListList().hashCode();
       }
       hash = (37 * hash) + RETCODE_FIELD_NUMBER;
       hash = (53 * hash) + getRetcode();
@@ -511,8 +511,8 @@ public final class QueryCodexMonsterBeKilledNumRspOuterClass extends com.google.
         super.clear();
         bitField0_ = 0;
         codexIdList_ = emptyIntList();
-        gOIJKJBPKAF_ = emptyIntList();
-        bMCNAMPBGAF_ = emptyIntList();
+        beKilledNumList_ = emptyIntList();
+        beCapturedNumList_ = emptyIntList();
         retcode_ = 0;
         return this;
       }
@@ -552,12 +552,12 @@ public final class QueryCodexMonsterBeKilledNumRspOuterClass extends com.google.
           result.codexIdList_ = codexIdList_;
         }
         if (((from_bitField0_ & 0x00000002) != 0)) {
-          gOIJKJBPKAF_.makeImmutable();
-          result.gOIJKJBPKAF_ = gOIJKJBPKAF_;
+          beKilledNumList_.makeImmutable();
+          result.beKilledNumList_ = beKilledNumList_;
         }
         if (((from_bitField0_ & 0x00000004) != 0)) {
-          bMCNAMPBGAF_.makeImmutable();
-          result.bMCNAMPBGAF_ = bMCNAMPBGAF_;
+          beCapturedNumList_.makeImmutable();
+          result.beCapturedNumList_ = beCapturedNumList_;
         }
         if (((from_bitField0_ & 0x00000008) != 0)) {
           result.retcode_ = retcode_;
@@ -587,25 +587,25 @@ public final class QueryCodexMonsterBeKilledNumRspOuterClass extends com.google.
           }
           onChanged();
         }
-        if (!other.gOIJKJBPKAF_.isEmpty()) {
-          if (gOIJKJBPKAF_.isEmpty()) {
-            gOIJKJBPKAF_ = other.gOIJKJBPKAF_;
-            gOIJKJBPKAF_.makeImmutable();
+        if (!other.beKilledNumList_.isEmpty()) {
+          if (beKilledNumList_.isEmpty()) {
+            beKilledNumList_ = other.beKilledNumList_;
+            beKilledNumList_.makeImmutable();
             bitField0_ |= 0x00000002;
           } else {
-            ensureGOIJKJBPKAFIsMutable();
-            gOIJKJBPKAF_.addAll(other.gOIJKJBPKAF_);
+            ensureBeKilledNumListIsMutable();
+            beKilledNumList_.addAll(other.beKilledNumList_);
           }
           onChanged();
         }
-        if (!other.bMCNAMPBGAF_.isEmpty()) {
-          if (bMCNAMPBGAF_.isEmpty()) {
-            bMCNAMPBGAF_ = other.bMCNAMPBGAF_;
-            bMCNAMPBGAF_.makeImmutable();
+        if (!other.beCapturedNumList_.isEmpty()) {
+          if (beCapturedNumList_.isEmpty()) {
+            beCapturedNumList_ = other.beCapturedNumList_;
+            beCapturedNumList_.makeImmutable();
             bitField0_ |= 0x00000004;
           } else {
-            ensureBMCNAMPBGAFIsMutable();
-            bMCNAMPBGAF_.addAll(other.bMCNAMPBGAF_);
+            ensureBeCapturedNumListIsMutable();
+            beCapturedNumList_.addAll(other.beCapturedNumList_);
           }
           onChanged();
         }
@@ -636,6 +636,22 @@ public final class QueryCodexMonsterBeKilledNumRspOuterClass extends com.google.
               case 0:
                 done = true;
                 break;
+              case 24: {
+                int v = input.readUInt32();
+                ensureBeCapturedNumListIsMutable();
+                beCapturedNumList_.addInt(v);
+                break;
+              } // case 24
+              case 26: {
+                int length = input.readRawVarint32();
+                int limit = input.pushLimit(length);
+                ensureBeCapturedNumListIsMutable();
+                while (input.getBytesUntilLimit() > 0) {
+                  beCapturedNumList_.addInt(input.readUInt32());
+                }
+                input.popLimit(limit);
+                break;
+              } // case 26
               case 32: {
                 retcode_ = input.readInt32();
                 bitField0_ |= 0x00000008;
@@ -657,38 +673,22 @@ public final class QueryCodexMonsterBeKilledNumRspOuterClass extends com.google.
                 input.popLimit(limit);
                 break;
               } // case 74
-              case 160000: {
+              case 80: {
                 int v = input.readUInt32();
-                ensureGOIJKJBPKAFIsMutable();
-                gOIJKJBPKAF_.addInt(v);
+                ensureBeKilledNumListIsMutable();
+                beKilledNumList_.addInt(v);
                 break;
-              } // case 160000
-              case 160002: {
+              } // case 80
+              case 82: {
                 int length = input.readRawVarint32();
                 int limit = input.pushLimit(length);
-                ensureGOIJKJBPKAFIsMutable();
+                ensureBeKilledNumListIsMutable();
                 while (input.getBytesUntilLimit() > 0) {
-                  gOIJKJBPKAF_.addInt(input.readUInt32());
+                  beKilledNumList_.addInt(input.readUInt32());
                 }
                 input.popLimit(limit);
                 break;
-              } // case 160002
-              case 160008: {
-                int v = input.readUInt32();
-                ensureBMCNAMPBGAFIsMutable();
-                bMCNAMPBGAF_.addInt(v);
-                break;
-              } // case 160008
-              case 160010: {
-                int length = input.readRawVarint32();
-                int limit = input.pushLimit(length);
-                ensureBMCNAMPBGAFIsMutable();
-                while (input.getBytesUntilLimit() > 0) {
-                  bMCNAMPBGAF_.addInt(input.readUInt32());
-                }
-                input.popLimit(limit);
-                break;
-              } // case 160010
+              } // case 82
               default: {
                 if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                   done = true; // was an endgroup tag
@@ -790,169 +790,169 @@ public final class QueryCodexMonsterBeKilledNumRspOuterClass extends com.google.
         return this;
       }
 
-      private com.google.protobuf.Internal.IntList gOIJKJBPKAF_ = emptyIntList();
-      private void ensureGOIJKJBPKAFIsMutable() {
-        if (!gOIJKJBPKAF_.isModifiable()) {
-          gOIJKJBPKAF_ = makeMutableCopy(gOIJKJBPKAF_);
+      private com.google.protobuf.Internal.IntList beKilledNumList_ = emptyIntList();
+      private void ensureBeKilledNumListIsMutable() {
+        if (!beKilledNumList_.isModifiable()) {
+          beKilledNumList_ = makeMutableCopy(beKilledNumList_);
         }
         bitField0_ |= 0x00000002;
       }
       /**
-       * <code>repeated uint32 GOIJKJBPKAF = 20000;</code>
-       * @return A list containing the gOIJKJBPKAF.
+       * <code>repeated uint32 be_killed_num_list = 10;</code>
+       * @return A list containing the beKilledNumList.
        */
       public java.util.List<java.lang.Integer>
-          getGOIJKJBPKAFList() {
-        gOIJKJBPKAF_.makeImmutable();
-        return gOIJKJBPKAF_;
+          getBeKilledNumListList() {
+        beKilledNumList_.makeImmutable();
+        return beKilledNumList_;
       }
       /**
-       * <code>repeated uint32 GOIJKJBPKAF = 20000;</code>
-       * @return The count of gOIJKJBPKAF.
+       * <code>repeated uint32 be_killed_num_list = 10;</code>
+       * @return The count of beKilledNumList.
        */
-      public int getGOIJKJBPKAFCount() {
-        return gOIJKJBPKAF_.size();
+      public int getBeKilledNumListCount() {
+        return beKilledNumList_.size();
       }
       /**
-       * <code>repeated uint32 GOIJKJBPKAF = 20000;</code>
+       * <code>repeated uint32 be_killed_num_list = 10;</code>
        * @param index The index of the element to return.
-       * @return The gOIJKJBPKAF at the given index.
+       * @return The beKilledNumList at the given index.
        */
-      public int getGOIJKJBPKAF(int index) {
-        return gOIJKJBPKAF_.getInt(index);
+      public int getBeKilledNumList(int index) {
+        return beKilledNumList_.getInt(index);
       }
       /**
-       * <code>repeated uint32 GOIJKJBPKAF = 20000;</code>
+       * <code>repeated uint32 be_killed_num_list = 10;</code>
        * @param index The index to set the value at.
-       * @param value The gOIJKJBPKAF to set.
+       * @param value The beKilledNumList to set.
        * @return This builder for chaining.
        */
-      public Builder setGOIJKJBPKAF(
+      public Builder setBeKilledNumList(
           int index, int value) {
 
-        ensureGOIJKJBPKAFIsMutable();
-        gOIJKJBPKAF_.setInt(index, value);
+        ensureBeKilledNumListIsMutable();
+        beKilledNumList_.setInt(index, value);
         bitField0_ |= 0x00000002;
         onChanged();
         return this;
       }
       /**
-       * <code>repeated uint32 GOIJKJBPKAF = 20000;</code>
-       * @param value The gOIJKJBPKAF to add.
+       * <code>repeated uint32 be_killed_num_list = 10;</code>
+       * @param value The beKilledNumList to add.
        * @return This builder for chaining.
        */
-      public Builder addGOIJKJBPKAF(int value) {
+      public Builder addBeKilledNumList(int value) {
 
-        ensureGOIJKJBPKAFIsMutable();
-        gOIJKJBPKAF_.addInt(value);
+        ensureBeKilledNumListIsMutable();
+        beKilledNumList_.addInt(value);
         bitField0_ |= 0x00000002;
         onChanged();
         return this;
       }
       /**
-       * <code>repeated uint32 GOIJKJBPKAF = 20000;</code>
-       * @param values The gOIJKJBPKAF to add.
+       * <code>repeated uint32 be_killed_num_list = 10;</code>
+       * @param values The beKilledNumList to add.
        * @return This builder for chaining.
        */
-      public Builder addAllGOIJKJBPKAF(
+      public Builder addAllBeKilledNumList(
           java.lang.Iterable<? extends java.lang.Integer> values) {
-        ensureGOIJKJBPKAFIsMutable();
+        ensureBeKilledNumListIsMutable();
         com.google.protobuf.AbstractMessageLite.Builder.addAll(
-            values, gOIJKJBPKAF_);
+            values, beKilledNumList_);
         bitField0_ |= 0x00000002;
         onChanged();
         return this;
       }
       /**
-       * <code>repeated uint32 GOIJKJBPKAF = 20000;</code>
+       * <code>repeated uint32 be_killed_num_list = 10;</code>
        * @return This builder for chaining.
        */
-      public Builder clearGOIJKJBPKAF() {
-        gOIJKJBPKAF_ = emptyIntList();
+      public Builder clearBeKilledNumList() {
+        beKilledNumList_ = emptyIntList();
         bitField0_ = (bitField0_ & ~0x00000002);
         onChanged();
         return this;
       }
 
-      private com.google.protobuf.Internal.IntList bMCNAMPBGAF_ = emptyIntList();
-      private void ensureBMCNAMPBGAFIsMutable() {
-        if (!bMCNAMPBGAF_.isModifiable()) {
-          bMCNAMPBGAF_ = makeMutableCopy(bMCNAMPBGAF_);
+      private com.google.protobuf.Internal.IntList beCapturedNumList_ = emptyIntList();
+      private void ensureBeCapturedNumListIsMutable() {
+        if (!beCapturedNumList_.isModifiable()) {
+          beCapturedNumList_ = makeMutableCopy(beCapturedNumList_);
         }
         bitField0_ |= 0x00000004;
       }
       /**
-       * <code>repeated uint32 BMCNAMPBGAF = 20001;</code>
-       * @return A list containing the bMCNAMPBGAF.
+       * <code>repeated uint32 be_captured_num_list = 3;</code>
+       * @return A list containing the beCapturedNumList.
        */
       public java.util.List<java.lang.Integer>
-          getBMCNAMPBGAFList() {
-        bMCNAMPBGAF_.makeImmutable();
-        return bMCNAMPBGAF_;
+          getBeCapturedNumListList() {
+        beCapturedNumList_.makeImmutable();
+        return beCapturedNumList_;
       }
       /**
-       * <code>repeated uint32 BMCNAMPBGAF = 20001;</code>
-       * @return The count of bMCNAMPBGAF.
+       * <code>repeated uint32 be_captured_num_list = 3;</code>
+       * @return The count of beCapturedNumList.
        */
-      public int getBMCNAMPBGAFCount() {
-        return bMCNAMPBGAF_.size();
+      public int getBeCapturedNumListCount() {
+        return beCapturedNumList_.size();
       }
       /**
-       * <code>repeated uint32 BMCNAMPBGAF = 20001;</code>
+       * <code>repeated uint32 be_captured_num_list = 3;</code>
        * @param index The index of the element to return.
-       * @return The bMCNAMPBGAF at the given index.
+       * @return The beCapturedNumList at the given index.
        */
-      public int getBMCNAMPBGAF(int index) {
-        return bMCNAMPBGAF_.getInt(index);
+      public int getBeCapturedNumList(int index) {
+        return beCapturedNumList_.getInt(index);
       }
       /**
-       * <code>repeated uint32 BMCNAMPBGAF = 20001;</code>
+       * <code>repeated uint32 be_captured_num_list = 3;</code>
        * @param index The index to set the value at.
-       * @param value The bMCNAMPBGAF to set.
+       * @param value The beCapturedNumList to set.
        * @return This builder for chaining.
        */
-      public Builder setBMCNAMPBGAF(
+      public Builder setBeCapturedNumList(
           int index, int value) {
 
-        ensureBMCNAMPBGAFIsMutable();
-        bMCNAMPBGAF_.setInt(index, value);
+        ensureBeCapturedNumListIsMutable();
+        beCapturedNumList_.setInt(index, value);
         bitField0_ |= 0x00000004;
         onChanged();
         return this;
       }
       /**
-       * <code>repeated uint32 BMCNAMPBGAF = 20001;</code>
-       * @param value The bMCNAMPBGAF to add.
+       * <code>repeated uint32 be_captured_num_list = 3;</code>
+       * @param value The beCapturedNumList to add.
        * @return This builder for chaining.
        */
-      public Builder addBMCNAMPBGAF(int value) {
+      public Builder addBeCapturedNumList(int value) {
 
-        ensureBMCNAMPBGAFIsMutable();
-        bMCNAMPBGAF_.addInt(value);
+        ensureBeCapturedNumListIsMutable();
+        beCapturedNumList_.addInt(value);
         bitField0_ |= 0x00000004;
         onChanged();
         return this;
       }
       /**
-       * <code>repeated uint32 BMCNAMPBGAF = 20001;</code>
-       * @param values The bMCNAMPBGAF to add.
+       * <code>repeated uint32 be_captured_num_list = 3;</code>
+       * @param values The beCapturedNumList to add.
        * @return This builder for chaining.
        */
-      public Builder addAllBMCNAMPBGAF(
+      public Builder addAllBeCapturedNumList(
           java.lang.Iterable<? extends java.lang.Integer> values) {
-        ensureBMCNAMPBGAFIsMutable();
+        ensureBeCapturedNumListIsMutable();
         com.google.protobuf.AbstractMessageLite.Builder.addAll(
-            values, bMCNAMPBGAF_);
+            values, beCapturedNumList_);
         bitField0_ |= 0x00000004;
         onChanged();
         return this;
       }
       /**
-       * <code>repeated uint32 BMCNAMPBGAF = 20001;</code>
+       * <code>repeated uint32 be_captured_num_list = 3;</code>
        * @return This builder for chaining.
        */
-      public Builder clearBMCNAMPBGAF() {
-        bMCNAMPBGAF_ = emptyIntList();
+      public Builder clearBeCapturedNumList() {
+        beCapturedNumList_ = emptyIntList();
         bitField0_ = (bitField0_ & ~0x00000004);
         onChanged();
         return this;
@@ -1056,10 +1056,11 @@ public final class QueryCodexMonsterBeKilledNumRspOuterClass extends com.google.
   static {
     java.lang.String[] descriptorData = {
       "\n%QueryCodexMonsterBeKilledNumRsp.proto\"" +
-      "w\n\037QueryCodexMonsterBeKilledNumRsp\022\025\n\rco" +
-      "dex_id_list\030\t \003(\r\022\025\n\013GOIJKJBPKAF\030\240\234\001 \003(\r" +
-      "\022\025\n\013BMCNAMPBGAF\030\241\234\001 \003(\r\022\017\n\007retcode\030\004 \001(\005" +
-      "B\033\n\031emu.grasscutter.net.protob\006proto3"
+      "\203\001\n\037QueryCodexMonsterBeKilledNumRsp\022\025\n\rc" +
+      "odex_id_list\030\t \003(\r\022\032\n\022be_killed_num_list" +
+      "\030\n \003(\r\022\034\n\024be_captured_num_list\030\003 \003(\r\022\017\n\007" +
+      "retcode\030\004 \001(\005B\033\n\031emu.grasscutter.net.pro" +
+      "tob\006proto3"
     };
     descriptor = com.google.protobuf.Descriptors.FileDescriptor
       .internalBuildGeneratedFileFrom(descriptorData,
@@ -1070,7 +1071,7 @@ public final class QueryCodexMonsterBeKilledNumRspOuterClass extends com.google.
     internal_static_QueryCodexMonsterBeKilledNumRsp_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_QueryCodexMonsterBeKilledNumRsp_descriptor,
-        new java.lang.String[] { "CodexIdList", "GOIJKJBPKAF", "BMCNAMPBGAF", "Retcode", });
+        new java.lang.String[] { "CodexIdList", "BeKilledNumList", "BeCapturedNumList", "Retcode", });
     descriptor.resolveAllFeaturesImmutable();
   }
 

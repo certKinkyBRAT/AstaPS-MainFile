@@ -30,6 +30,7 @@ public class TowerSystem extends BaseGameSystem {
      * runs, so the excel maps are still empty at that point.
      */
     private List<Integer> playableSchedules;
+    private List<Integer> distinctSchedules;
 
     /** Answers per scene, since one rotation asks about the same scenes repeatedly. */
     private final Map<Integer, Boolean> scriptedScenes = new HashMap<>();
@@ -41,6 +42,7 @@ public class TowerSystem extends BaseGameSystem {
 
     public synchronized void load() {
         playableSchedules = null;
+        distinctSchedules = null;
         scriptedScenes.clear();
         try {
             towerScheduleConfig = DataLoader.loadClass("TowerSchedule.json", TowerScheduleConfig.class);
@@ -171,11 +173,34 @@ public class TowerSystem extends BaseGameSystem {
     }
 
     /** A positive pool caps the hourly cycle at the newest playable schedules. */
-    private List<Integer> getRotationPool() {
-        var all = getPlayableSchedules();
+    private synchronized List<Integer> getRotationPool() {
+        var playable = getPlayableSchedules();
+        if (playable.isEmpty()) return List.of();
+        if (distinctSchedules == null) {
+            var usedScenes = new HashSet<Integer>();
+            var selected = new ArrayList<Integer>();
+            // Keep whole authored lineups so the client preview and spawned rooms agree.
+            for (int id : playable.reversed()) {
+                var schedule = GameData.getTowerScheduleDataMap().get(id);
+                var scenes = new HashSet<Integer>();
+                for (int floorId : schedule.getSchedules().getFirst().getFloorList()) {
+                    int group = GameData.getTowerFloorDataMap().get(floorId).getLevelGroupId();
+                    for (var level : GameData.getTowerLevelDataMap().values()) {
+                        if (level.getLevelGroupId() == group) {
+                            scenes.add(GameData.getDungeonDataMap().get(level.getDungeonId()).getSceneId());
+                        }
+                    }
+                }
+                if (Collections.disjoint(usedScenes, scenes)) {
+                    selected.add(id);
+                    usedScenes.addAll(scenes);
+                }
+            }
+            distinctSchedules = List.copyOf(selected.reversed());
+        }
         int pool = GAME_OPTIONS.tower.rotationPool;
-        if (pool <= 0 || pool >= all.size()) return all;
-        return all.subList(all.size() - pool, all.size());
+        return pool <= 0 || pool >= distinctSchedules.size() ? distinctSchedules
+                : distinctSchedules.subList(distinctSchedules.size() - pool, distinctSchedules.size());
     }
 
     /** The newest rotation this server can actually build, or 0 if none can be. */

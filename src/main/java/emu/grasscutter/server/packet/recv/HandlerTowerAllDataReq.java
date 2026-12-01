@@ -31,6 +31,7 @@ public class HandlerTowerAllDataReq extends PacketHandler {
         }
 
         EntryNotice.sendOnce(player);
+        towerManager.refreshScheduleBrief(System.currentTimeMillis(), true);
 
         session.send(
                 new PacketTowerAllDataRsp(session.getServer().getTowerSystem(), towerManager));

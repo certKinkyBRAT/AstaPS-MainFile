@@ -96,9 +96,17 @@ public class TowerDungeonSettleListener implements DungeonSettleListener {
                 "Tower settled uid={} dungeon={} floor={} level={} result={} stars={} nextChamber={} nextFloor={}",
                 player.getUid(), dungeonData.getId(), floorId, levelId, endReason, stars, hasNextLevel, nextFloorId);
         if (result instanceof TowerResult clearedChamber) {
-            scene.broadcastPacket(clearedChamber.toLevelEndPacket());
-            if (hasNextLevel) towerManager.scheduleNextChamber(dungeonManager);
-            else scene.broadcastPacket(new PacketDungeonSettleNotify(result));
+            if (hasNextLevel) {
+                scene.broadcastPacket(clearedChamber.toLevelEndPacket());
+                towerManager.scheduleNextChamber(dungeonManager);
+            } else {
+                if (nextFloorId > 0) {
+                    emu.grasscutter.game.tower.TowerAbyssFix.enableNextFloorKey(scene);
+                    scene.broadcastPacket(new PacketTowerFloorRecordChangeNotify(nextFloorId, 0,
+                            towerManager.canEnterScheduleFloor(), towerManager.getRecordMap().get(nextFloorId)));
+                }
+                scene.broadcastPacket(new PacketDungeonSettleNotify(result));
+            }
         } else {
             scene.broadcastPacket(new PacketDungeonSettleNotify(result));
         }

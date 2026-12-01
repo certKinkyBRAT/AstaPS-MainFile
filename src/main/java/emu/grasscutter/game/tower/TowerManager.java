@@ -44,6 +44,26 @@ public class TowerManager extends BasePlayerManager {
     @Getter private boolean awaitingTeamReconfigure;
     /** Last chamber star count computed while a challenge was still available. */
     private int lastSettledStars = 0;
+    private long nextBriefUpdate;
+
+    public void refreshScheduleBrief(long now, boolean force) {
+        if (!force && now < nextBriefUpdate) return;
+        var system = player.getServer().getTowerSystem();
+        var date = new Date(now);
+        var schedule = system.getCurrentTowerScheduleData(date);
+        if (schedule == null) {
+            nextBriefUpdate = now + 60_000;
+            return;
+        }
+        var window = system.getScheduleWindow(date);
+        nextBriefUpdate = window.endTime().getTime();
+        var records = getTowerData().recordMap;
+        var entrance = schedule.getEntranceFloorId();
+        var lastEntrance = records == null || entrance == null || entrance.isEmpty()
+                ? null : records.get(entrance.getLast());
+        boolean cleared = GAME_OPTIONS.tower.skipEntranceFloors || (lastEntrance != null && lastEntrance.getStarCount() >= 6);
+        player.sendPacket(new PacketTowerBriefDataNotify(schedule.getScheduleId(), window, cleared));
+    }
     private Scene clearedChamberScene;
     private TowerCurLevelRecord clearedChamberRecord;
 
@@ -864,7 +884,10 @@ public class TowerManager extends BasePlayerManager {
         int previousFloorId = towerData.currentFloorId;
         int previousLevel = towerData.currentLevel;
         int previousLevelId = towerData.currentLevelId;
-        if (forceChamberOneOnEnter || restartFloor) {
+        if (towerData.currentLevel >= LEVELS_PER_FLOOR && getNextFloorId() > 0
+                && TowerAbyssFix.isInTowerDungeon(player)) {
+            applyFloorStart(getNextFloorId());
+        } else if (forceChamberOneOnEnter || restartFloor) {
             applyFloorStart(getTowerData().currentFloorId);
         } else {
             ensureFloorStateForEnter();
@@ -1076,7 +1099,7 @@ public class TowerManager extends BasePlayerManager {
             }
         }
 
-        if (player.getScene() != null && getCurrentLevel() < LEVELS_PER_FLOOR) {
+        if (player.getScene() != null && (getCurrentLevel() < LEVELS_PER_FLOOR || hasNextFloor())) {
             clearedChamberScene = player.getScene();
             clearedChamberRecord = buildChamberRecord(currentFloorId, getCurrentLevel(), getTowerData().abyssTempTeamIndex <= 0);
         }
@@ -1095,14 +1118,12 @@ public class TowerManager extends BasePlayerManager {
             if (nextFloorId > 0) {
                 recordMap.computeIfAbsent(nextFloorId, TowerLevelRecord::new);
             }
-            try {
-                player.getSession().send(PacketTowerCurLevelRecordChangeNotify.empty());
-            } catch (Throwable ignored) {
-                // Best effort — must not abort settle.
+            if (nextFloorId == 0 && player.getSession() != null) {
+                player.sendPacket(PacketTowerCurLevelRecordChangeNotify.empty());
             }
             Grasscutter.getLogger()
                     .info(
-                            "Tower floor cleared uid={} floor={} stars={} nextUnlocked={} (CurLevel cleared for claims)",
+                            "Tower floor cleared uid={} floor={} stars={} nextUnlocked={}",
                             player.getUid(),
                             currentFloorId,
                             recordMap.get(currentFloorId) != null
@@ -1202,7 +1223,9 @@ public class TowerManager extends BasePlayerManager {
             for (var param : reward.getRewardItemList()) {
                 if (param == null || param.getId() <= 0 || param.getCount() <= 0) continue;
                 try {
-                    totals.merge(param.getId(), param.getCount(), Math::addExact);
+                    int count = param.getCount();
+                    if (param.getId() == 201 || param.getId() == 202) count = Math.multiplyExact(count, 20);
+                    totals.merge(param.getId(), count, Math::addExact);
                 } catch (ArithmeticException invalidCount) {
                     return false;
                 }

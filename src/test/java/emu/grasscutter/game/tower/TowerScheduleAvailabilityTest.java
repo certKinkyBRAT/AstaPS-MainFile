@@ -213,6 +213,12 @@ public final class TowerScheduleAvailabilityTest {
 
         assertTrue(response.getScheduleStartTime() <= now);
         assertTrue(now < response.getNextScheduleChangeTime());
+        var brief = new emu.grasscutter.server.packet.send.PacketTowerBriefDataNotify(
+                SCHEDULE_ID, system.getScheduleWindow(), true);
+        var fields = emu.grasscutter.utils.ProtoWire.parse(brief.getData());
+        assertEquals(List.of((long) response.getNextScheduleChangeTime()), fields.get(4));
+        assertEquals(List.of((long) response.getScheduleStartTime()), fields.get(7));
+        assertEquals(257, TowerAllDataRsp.NEXT_SCHEDULE_CHANGE_TIME_FIELD_NUMBER);
         assertEquals(4, response.getFloorOpenTimeMapCount());
         for (int openTime : response.getFloorOpenTimeMapMap().values()) {
             assertEquals(response.getScheduleStartTime(), openTime);
@@ -301,7 +307,8 @@ public final class TowerScheduleAvailabilityTest {
         GAME_OPTIONS.tower.rotationPool = 0;
         int today = system.getCurrentTowerScheduleData(Date.from(day)).getScheduleId();
         int tomorrow = system.getCurrentTowerScheduleData(Date.from(day.plusSeconds(3_600))).getScheduleId();
-        assertEquals(java.util.Set.of(45, 46), java.util.Set.of(today, tomorrow));
+        assertEquals(46, today);
+        assertEquals(today, tomorrow, "identical chamber scenes are one lineup");
     }
 
     @Test

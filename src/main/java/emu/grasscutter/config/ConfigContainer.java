@@ -560,7 +560,7 @@ public class ConfigContainer {
              */
             public boolean rotate = false;
 
-            /** Reset each player's schedule after a 36-star clear, in place of timed rotation. */
+            /** Reset each player's schedule after a 36-star clear. Can be combined with hourly rotation. */
             public boolean resetOnFullClear = false;
 
             /** How many of the newest playable rotations to cycle through. 0 uses every one. */

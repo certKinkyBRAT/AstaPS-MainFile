@@ -273,8 +273,10 @@ public final class TowerScheduleAvailabilityTest {
         assertEquals(false, isPlayable.invoke(system, empty));
     }
 
-    @Test
-    void repeatedRotationResetsMoonProgressOncePerHour() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void repeatedRotationResetsMoonProgressOncePerHour(boolean completionReset) throws Exception {
+        GAME_OPTIONS.tower.resetOnFullClear = completionReset;
         var system = system(schedule("schedules"));
         markFixtureScenesScripted(system);
         GAME_OPTIONS.tower.scheduleId = 0;
@@ -474,14 +476,18 @@ public final class TowerScheduleAvailabilityTest {
         assertEquals(List.of(end / 1000), player.briefFields.get(4));
     }
 
-    @Test
-    void completionResetRequiresAll36StarsAndOnlyResetsTheClearingPlayer() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void completionResetRequiresAll36StarsAndOnlyResetsTheClearingPlayer(boolean hourly) throws Exception {
         GAME_OPTIONS.tower.resetOnFullClear = true;
-        GAME_OPTIONS.tower.rotate = true;
+        GAME_OPTIONS.tower.rotate = hourly;
+        GAME_OPTIONS.tower.scheduleId = 0;
         var system = system(schedule("schedules"));
+        markFixtureScenesScripted(system);
         var winner = new TowerManager(player(system));
         var otherPlayer = new TowerManager(player(system));
-        assertEquals(0, system.rotationPeriod(new Date()));
+        long period = system.rotationPeriod(new Date());
+        assertEquals(hourly, period != 0);
         var records = winner.getRecordMap();
         var otherRecords = otherPlayer.getRecordMap();
         otherRecords.get(2009).setLevelStars(901, 2);
@@ -506,7 +512,28 @@ public final class TowerScheduleAvailabilityTest {
         assertEquals(2, otherRecords.get(2009).getStarCount());
 
         var response = TowerAllDataRsp.parseFrom(new PacketTowerAllDataRsp(system, winner).getData());
-        assertEquals(0, response.getNextScheduleChangeTime());
+        assertEquals(hourly, response.getNextScheduleChangeTime() > Instant.now().getEpochSecond());
+        assertEquals(period, winner.getTowerData().lastRotationPeriod);
+    }
+
+    @Test
+    void personalScheduleExpiresAtTheNextHourlyReset() throws Exception {
+        GAME_OPTIONS.tower.scheduleId = 0;
+        GAME_OPTIONS.tower.rotate = true;
+        GAME_OPTIONS.tower.resetOnFullClear = true;
+        var personal = schedule("schedules");
+        var system = system(personal);
+        var global = schedule("schedules", 46, SCHEDULE_FLOORS);
+        GameData.getTowerScheduleDataMap().put(global.getScheduleId(), global);
+        markFixtureScenesScripted(system);
+
+        var now = Date.from(Instant.parse("2026-12-02T12:00:00Z"));
+        long period = system.rotationPeriod(now);
+        var data = new TowerData();
+        data.lastScheduleId = personal.getScheduleId();
+        data.lastRotationPeriod = period;
+        assertSame(personal, system.getPlayerSchedule(data, new Date(period + 3_599_999)));
+        assertSame(global, system.getPlayerSchedule(data, new Date(period + 3_600_000)));
     }
 
     private static TowerScheduleData schedule(String key) {

@@ -242,17 +242,23 @@ public class TowerSystem extends BaseGameSystem {
 
     /** Whether the rotation moves on its own, rather than staying on the newest playable one. */
     private static boolean isRotating() {
-        return GAME_OPTIONS.tower.scheduleId <= 0 && GAME_OPTIONS.tower.rotate && !isCompletionResetEnabled();
+        return GAME_OPTIONS.tower.scheduleId <= 0 && GAME_OPTIONS.tower.rotate;
     }
 
     public static boolean isCompletionResetEnabled() {
         return GAME_OPTIONS.tower.resetOnFullClear;
     }
 
-    TowerScheduleData getPlayerSchedule(int savedScheduleId, Date now) {
+    public static boolean hasResetDeadline() {
+        return !isCompletionResetEnabled() || isRotating();
+    }
+
+    TowerScheduleData getPlayerSchedule(TowerData data, Date now) {
+        long period = rotationPeriod(now);
         if (isCompletionResetEnabled() && GAME_OPTIONS.tower.scheduleId <= 0
-                && getPlayableSchedules().contains(savedScheduleId)) {
-            return GameData.getTowerScheduleDataMap().get(savedScheduleId);
+                && (period == 0 || data.lastRotationPeriod == 0 || data.lastRotationPeriod == period)
+                && getPlayableSchedules().contains(data.lastScheduleId)) {
+            return GameData.getTowerScheduleDataMap().get(data.lastScheduleId);
         }
         return getCurrentTowerScheduleData(now);
     }

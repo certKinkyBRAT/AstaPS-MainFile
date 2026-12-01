@@ -60,7 +60,7 @@ public class PacketTowerAllDataRsp extends BasePacket {
                         .setSkipToFloorIndex(skipTo)
                         .setTowerSkipFloorState(skipState)
                         .setNextScheduleChangeTime(
-                                TowerSystem.isCompletionResetEnabled() ? 0 : DateHelper.getUnixTime(scheduleWindow.endTime()))
+                                TowerSystem.hasResetDeadline() ? DateHelper.getUnixTime(scheduleWindow.endTime()) : 0)
                         .putAllFloorOpenTimeMap(openTimeMap)
                         .setIsFinishedEntranceFloor(towerManager.canEnterScheduleFloor());
 

@@ -50,13 +50,13 @@ public class TowerManager extends BasePlayerManager {
         if (now < nextBriefUpdate) return;
         var system = player.getServer().getTowerSystem();
         var date = new Date(now);
-        var schedule = system.getPlayerSchedule(getTowerData().lastScheduleId, date);
+        var schedule = system.getPlayerSchedule(getTowerData(), date);
         if (schedule == null) {
             nextBriefUpdate = now + 60_000;
             return;
         }
         var window = system.getScheduleWindow(date);
-        nextBriefUpdate = TowerSystem.isCompletionResetEnabled() ? Long.MAX_VALUE : window.endTime().getTime();
+        nextBriefUpdate = TowerSystem.hasResetDeadline() ? window.endTime().getTime() : Long.MAX_VALUE;
         var records = getTowerData().recordMap;
         var entrance = schedule.getEntranceFloorId();
         var lastEntrance = records == null || entrance == null || entrance.isEmpty()
@@ -340,7 +340,7 @@ public class TowerManager extends BasePlayerManager {
     public emu.grasscutter.data.excels.tower.TowerScheduleData getCurrentSchedule() {
         var system = player.getServer().getTowerSystem();
         return TowerSystem.isCompletionResetEnabled()
-                ? system.getPlayerSchedule(getTowerData().lastScheduleId, new Date())
+                ? system.getPlayerSchedule(getTowerData(), new Date())
                 : system.getCurrentTowerScheduleData();
     }
 
@@ -373,7 +373,6 @@ public class TowerManager extends BasePlayerManager {
         var nextFloors = TowerSystem.getScheduleFloors(next);
         records.keySet().removeIf(id -> floors.contains(id) || nextFloors.contains(id));
         getTowerData().lastScheduleId = next.getScheduleId();
-        getTowerData().lastRotationPeriod = 0;
         clearScheduleRun();
         applySkipFloorUnlock(records, nextFloors, 0);
         player.save();

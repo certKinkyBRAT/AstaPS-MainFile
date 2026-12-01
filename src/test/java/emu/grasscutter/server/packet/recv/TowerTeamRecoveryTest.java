@@ -112,8 +112,8 @@ public class TowerTeamRecoveryTest {
 
         var schedule = TowerAllDataRsp.getDescriptor();
         assertEquals(2, schedule.findFieldByName("floor_open_time_map").getNumber());
-        assertEquals(257, schedule.findFieldByName("next_schedule_change_time").getNumber());
-        assertEquals(5, schedule.findFieldByName("schedule_start_time").getNumber());
+        assertEquals(5, schedule.findFieldByName("next_schedule_change_time").getNumber());
+        assertEquals(257, schedule.findFieldByName("schedule_start_time").getNumber());
 
         var level = JsonUtils.decode("""
                 {conds:[

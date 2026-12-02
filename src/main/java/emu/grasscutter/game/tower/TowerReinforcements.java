@@ -14,9 +14,10 @@ import java.util.Objects;
 public final class TowerReinforcements extends ChallengeTrigger {
     private static final int MINIMUM_KILLS_PER_HALF = 14;
     private static final int WAVE_SIZE = 4;
-    // Sumeru Eremites, a Fontaine land crab, and Nod-Krai Wild Hunt.
+    // Sumeru Eremites, a Fontaine land crab, and a Nod-Krai Oprichnik.
+    // Wild Hunt's fake-death phase can stall a kill-count challenge.
     private static final List<Integer> ENEMIES = List.of(
-            25210101, 25210201, 26160102, 22130101, 22130201);
+            25210101, 25210201, 26160102, 23070101);
     // Jadeplume Terrorshroom, Emperor of Fire and Iron, and Legatus Golem.
     private static final List<Integer> BOSSES = List.of(26110101, 26170101, 26140101);
 

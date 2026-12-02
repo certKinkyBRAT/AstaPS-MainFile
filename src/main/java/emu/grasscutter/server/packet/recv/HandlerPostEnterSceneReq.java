@@ -56,6 +56,8 @@ public class HandlerPostEnterSceneReq extends PacketHandler {
 
         EscoffierSkillCookHelper.syncToClient(player);
         EntryNotice.sendOnce(player);
+        var tower = player.getTowerManager();
+        if (tower != null) tower.resetCompletedSchedule();
         session.send(new PacketGetPlayerFriendListRsp(player));
         session.getServer().getChatManager().ensureServerConversation(player);
 

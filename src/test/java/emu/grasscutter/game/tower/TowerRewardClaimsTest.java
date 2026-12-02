@@ -127,12 +127,31 @@ final class TowerRewardClaimsTest {
     void starClaimPaysRotationRewardsAndDoesNotPayTwice() {
         record.setLevelStars(130, 3).setLevelStars(131, 3).setLevelStars(132, 3);
         assertTrue(manager.claimFloorStarReward(1044));
-        assertEquals(250, player.inventory.total());
+        assertEquals(5000, player.inventory.total());
         assertEquals(9, record.getFloorStarRewardProgress());
         assertEquals(ActionReason.TowerFloorStarReward, player.inventory.reason);
         assertFalse(manager.claimFloorStarReward(1044));
-        assertEquals(250, player.inventory.total());
+        assertEquals(5000, player.inventory.total());
         assertEquals(1, player.saves);
+    }
+
+    @Test
+    void bothFloorCurrenciesAreMultiplied() {
+        var oldMora = GameData.getItemDataMap().put(202,
+                json("{\"id\":202,\"itemType\":\"ITEM_VIRTUAL\"}", ItemData.class));
+        try {
+            GameData.getRewardDataMap().get(610009).rewardItemList =
+                    List.of(new ItemParamData(201, 50), new ItemParamData(202, 15_000));
+            record.setLevelStars(130, 3);
+            assertTrue(manager.claimFloorStarReward(1044));
+            for (var item : player.inventory.grants) {
+                assertEquals(item.getItemId() == 201 ? 1000 : 300_000, item.getCount());
+            }
+            assertEquals(2, player.inventory.grants.size());
+        } finally {
+            if (oldMora == null) GameData.getItemDataMap().remove(202);
+            else GameData.getItemDataMap().put(202, oldMora);
+        }
     }
 
     @Test
@@ -146,7 +165,7 @@ final class TowerRewardClaimsTest {
 
         player.inventory.allowGrant = true;
         assertTrue(manager.claimFloorStarReward(1044));
-        assertEquals(250, player.inventory.total());
+        assertEquals(5000, player.inventory.total());
         assertEquals(9, record.getFloorStarRewardProgress());
         assertFalse(manager.claimFloorStarReward(1044));
     }
@@ -155,10 +174,10 @@ final class TowerRewardClaimsTest {
     void earlyClaimOnlyPaysNewlyEarnedTiers() {
         record.setLevelStars(130, 3);
         assertTrue(manager.claimFloorStarReward(1044));
-        assertEquals(50, player.inventory.total());
+        assertEquals(1000, player.inventory.total());
         record.setLevelStars(131, 3);
         assertTrue(manager.claimFloorStarReward(1044));
-        assertEquals(150, player.inventory.total());
+        assertEquals(3000, player.inventory.total());
         assertEquals(6, record.getFloorStarRewardProgress());
     }
 
@@ -167,7 +186,7 @@ final class TowerRewardClaimsTest {
         player.tower.schedule = json("{\"rewardGroup\":4}", TowerScheduleData.class);
         record.setLevelStars(130, 3).setLevelStars(131, 3).setLevelStars(132, 3);
         assertTrue(manager.claimFloorStarReward(1044));
-        assertEquals(150, player.inventory.total());
+        assertEquals(3000, player.inventory.total());
     }
 
     @Test
@@ -176,7 +195,7 @@ final class TowerRewardClaimsTest {
         record.setLevelStars(130, 3).setLevelStars(131, 3).setLevelStars(132, 3);
         assertTrue(manager.claimFloorStarReward(1044));
         assertEquals(3, record.getFloorStarRewardProgress());
-        assertEquals(50, player.inventory.total());
+        assertEquals(1000, player.inventory.total());
     }
 
     @Test
@@ -187,11 +206,25 @@ final class TowerRewardClaimsTest {
         method.setAccessible(true);
         var items = (List<?>) method.invoke(null, manager, 131);
         assertEquals(1, items.size());
-        assertEquals(2, player.inventory.total());
+        assertEquals(40, player.inventory.total());
         assertEquals(ActionReason.TowerFirstPassReward, player.inventory.reason);
-        record.setLevelStars(131, 3);
+        record.setLevelStars(131, 0);
         assertTrue(((List<?>) method.invoke(null, manager, 131)).isEmpty());
-        assertEquals(2, player.inventory.total());
+        assertEquals(40, player.inventory.total());
+    }
+
+    @Test
+    void refusedChamberTreasureCanBeCollectedOnReplay() throws Exception {
+        var method = TowerDungeonSettleListener.class.getDeclaredMethod(
+                "grantFirstPassRewards", TowerManager.class, int.class);
+        method.setAccessible(true);
+        player.inventory.allowGrant = false;
+        assertTrue(((List<?>) method.invoke(null, manager, 131)).isEmpty());
+        record.setLevelStars(131, 3);
+        player.inventory.allowGrant = true;
+        method.invoke(null, manager, 131);
+        method.invoke(null, manager, 131);
+        assertEquals(40, player.inventory.total());
     }
 
     @Test

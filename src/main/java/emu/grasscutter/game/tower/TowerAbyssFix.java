@@ -76,6 +76,23 @@ public final class TowerAbyssFix {
         // Keep this as a no-op so delayed enter-level tasks stay harmless.
     }
 
+    public static final int NEXT_FLOOR_OPTION = 177;
+
+    public static boolean isTowerKey(EntityGadget gadget) {
+        return gadget.getGadgetId() == START_WORKTOP_GADGET_ID;
+    }
+
+    public static void enableNextFloorKey(Scene scene) {
+        for (var entity : scene.getEntities().values()) {
+            if (entity instanceof EntityGadget gadget && isTowerKey(gadget)
+                    && gadget.getContent() instanceof GadgetWorktop worktop) {
+                gadget.updateState(0);
+                worktop.getWorktopOptions().add(NEXT_FLOOR_OPTION);
+                scene.broadcastPacket(new PacketWorktopOptionNotify(gadget));
+            }
+        }
+    }
+
     /** Clear start-key options after the challenge has begun (or after a successful select). */
     public static void clearStartKeyOptions(Player player) {
         if (player == null || player.getScene() == null) return;
@@ -170,13 +187,9 @@ public final class TowerAbyssFix {
         var challenge = scene.getChallenge();
         if (challenge == null) return;
         try {
-            if (quiet) {
-                challenge.abortQuiet();
-            } else if (challenge.inProgress()) {
-                challenge.fail();
-            } else {
-                // Already finished server-side but client may still show the HUD.
-                player.sendPacket(new PacketDungeonChallengeFinishNotify(challenge));
+            if (challenge.inProgress()) {
+                if (quiet) challenge.abortQuiet();
+                else challenge.fail();
             }
         } catch (Throwable t) {
             Grasscutter.getLogger()

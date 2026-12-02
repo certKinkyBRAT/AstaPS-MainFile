@@ -43,13 +43,13 @@ public final class TowerLevelStarCondDataOuterClass extends com.google.protobuf.
     boolean getIsPause();
 
     /**
-     * <code>uint32 cond_value = 20000;</code>
+     * <code>uint32 cond_value = 14;</code>
      * @return The condValue.
      */
     int getCondValue();
 
     /**
-     * <code>uint32 star_cond_index = 20001;</code>
+     * <code>uint32 star_cond_index = 5;</code>
      * @return The starCondIndex.
      */
     int getStarCondIndex();
@@ -118,10 +118,10 @@ public final class TowerLevelStarCondDataOuterClass extends com.google.protobuf.
       return isPause_;
     }
 
-    public static final int COND_VALUE_FIELD_NUMBER = 20000;
+    public static final int COND_VALUE_FIELD_NUMBER = 14;
     private int condValue_ = 0;
     /**
-     * <code>uint32 cond_value = 20000;</code>
+     * <code>uint32 cond_value = 14;</code>
      * @return The condValue.
      */
     @java.lang.Override
@@ -129,10 +129,10 @@ public final class TowerLevelStarCondDataOuterClass extends com.google.protobuf.
       return condValue_;
     }
 
-    public static final int STAR_COND_INDEX_FIELD_NUMBER = 20001;
+    public static final int STAR_COND_INDEX_FIELD_NUMBER = 5;
     private int starCondIndex_ = 0;
     /**
-     * <code>uint32 star_cond_index = 20001;</code>
+     * <code>uint32 star_cond_index = 5;</code>
      * @return The starCondIndex.
      */
     @java.lang.Override
@@ -157,14 +157,14 @@ public final class TowerLevelStarCondDataOuterClass extends com.google.protobuf.
       if (isFail_ != false) {
         output.writeBool(2, isFail_);
       }
-      if (isPause_ != false) {
-        output.writeBool(15, isPause_);
+      if (starCondIndex_ != 0) {
+        output.writeUInt32(5, starCondIndex_);
       }
       if (condValue_ != 0) {
-        output.writeUInt32(20000, condValue_);
+        output.writeUInt32(14, condValue_);
       }
-      if (starCondIndex_ != 0) {
-        output.writeUInt32(20001, starCondIndex_);
+      if (isPause_ != false) {
+        output.writeBool(15, isPause_);
       }
       getUnknownFields().writeTo(output);
     }
@@ -174,17 +174,17 @@ public final class TowerLevelStarCondDataOuterClass extends com.google.protobuf.
         size += com.google.protobuf.CodedOutputStream
           .computeBoolSize(2, isFail_);
       }
-      if (isPause_ != false) {
+      if (starCondIndex_ != 0) {
         size += com.google.protobuf.CodedOutputStream
-          .computeBoolSize(15, isPause_);
+          .computeUInt32Size(5, starCondIndex_);
       }
       if (condValue_ != 0) {
         size += com.google.protobuf.CodedOutputStream
-          .computeUInt32Size(20000, condValue_);
+          .computeUInt32Size(14, condValue_);
       }
-      if (starCondIndex_ != 0) {
+      if (isPause_ != false) {
         size += com.google.protobuf.CodedOutputStream
-          .computeUInt32Size(20001, starCondIndex_);
+          .computeBoolSize(15, isPause_);
       }
       return size;
     }
@@ -474,21 +474,21 @@ public final class TowerLevelStarCondDataOuterClass extends com.google.protobuf.
                 bitField0_ |= 0x00000001;
                 break;
               } // case 16
+              case 40: {
+                starCondIndex_ = input.readUInt32();
+                bitField0_ |= 0x00000008;
+                break;
+              } // case 40
+              case 112: {
+                condValue_ = input.readUInt32();
+                bitField0_ |= 0x00000004;
+                break;
+              } // case 112
               case 120: {
                 isPause_ = input.readBool();
                 bitField0_ |= 0x00000002;
                 break;
               } // case 120
-              case 160000: {
-                condValue_ = input.readUInt32();
-                bitField0_ |= 0x00000004;
-                break;
-              } // case 160000
-              case 160008: {
-                starCondIndex_ = input.readUInt32();
-                bitField0_ |= 0x00000008;
-                break;
-              } // case 160008
               default: {
                 if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                   done = true; // was an endgroup tag
@@ -572,7 +572,7 @@ public final class TowerLevelStarCondDataOuterClass extends com.google.protobuf.
 
       private int condValue_ ;
       /**
-       * <code>uint32 cond_value = 20000;</code>
+       * <code>uint32 cond_value = 14;</code>
        * @return The condValue.
        */
       @java.lang.Override
@@ -580,7 +580,7 @@ public final class TowerLevelStarCondDataOuterClass extends com.google.protobuf.
         return condValue_;
       }
       /**
-       * <code>uint32 cond_value = 20000;</code>
+       * <code>uint32 cond_value = 14;</code>
        * @param value The condValue to set.
        * @return This builder for chaining.
        */
@@ -592,7 +592,7 @@ public final class TowerLevelStarCondDataOuterClass extends com.google.protobuf.
         return this;
       }
       /**
-       * <code>uint32 cond_value = 20000;</code>
+       * <code>uint32 cond_value = 14;</code>
        * @return This builder for chaining.
        */
       public Builder clearCondValue() {
@@ -604,7 +604,7 @@ public final class TowerLevelStarCondDataOuterClass extends com.google.protobuf.
 
       private int starCondIndex_ ;
       /**
-       * <code>uint32 star_cond_index = 20001;</code>
+       * <code>uint32 star_cond_index = 5;</code>
        * @return The starCondIndex.
        */
       @java.lang.Override
@@ -612,7 +612,7 @@ public final class TowerLevelStarCondDataOuterClass extends com.google.protobuf.
         return starCondIndex_;
       }
       /**
-       * <code>uint32 star_cond_index = 20001;</code>
+       * <code>uint32 star_cond_index = 5;</code>
        * @param value The starCondIndex to set.
        * @return This builder for chaining.
        */
@@ -624,7 +624,7 @@ public final class TowerLevelStarCondDataOuterClass extends com.google.protobuf.
         return this;
       }
       /**
-       * <code>uint32 star_cond_index = 20001;</code>
+       * <code>uint32 star_cond_index = 5;</code>
        * @return This builder for chaining.
        */
       public Builder clearStarCondIndex() {
@@ -699,11 +699,11 @@ public final class TowerLevelStarCondDataOuterClass extends com.google.protobuf.
       descriptor;
   static {
     java.lang.String[] descriptorData = {
-      "\n\034TowerLevelStarCondData.proto\"l\n\026TowerL" +
+      "\n\034TowerLevelStarCondData.proto\"h\n\026TowerL" +
       "evelStarCondData\022\017\n\007is_fail\030\002 \001(\010\022\020\n\010is_" +
-      "pause\030\017 \001(\010\022\024\n\ncond_value\030\240\234\001 \001(\r\022\031\n\017sta" +
-      "r_cond_index\030\241\234\001 \001(\rB\033\n\031emu.grasscutter." +
-      "net.protob\006proto3"
+      "pause\030\017 \001(\010\022\022\n\ncond_value\030\016 \001(\r\022\027\n\017star_" +
+      "cond_index\030\005 \001(\rB\033\n\031emu.grasscutter.net." +
+      "protob\006proto3"
     };
     descriptor = com.google.protobuf.Descriptors.FileDescriptor
       .internalBuildGeneratedFileFrom(descriptorData,

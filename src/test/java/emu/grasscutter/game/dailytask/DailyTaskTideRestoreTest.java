@@ -39,6 +39,17 @@ final class DailyTaskTideRestoreTest {
     }
 
     @Test
+    void abyssTideRefillsFourAtATimeAndStopsAtTheScriptTotal() throws Exception {
+        var scripts = scripts();
+        scripts.startMonsterTideInGroup("1", group, new Integer[] {1, 2, 3, 4}, 6, 1, 4);
+        assertEquals(4, scripts.added.size());
+        for (int i = 0; i < 3; i++) scripts.getScriptMonsterSpawnService().onMonsterDead(null);
+        assertEquals(4, scripts.added.size());
+        scripts.getScriptMonsterSpawnService().onMonsterDead(null);
+        assertEquals(6, scripts.added.size());
+    }
+
+    @Test
     void restoredSurvivorsAreNotCountedAsNewSpawns() throws Exception {
         var scripts = scripts();
         scripts.startMonsterTideInGroup("1", group, new Integer[] {1, 2, 3, 4}, 4, 2);
@@ -277,6 +288,7 @@ final class DailyTaskTideRestoreTest {
             if (refuseCreation) return null;
             try {
                 var entity = alloc(DailyTaskGroupLifecycleTest.E.class);
+                entity.setGroupId(groupId);
                 entity.setConfigId(meta.config_id);
                 if (!isRestoringMonster())
                     getScriptMonsterSpawnService()

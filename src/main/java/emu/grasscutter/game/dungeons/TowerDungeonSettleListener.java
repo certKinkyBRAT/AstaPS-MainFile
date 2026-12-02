@@ -5,6 +5,8 @@ import emu.grasscutter.game.dungeons.dungeon_results.BaseDungeonResult;
 import emu.grasscutter.game.dungeons.dungeon_results.BaseDungeonResult.DungeonEndReason;
 import emu.grasscutter.game.dungeons.dungeon_results.TowerResult;
 import emu.grasscutter.game.inventory.GameItem;
+import emu.grasscutter.game.inventory.InventoryGrantBuilder;
+import emu.grasscutter.game.tower.TowerLevelRecord;
 import emu.grasscutter.game.props.ActionReason;
 import emu.grasscutter.game.tower.TowerRewards;
 import emu.grasscutter.server.packet.send.*;
@@ -19,7 +21,7 @@ public class TowerDungeonSettleListener implements DungeonSettleListener {
 
         var dungeonData = dungeonManager.getDungeonData();
         var players = scene.getPlayers();
-        if (players.isEmpty()) {
+        if (players.isEmpty() || endReason == DungeonEndReason.QUIT) {
             return;
         }
         var player = players.get(0);
@@ -28,7 +30,7 @@ public class TowerDungeonSettleListener implements DungeonSettleListener {
         // Upper-half done → mid-half team swap still pending. Settling here resets
         // abyssTempTeamIndex to 0 / advances the chamber, so the timed swap is skipped and
         // the player keeps the upper half into the lower half, or jumps to the next chamber.
-        if (towerManager != null && towerManager.isMidHalfCutscenePending()) {
+        if (towerManager != null && towerManager.isMidHalfTransitionPending()) {
             emu.grasscutter.Grasscutter.getLogger()
                     .info(
                             "Tower settle skipped uid={} - mid-half team swap pending",
@@ -47,11 +49,17 @@ public class TowerDungeonSettleListener implements DungeonSettleListener {
                         })) {
             return;
         }
+        towerManager.getRecordMap();
+        var activeLevel = towerManager.resolveCurrentLevelData();
+        if (activeLevel == null || activeLevel.getDungeonId() != dungeonData.getId()) {
+            player.getServer().getDungeonSystem().exitDungeon(player);
+            return;
+        }
         var floorId = towerManager.getCurrentFloorId();
         var levelId = towerManager.getCurrentLevelId();
         var stars = towerManager.getCurLevelStars();
         var hasNextLevel = towerManager.getCurrentLevel() < 3;
-        var canJump = towerManager.hasNextFloor();
+        var canJump = !hasNextLevel && towerManager.hasNextFloor();
         var nextFloorId = canJump ? towerManager.getNextFloorId() : 0;
         var challenge = scene.getChallenge();
         var finishedTime = challenge != null ? challenge.getFinishedTime() : 0;
@@ -84,15 +92,32 @@ public class TowerDungeonSettleListener implements DungeonSettleListener {
                                 rewards)
                         : new BaseDungeonResult(dungeonData, dungeonStats);
 
-        scene.broadcastPacket(new PacketDungeonSettleNotify(result));
+        emu.grasscutter.Grasscutter.getLogger().info(
+                "Tower settled uid={} dungeon={} floor={} level={} result={} stars={} nextChamber={} nextFloor={}",
+                player.getUid(), dungeonData.getId(), floorId, levelId, endReason, stars, hasNextLevel, nextFloorId);
+        if (result instanceof TowerResult clearedChamber) {
+            if (nextFloorId > 0) {
+                emu.grasscutter.game.tower.TowerAbyssFix.enableNextFloorKey(scene);
+                scene.broadcastPacket(new PacketTowerFloorRecordChangeNotify(nextFloorId, 0,
+                        towerManager.canEnterScheduleFloor(), towerManager.getRecordMap().get(nextFloorId)));
+            }
+            if (hasNextLevel || nextFloorId > 0) {
+                scene.broadcastPacket(clearedChamber.toLevelEndPacket());
+                towerManager.scheduleNextChamber(dungeonManager);
+            } else {
+                scene.broadcastPacket(new PacketDungeonSettleNotify(result));
+            }
+        } else {
+            scene.broadcastPacket(new PacketDungeonSettleNotify(result));
+        }
     }
 
     /** First-clear chamber loot from the rotation reward group, with a chamber-row fallback. */
     private static List<GameItem> grantFirstPassRewards(
             emu.grasscutter.game.tower.TowerManager towerManager, int levelId) {
-        var record = towerManager.getRecordMap().get(towerManager.getCurrentFloorId());
-        int prevStars = record != null ? record.getLevelStars(levelId) : 0;
-        if (prevStars > 0) {
+        var record = towerManager.getRecordMap().computeIfAbsent(towerManager.getCurrentFloorId(), TowerLevelRecord::new);
+        int prevStars = record.getLevelStars(levelId);
+        if (record.hasPassedLevel(levelId) && !record.isChamberRewardPending(levelId)) {
             emu.grasscutter.Grasscutter.getLogger()
                     .info(
                             "Tower firstPass skip uid={} floor={} levelId={} prevStars={}",
@@ -108,7 +133,7 @@ public class TowerDungeonSettleListener implements DungeonSettleListener {
             levelData = towerManager.getCurrentTowerLevelDataMap();
         }
         var schedule =
-                towerManager.getPlayer().getServer().getTowerSystem().getCurrentTowerScheduleData();
+                towerManager.getCurrentSchedule();
         var floorData = GameData.getTowerFloorDataMap().get(towerManager.getCurrentFloorId());
         int rewardId = TowerRewards.chamberRewardId(schedule, floorData, levelData);
         if (rewardId <= 0) {
@@ -117,23 +142,33 @@ public class TowerDungeonSettleListener implements DungeonSettleListener {
                             "Tower firstPass missing reward uid={} levelId={}",
                             towerManager.getPlayer().getUid(),
                             levelId);
+            record.setChamberRewardPending(levelId, true);
             return List.of();
         }
         var reward = GameData.getRewardDataMap().get(rewardId);
         if (reward == null || reward.getRewardItemList() == null) {
+            record.setChamberRewardPending(levelId, true);
             return List.of();
         }
 
         List<GameItem> items = new ArrayList<>();
         for (var param : reward.getRewardItemList()) {
             if (param == null || param.getId() <= 0 || param.getCount() <= 0) continue;
-            items.add(new GameItem(param.getId(), param.getCount()));
+            try {
+                items.addAll(InventoryGrantBuilder.create(GameData.getItemDataMap().get(param.getId()),
+                        Math.multiplyExact(param.getCount(), 20), 1));
+            } catch (IllegalArgumentException | ArithmeticException invalidReward) {
+                record.setChamberRewardPending(levelId, true);
+                return List.of();
+            }
         }
         if (!items.isEmpty()) {
-            towerManager
+            var grant = towerManager
                     .getPlayer()
                     .getInventory()
                     .addItems(items, ActionReason.TowerFirstPassReward);
+            record.setChamberRewardPending(levelId, !grant.allAccepted());
+            if (!grant.allAccepted()) return List.of();
             emu.grasscutter.Grasscutter.getLogger()
                     .info(
                             "Tower firstPass grant uid={} floor={} levelId={} rewardId={} items={}",

@@ -2,6 +2,7 @@ package emu.grasscutter.server.packet.send;
 
 import emu.grasscutter.game.tower.*;
 import emu.grasscutter.net.packet.*;
+import emu.grasscutter.net.proto.RetcodeOuterClass.Retcode;
 import emu.grasscutter.net.proto.TowerAllDataRspOuterClass.TowerAllDataRsp;
 import emu.grasscutter.net.proto.TowerFloorRecordOuterClass.TowerFloorRecord;
 import emu.grasscutter.net.proto.TowerLevelRecordOuterClass;
@@ -14,6 +15,13 @@ public class PacketTowerAllDataRsp extends BasePacket {
     public PacketTowerAllDataRsp(TowerSystem towerScheduleManager, TowerManager towerManager) {
         super(PacketOpcodes.TowerAllDataRsp);
 
+        var schedule = towerManager == null
+                ? towerScheduleManager.getCurrentTowerScheduleData() : towerManager.getCurrentSchedule();
+        if (schedule == null) {
+            this.setData(TowerAllDataRsp.newBuilder().setRetcode(Retcode.RET_TOWER_NOT_OPEN_VALUE));
+            return;
+        }
+
         var recordList =
                 towerManager.getRecordMap().values().stream()
                         .map(PacketTowerAllDataRsp::toFloorProto)
@@ -23,7 +31,7 @@ public class PacketTowerAllDataRsp extends BasePacket {
         var scheduleStart = DateHelper.getUnixTime(scheduleWindow.startTime());
 
         var openTimeMap =
-                towerScheduleManager.getScheduleFloors().stream()
+                TowerSystem.getScheduleFloors(schedule).stream()
                         .collect(Collectors.toMap(x -> x, y -> scheduleStart));
 
         int validRecordCount =
@@ -35,7 +43,6 @@ public class PacketTowerAllDataRsp extends BasePacket {
                                                         .anyMatch(stars -> stars > 0))
                                 .count();
 
-        var data = towerManager.getTowerData();
         int skipTo = towerManager.getSkipToFloorIndex();
         var skipState =
                 TowerAllDataRsp._TowerSkipFloorState.forNumber(towerManager.getSkipFloorState());
@@ -45,15 +52,15 @@ public class PacketTowerAllDataRsp extends BasePacket {
 
         var builder =
                 TowerAllDataRsp.newBuilder()
-                        .setTowerScheduleId(
-                                towerScheduleManager.getCurrentTowerScheduleData().getScheduleId())
+                        .setTowerScheduleId(schedule.getScheduleId())
+                        .setCurLevelRecord(towerManager.getChamberRecordForMenu())
                         .addAllTowerFloorRecordList(recordList)
                         .setScheduleStartTime(scheduleStart)
                         .setValidTowerRecordNum(Math.max(validRecordCount, recordList.isEmpty() ? 0 : 1))
                         .setSkipToFloorIndex(skipTo)
                         .setTowerSkipFloorState(skipState)
                         .setNextScheduleChangeTime(
-                                DateHelper.getUnixTime(scheduleWindow.endTime()))
+                                TowerSystem.hasResetDeadline() ? DateHelper.getUnixTime(scheduleWindow.endTime()) : 0)
                         .putAllFloorOpenTimeMap(openTimeMap)
                         .setIsFinishedEntranceFloor(towerManager.canEnterScheduleFloor());
 

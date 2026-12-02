@@ -18,6 +18,7 @@ public final class ScriptMonsterTideService {
     private final AtomicInteger monsterTideCount;
     private final AtomicInteger monsterKillCount;
     private final int monsterSceneLimit;
+    private int refillThreshold;
     private final ConcurrentLinkedQueue<Integer> monsterConfigOrders;
     private final List<Integer> monsterConfigIds;
     private final OnMonsterCreated onMonsterCreated = new OnMonsterCreated();
@@ -34,6 +35,7 @@ public final class ScriptMonsterTideService {
 
         /** Null in older snapshots, whose first turn was already published. */
         public Boolean started;
+        public Integer refillThreshold;
     }
 
     public ScriptMonsterTideService(
@@ -72,6 +74,7 @@ public final class ScriptMonsterTideService {
                         state.sceneLimit,
                         state.configIds.toArray(new Integer[0]),
                         false);
+        if (state.refillThreshold != null) service.setRefillThreshold(state.refillThreshold);
         service.monsterConfigOrders.clear();
         service.monsterConfigOrders.addAll(state.orders);
         service.monsterKillCount.set(state.killCount);
@@ -91,6 +94,7 @@ public final class ScriptMonsterTideService {
         this.sceneScriptManager = sceneScriptManager;
         this.currentGroup = group;
         this.monsterSceneLimit = monsterSceneLimit;
+        this.refillThreshold = monsterSceneLimit;
         this.monsterTideCount = new AtomicInteger(tideCount);
         this.monsterKillCount = new AtomicInteger(0);
         this.monsterAlive = new AtomicInteger(0);
@@ -117,20 +121,27 @@ public final class ScriptMonsterTideService {
             synchronized (sceneScriptManager) {
                 if (unloaded || firstTurnStarted || sceneScriptManager.isDestroyed()) return;
                 firstTurnStarted = true;
-                for (int i = 0; !unloaded && i < monsterSceneLimit; i++) {
-                    var monster =
-                            sceneScriptManager.createMonster(
-                                    currentGroup.id, currentGroup.block_id, getNextMonster());
-                    if (monster != null) sceneScriptManager.addEntity(monster);
-                }
+                fillWave();
             }
+        }
+    }
+
+    public void setRefillThreshold(int minimum) {
+        refillThreshold = Math.max(1, Math.min(minimum, monsterSceneLimit));
+    }
+
+    private void fillWave() {
+        int count = Math.min(monsterTideCount.get(), monsterSceneLimit - monsterAlive.get());
+        for (int i = 0; !unloaded && i < count; i++) {
+            var monster = sceneScriptManager.createMonster(currentGroup.id, currentGroup.block_id, getNextMonster());
+            if (monster != null) sceneScriptManager.addEntity(monster);
         }
     }
 
     public class OnMonsterCreated implements ScriptMonsterListener {
         @Override
         public void onNotify(EntityMonster sceneMonster) {
-            if (!unloaded
+            if (!unloaded && sceneMonster.getGroupId() == currentGroup.id
                     && monsterConfigIds.contains(sceneMonster.getConfigId())
                     && monsterSceneLimit > 0) {
                 monsterAlive.incrementAndGet();
@@ -159,18 +170,11 @@ public final class ScriptMonsterTideService {
             if (unloaded || monsterSceneLimit <= 0) {
                 return;
             }
-            if (monsterAlive.decrementAndGet() >= monsterSceneLimit) {
-                // maybe not happen
-                return;
-            }
+            if (sceneMonster != null && (sceneMonster.getGroupId() != currentGroup.id
+                    || !monsterConfigIds.contains(sceneMonster.getConfigId()))) return;
+            int alive = monsterAlive.decrementAndGet();
             monsterKillCount.incrementAndGet();
-            if (monsterTideCount.get() > 0) {
-                // add more
-                var next =
-                        sceneScriptManager.createMonster(
-                                currentGroup.id, currentGroup.block_id, getNextMonster());
-                if (next != null) sceneScriptManager.addEntity(next);
-            }
+            if (alive < refillThreshold) fillWave();
             // call registered events that may spawn in more monsters
             var scriptArgs =
                     new ScriptArgs(
@@ -202,6 +206,7 @@ public final class ScriptMonsterTideService {
         state.killCount = monsterKillCount.get();
         state.alive = monsterAlive.get();
         state.sceneLimit = monsterSceneLimit;
+        state.refillThreshold = refillThreshold;
         state.orders = new ArrayList<>(monsterConfigOrders);
         state.configIds = new ArrayList<>(monsterConfigIds);
         state.started = firstTurnStarted;

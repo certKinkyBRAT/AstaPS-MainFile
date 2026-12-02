@@ -545,7 +545,7 @@ public class ConfigContainer {
         /** Spiral Abyss. */
         public static class TowerOptions {
             /**
-             * Which rotation to serve, or 0 to rotate on the 1st and the 16th like the game does.
+             * Which rotation to serve, or 0 to let the server select from the installed scripts.
              *
              * <p>Only rotations this server can actually build are ever chosen: a rotation whose
              * floors point at dungeon scenes with no group scripts would open onto empty rooms, so
@@ -554,12 +554,14 @@ public class ConfigContainer {
             public int scheduleId = 0;
 
             /**
-             * Cycle through rotations on the 1st and the 16th instead of always serving the newest.
+             * Cycle through playable rotations at the start of each server-local hour.
              *
-             * <p>Off by default: the newest rotation this server can build is the closest it gets to
-             * the live game, and rotating only ever moves backwards from it.
+             * <p>Off by default, which keeps the newest playable rotation selected.
              */
             public boolean rotate = false;
+
+            /** Reset each player's schedule after a 36-star clear. Can be combined with hourly rotation. */
+            public boolean resetOnFullClear = false;
 
             /** How many of the newest playable rotations to cycle through. 0 uses every one. */
             public int rotationPool = 12;

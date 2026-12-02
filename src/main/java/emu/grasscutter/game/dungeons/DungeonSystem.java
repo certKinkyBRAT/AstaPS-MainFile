@@ -169,7 +169,7 @@ public final class DungeonSystem extends BaseGameSystem {
                 && (TowerAbyssFix.isInTowerDungeon(player)
                         || (current.getDungeonManager() != null
                                 && current.getDungeonManager().isTowerDungeon()))) {
-            TowerAbyssFix.endChallengeUi(player);
+            TowerAbyssFix.endChallengeUi(player, true);
         }
 
         if (!player.getWorld().transferPlayerToScene(player, data.getSceneId(), data)) {
@@ -280,16 +280,13 @@ public final class DungeonSystem extends BaseGameSystem {
             player.getTeamManager().checkCurrentAvatarIsAlive(null);
         }
         if (towerDungeon) {
-            TowerAbyssFix.endChallengeUi(player);
+            TowerAbyssFix.endChallengeUi(player, true);
             TowerAbyssFix.clearEntry(player);
-            player.getTowerManager().clearAbyssResume();
+            player.getTowerManager().leaveChamber();
             player.getTowerManager().clearLevelEntityConfigs();
-            // Finishing a floor advances CurLevelRecord to the next floor; without clearing it the
-            // abyss UI thinks a run is still active and blocks reward claiming with the "continue challenge?" prompt.
-            player.sendPacket(
-                    emu.grasscutter.server.packet.send.PacketTowerCurLevelRecordChangeNotify.empty());
         }
         player.getTowerManager().clearEntry();
+        if (towerDungeon) player.save();
         if (dungeonManager != null && !guestLeavingSharedRun) {
             dungeonManager.setTowerDungeon(false);
         }

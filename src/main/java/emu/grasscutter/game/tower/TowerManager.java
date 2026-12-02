@@ -14,29 +14,21 @@ import emu.grasscutter.game.player.*;
 import emu.grasscutter.game.props.ActionReason;
 import emu.grasscutter.game.props.FightProperty;
 import emu.grasscutter.game.world.Position;
+import emu.grasscutter.game.world.Scene;
 import emu.grasscutter.net.proto.PropChangeReasonOuterClass.PropChangeReason;
+import emu.grasscutter.net.proto.TowerCurLevelRecordOuterClass.TowerCurLevelRecord;
+import emu.grasscutter.net.proto.TowerTeamOuterClass.TowerTeam;
 import emu.grasscutter.net.proto.VisionTypeOuterClass.VisionType;
 import emu.grasscutter.scripts.ScriptLoader;
 import emu.grasscutter.server.packet.send.*;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicReference;
 import lombok.*;
 
 public class TowerManager extends BasePlayerManager {
-    /**
-     * Mid-half transition cutscene: {@code Cs_TowerV2_Stands_Down_Convert}. It used to be 59, which
-     * is an Enkanomiya cutscene, together with a ShowLoadingScreen whose random LoadingTips text
-     * (including client test strings) showed up between the halves. The official mid-level notify
-     * that shows the proper text has no known 7.1 CmdId.
-     */
-    private static final int MID_HALF_CUTSCENE_ID = 150;
-    /**
-     * Minimum real-time seconds before the team swap. The swap normally happens when the cutscene
-     * finishes; {@link #MID_HALF_FALLBACK_SECONDS} covers a cutscene that never reports back.
-     * {@link emu.grasscutter.server.scheduler.ServerTaskScheduler} delays are in <b>seconds</b>
-     * (one scheduler tick ≈ one wall-clock second), not {@code tickRateMs} game-loop ticks.
-     */
-    private static final int MID_HALF_TRANSITION_SECONDS = 1;
-    private static final int MID_HALF_FALLBACK_SECONDS = 10;
+    /** Let the first-half HUD finish before replacing the active team. */
+    private static final int MID_HALF_TRANSITION_SECONDS = 5;
+    public static final int HALF_TRANSITION_CUTSCENE = 9999; // Cs_Common_BlackScreen_Convert
 
     private static final List<DungeonSettleListener> towerDungeonSettleListener =
             List.of(new TowerDungeonSettleListener());
@@ -52,19 +44,37 @@ public class TowerManager extends BasePlayerManager {
     @Getter private boolean awaitingTeamReconfigure;
     /** Last chamber star count computed while a challenge was still available. */
     private int lastSettledStars = 0;
+    private long nextBriefUpdate;
 
-    /** Pending lower-half swap while cutscene 59 / loading tip is showing. */
-    @Getter private boolean midHalfCutscenePending;
-    private int pendingMidHalfTeamId = -1;
-    private Position pendingMidHalfPos;
-    private Position pendingMidHalfRot;
-    /** Wall-clock earliest time the mid-half swap may run (CutSceneFinish is often instant). */
-    private long midHalfEarliestSwapMs;
-    /**
-     * Snapshot of abyss team GUIDs at mid-half start. {@link TowerData#abyssTeamGuids} can be
-     * cleared by a premature chamber settle / exit race before the timed swap runs.
-     */
-    private List<List<Long>> pendingMidHalfTeamGuids;
+    public void refreshScheduleBrief(long now) {
+        if (now < nextBriefUpdate) return;
+        var system = player.getServer().getTowerSystem();
+        var date = new Date(now);
+        var schedule = system.getPlayerSchedule(getTowerData(), date);
+        if (schedule == null) {
+            nextBriefUpdate = now + 60_000;
+            return;
+        }
+        var window = system.getScheduleWindow(date);
+        nextBriefUpdate = TowerSystem.hasResetDeadline() ? window.endTime().getTime() : Long.MAX_VALUE;
+        var records = getTowerData().recordMap;
+        var entrance = schedule.getEntranceFloorId();
+        var lastEntrance = records == null || entrance == null || entrance.isEmpty()
+                ? null : records.get(entrance.getLast());
+        boolean cleared = GAME_OPTIONS.tower.skipEntranceFloors || (lastEntrance != null && lastEntrance.getStarCount() >= 6);
+        player.sendPacket(new PacketTowerBriefDataNotify(schedule.getScheduleId(), window, cleared));
+    }
+    private Scene clearedChamberScene;
+    private TowerCurLevelRecord clearedChamberRecord;
+
+    private record MidHalfTransition(
+            Scene scene, int teamId, Position pos, Position rot, List<List<Long>> teams) {}
+
+    private final AtomicReference<MidHalfTransition> midHalfTransition = new AtomicReference<>();
+
+    public boolean isMidHalfTransitionPending() {
+        return midHalfTransition.get() != null;
+    }
     /**
      * Remaining seconds after the upper half success ({@code TPL_TIME}). Kept on the manager so lower-half
      * {@code ActiveChallenge} cannot fall back to elapsed/~27s if the lua group var is raced.
@@ -130,12 +140,8 @@ public class TowerManager extends BasePlayerManager {
         // Check star conditions and notify client if any failed.
         int stars = getCurLevelStars();
         while (stars < currentPossibleStars) {
-            player
-                    .getSession()
-                    .send(
-                            new PacketTowerLevelStarCondNotify(
-                                    getTowerData().currentFloorId, getCurrentLevel(), currentPossibleStars));
-            currentPossibleStars--;
+            int lostStar = currentPossibleStars--;
+            notifyStarConditions(lostStar);
         }
     }
 
@@ -155,6 +161,7 @@ public class TowerManager extends BasePlayerManager {
 
         // Re-assert the upper half/the lower half when each half's challenge actually starts (client often resets the label).
         notifyCurLevelRecordChange();
+        notifyStarConditions(0);
 
         // Hide the start-key prompt once the challenge is live.
         TowerAbyssFix.clearStartKeyOptions(player);
@@ -259,12 +266,7 @@ public class TowerManager extends BasePlayerManager {
         int floorId = getTowerData().currentFloorId;
         if (floorId <= 0) return;
 
-        midHalfCutscenePending = false;
-        pendingMidHalfTeamId = -1;
-        pendingMidHalfPos = null;
-        pendingMidHalfRot = null;
-        midHalfEarliestSwapMs = 0;
-        pendingMidHalfTeamGuids = null;
+        cancelHalfTransition();
         abyssCarryRemainingSeconds = 0;
         inProgress = false;
         currentTimeLimit = 0;
@@ -335,24 +337,77 @@ public class TowerManager extends BasePlayerManager {
         return recordMap;
     }
 
-    /**
-     * When the daily/pinned rotation advances, clear stars and chest claims on floors 9-12. Floors
-     * 9-10 often keep the same floorId across rotations, so without this wipe the client still shows
-     * yesterday's checkmarks while monsters already changed.
-     *
-     * <p>Also applies the 5.1+ skip-floor rule: full-star floor 12 last period starts at 11 (skip
-     * 9-10); full-star floor 11 starts at 10 (skip 9).
-     */
+    public emu.grasscutter.data.excels.tower.TowerScheduleData getCurrentSchedule() {
+        var system = player.getServer().getTowerSystem();
+        return TowerSystem.isCompletionResetEnabled()
+                ? system.getPlayerSchedule(getTowerData(), new Date())
+                : system.getCurrentTowerScheduleData();
+    }
+
+    public synchronized void resetCompletedSchedule() {
+        if (!TowerSystem.isCompletionResetEnabled() || TowerAbyssFix.isInTowerDungeon(player)) return;
+        var records = getRecordMap();
+        var schedule = getCurrentSchedule();
+        var floors = TowerSystem.getScheduleFloors(schedule);
+        if (floors.size() != 4) return;
+
+        for (int floor : floors) {
+            var record = records.get(floor);
+            int firstLevel = getFirstLevelId(floor);
+            if (firstLevel <= 0 || record == null) return;
+            for (int i = 0; i < LEVELS_PER_FLOOR; i++) {
+                if (record.getLevelStars(firstLevel + i) != STARS_PER_LEVEL
+                        || record.isChamberRewardPending(firstLevel + i)) return;
+            }
+        }
+
+        // Use the same reward claim cursor as the menu so a retry cannot claim a tier twice.
+        for (int floor : floors) {
+            var record = records.get(floor);
+            if (record.getFloorStarRewardProgress() < STARS_PER_FLOOR) claimFloorStarReward(floor);
+            if (record.getFloorStarRewardProgress() < STARS_PER_FLOOR) return;
+        }
+
+        var system = player.getServer().getTowerSystem();
+        var next = system.getNextPersonalSchedule(schedule);
+        var nextFloors = TowerSystem.getScheduleFloors(next);
+        records.keySet().removeIf(id -> floors.contains(id) || nextFloors.contains(id));
+        getTowerData().lastScheduleId = next.getScheduleId();
+        clearScheduleRun();
+        applySkipFloorUnlock(records, nextFloors, 0);
+        player.save();
+        nextBriefUpdate = 0;
+        refreshScheduleBrief(System.currentTimeMillis());
+        player.dropMessage("Spiral Abyss reset after your 36-star clear. Floor Star Rewards were collected.");
+    }
+
+    private void clearScheduleRun() {
+        var data = getTowerData();
+        data.currentFloorId = 0;
+        data.currentLevel = 0;
+        data.currentLevelId = 0;
+        clearAbyssResume();
+    }
+
+    /** Apply a timed rotation and its floor skip rewards when the schedule changes. */
     private void syncScheduleProgress(Map<Integer, TowerLevelRecord> recordMap) {
         var towerSystem = player.getServer().getTowerSystem();
-        var schedule = towerSystem.getCurrentTowerScheduleData();
+        var schedule = getCurrentSchedule();
         if (schedule == null) return;
 
         int currentId = schedule.getScheduleId();
         int lastId = getTowerData().lastScheduleId;
-        if (lastId == currentId) return;
+        long period = towerSystem.rotationPeriod(new Date());
+        var data = getTowerData();
+        if (lastId == currentId && (period == 0 || data.lastRotationPeriod == period)) return;
+        if (lastId == currentId && data.lastRotationPeriod == 0) {
+            data.lastRotationPeriod = period;
+            player.save();
+            return;
+        }
+        data.lastRotationPeriod = period;
 
-        var scheduleFloorList = towerSystem.getScheduleFloors();
+        var scheduleFloorList = TowerSystem.getScheduleFloors(schedule);
         var scheduleFloors = new HashSet<>(scheduleFloorList);
         int previousBest = bestFullStarScheduleFloorIndex(recordMap, scheduleFloors);
 
@@ -371,12 +426,9 @@ public class TowerManager extends BasePlayerManager {
                 .removeIf(floorId -> scheduleFloors.contains(floorId) || !allowed.contains(floorId));
 
         getTowerData().lastScheduleId = currentId;
-        getTowerData().currentFloorId = 0;
-        getTowerData().currentLevel = 0;
-        getTowerData().currentLevelId = 0;
-        clearAbyssResume();
+        clearScheduleRun();
 
-        applySkipFloorUnlock(recordMap, scheduleFloorList, previousBest);
+        applySkipFloorUnlock(recordMap, scheduleFloorList, TowerSystem.isCompletionResetEnabled() ? 0 : previousBest);
         player.save();
 
         Grasscutter.getLogger()
@@ -474,7 +526,7 @@ public class TowerManager extends BasePlayerManager {
     private void mergeFirstPassRewards(int floorId, Map<Integer, Integer> into) {
         int firstLevelId = getFirstLevelId(floorId);
         if (firstLevelId == 0) return;
-        var schedule = player.getServer().getTowerSystem().getCurrentTowerScheduleData();
+        var schedule = getCurrentSchedule();
         var floorData = GameData.getTowerFloorDataMap().get(floorId);
         for (int i = 0; i < LEVELS_PER_FLOOR; i++) {
             var levelData = GameData.getTowerLevelDataMap().get(firstLevelId + i);
@@ -502,7 +554,7 @@ public class TowerManager extends BasePlayerManager {
     private void grantEntranceFloors(Map<Integer, TowerLevelRecord> recordMap) {
         if (!GAME_OPTIONS.tower.skipEntranceFloors) return;
 
-        var schedule = player.getServer().getTowerSystem().getCurrentTowerScheduleData();
+        var schedule = getCurrentSchedule();
         if (schedule == null) return;
 
         var entranceFloors = schedule.getEntranceFloorId();
@@ -550,10 +602,7 @@ public class TowerManager extends BasePlayerManager {
                 });
         if (!hasScheduleRecord) {
             int firstScheduleFloor =
-                    player
-                            .getServer()
-                            .getTowerSystem()
-                            .getNextFloorId(entranceFloors.get(entranceFloors.size() - 1));
+                    TowerSystem.getNextFloorId(schedule, entranceFloors.getLast());
             if (firstScheduleFloor > 0) {
                 recordMap.computeIfAbsent(firstScheduleFloor, TowerLevelRecord::new);
             }
@@ -580,7 +629,9 @@ public class TowerManager extends BasePlayerManager {
         int floorId = floorData.getFloorId();
         // Resume at the first uncleared chamber. Always resetting to chamber 1 after"clear chamber 1, leave, claim rewards"
         // forced a full floor redo and left star treasure / chamber treasure claim state inconsistent for chambers 2 and 3.
-        int resumeChamber = findResumeChamberIndex(floorId); // 0-based
+        int resumeChamber = getTowerData().chamberCheckpoint && floorId == getCurrentFloorId()
+                ? getTowerData().currentLevel : findResumeChamberIndex(floorId);
+        if (floorId != getCurrentFloorId()) getTowerData().chamberCheckpoint = false;
         if (resumeChamber <= 0) {
             applyFloorStart(floorId);
             forceChamberOneOnEnter = true;
@@ -615,7 +666,7 @@ public class TowerManager extends BasePlayerManager {
     }
 
     /**
-     * First 0-based chamber index with no stars yet. Returns 0 when the floor is empty or already
+     * First 0-based chamber index without a recorded clear. Returns 0 when the floor is empty or already
      * full (full → restart from chamber 1).
      */
     private int findResumeChamberIndex(int floorId) {
@@ -628,7 +679,7 @@ public class TowerManager extends BasePlayerManager {
             return 0;
         }
         for (int i = 0; i < LEVELS_PER_FLOOR; i++) {
-            if (record.getLevelStars(firstLevelId + i) <= 0) {
+            if (!record.hasPassedLevel(firstLevelId + i)) {
                 return i;
             }
         }
@@ -658,11 +709,65 @@ public class TowerManager extends BasePlayerManager {
     }
 
     public void clearAbyssResume() {
+        clearedChamberScene = null;
+        clearedChamberRecord = null;
         var data = getTowerData();
         data.abyssTeamGuids = new ArrayList<>();
         data.abyssTempTeamIndex = -1;
         data.resumeAbyssOnLogin = false;
+        data.chamberCheckpoint = false;
         abyssCarryRemainingSeconds = 0;
+    }
+
+    public TowerCurLevelRecord getChamberRecordForMenu() {
+        if (clearedChamberRecord != null && clearedChamberScene == player.getScene()) return clearedChamberRecord;
+        var data = getTowerData();
+        if (TowerAbyssFix.isInTowerDungeon(player)
+                && (inProgress || isMidHalfTransitionPending() || data.abyssTempTeamIndex > 0)) {
+            return buildChamberRecord(getCurrentFloorId(), getCurrentLevel(), data.abyssTempTeamIndex <= 0);
+        }
+        if (!hasChamberCheckpoint()) {
+            return TowerCurLevelRecord.newBuilder().setIsEmpty(true).build();
+        }
+        return buildChamberRecord(getCurrentFloorId(), getCurrentLevel(), true);
+    }
+
+    private boolean hasChamberCheckpoint() {
+        return getTowerData().chamberCheckpoint
+                && resolveCurrentLevelData() != null && !getAbyssTeamGuids().isEmpty();
+    }
+
+    public TowerCurLevelRecord buildChamberRecord(int floorId, int chamber, boolean upper) {
+        var record = TowerCurLevelRecord.newBuilder()
+                .setCurFloorId(floorId).setCurLevelIndex(chamber).setIsUpperPart(upper);
+        var teams = getAbyssTeamGuids();
+        for (int i = 0; i < teams.size(); i++) {
+            var team = teams.get(i);
+            if (team != null && !team.isEmpty()) {
+                record.addTowerTeamList(TowerTeam.newBuilder()
+                        .setTowerTeamId(i + 1).addAllAvatarGuidList(team));
+            }
+        }
+        if (getSelectedTowerBuffId() > 0) record.addBuffIdList(getSelectedTowerBuffId());
+        return record.build();
+    }
+
+    public void leaveChamber() {
+        clearedChamberScene = null;
+        clearedChamberRecord = null;
+        var data = getTowerData();
+        if (!hasChamberCheckpoint()) {
+            clearAbyssResume();
+        } else {
+            data.abyssTempTeamIndex = 0;
+            data.resumeAbyssOnLogin = false;
+            data.selectedTowerBuffId = 0;
+            data.currentBuffOfferings = new ArrayList<>();
+        }
+        abyssCarryRemainingSeconds = 0;
+        onEnd();
+        Grasscutter.getLogger().info("Tower exit uid={} floor={} chamber={} checkpoint={}",
+                player.getUid(), getCurrentFloorId(), getCurrentLevel(), data.chamberCheckpoint);
     }
 
     public void rememberAbyssCarryRemaining(int remainingSeconds) {
@@ -808,12 +913,20 @@ public class TowerManager extends BasePlayerManager {
     }
 
     /** @return false when the enter was rejected and rolled back. */
-    public boolean enterLevel(int enterPointId) {
+    public synchronized boolean enterLevel(int enterPointId, boolean restartFloor) {
+        getRecordMap(); // Apply a rotation change before restoring saved teams or selecting a chamber.
+        if (!player.getTeamManager().hasTemporaryTeam() && !ensureAbyssTemporaryTeams()) {
+            player.sendPacket(new PacketTowerEnterLevelRsp());
+            return false;
+        }
         var towerData = getTowerData();
         int previousFloorId = towerData.currentFloorId;
         int previousLevel = towerData.currentLevel;
         int previousLevelId = towerData.currentLevelId;
-        if (forceChamberOneOnEnter) {
+        if (towerData.currentLevel >= LEVELS_PER_FLOOR && getNextFloorId() > 0
+                && TowerAbyssFix.isInTowerDungeon(player)) {
+            applyFloorStart(getNextFloorId());
+        } else if (forceChamberOneOnEnter || restartFloor) {
             applyFloorStart(getTowerData().currentFloorId);
         } else {
             ensureFloorStateForEnter();
@@ -831,6 +944,13 @@ public class TowerManager extends BasePlayerManager {
         }
 
         var dungeonId = levelData.getDungeonId();
+        var currentScene = player.getScene();
+        var active = currentScene != null ? currentScene.getDungeonManager() : null;
+        if (!restartFloor && active != null && active.isTowerDungeon() && !active.isEnded()
+                && active.getDungeonData().getId() == dungeonId) {
+            player.sendPacket(new PacketTowerEnterLevelRsp(getCurrentFloorId(), getCurrentLevel(), towerData.currentBuffOfferings));
+            return true;
+        }
         if (GameData.getDungeonDataMap().get(dungeonId) == null) {
             restoreLevel(previousFloorId, previousLevel, previousLevelId);
             return false;
@@ -838,14 +958,13 @@ public class TowerManager extends BasePlayerManager {
 
         clearAwaitingTeamReconfigure();
         forceChamberOneOnEnter = false;
-        notifyCurLevelRecordChange();
+        if (towerData.entryScene == 0) towerData.entryScene = player.getSceneId();
         // Resolve abyssal moon blessing / floor LevelEntity before handoff so enter-scene ability blocks include them.
         refreshLevelEntityConfigs();
         // Always enter a chamber on the upper-half team + slot 1.
-        getTowerData().abyssTempTeamIndex = 0;
-        if (!player.getTeamManager().hasTemporaryTeam()) {
-            ensureAbyssTemporaryTeams();
-        }
+        towerData.abyssTempTeamIndex = 0;
+        abyssCarryRemainingSeconds = 0;
+        lastSettledStars = 0;
         player.getTeamManager().useTemporaryTeam(0);
         TowerAbyssFix.prepareFirstChamber(player);
         if (!player.getServer()
@@ -857,6 +976,8 @@ public class TowerManager extends BasePlayerManager {
             return false;
         }
 
+        clearedChamberScene = null;
+        clearedChamberRecord = null;
         // make sure user can exit dungeon correctly
         player.getScene().setPrevScene(getTowerData().entryScene);
         player.getScene().setPrevScenePoint(enterPointId);
@@ -864,22 +985,56 @@ public class TowerManager extends BasePlayerManager {
         // Enter-scene packets already went out; re-push abilities so the client attaches moon blessing.
         notifyTowerLevelEntityAbilities();
 
+        if (restartFloor || previousFloorId != getCurrentFloorId()) towerData.chamberCheckpoint = false;
+        towerData.resumeAbyssOnLogin = true;
         var buffOfferings = rollCurrentChamberBuffs();
         player
                 .getSession()
                 .send(
                         new PacketTowerEnterLevelRsp(
                                 getTowerData().currentFloorId, getCurrentLevel(), buffOfferings));
+        notifyCurLevelRecordChange();
         // stop using skill
         player.getSession().send(new PacketCanUseSkillNotify(false));
         // notify the cond of stars
         currentPossibleStars = 3;
-        player
-                .getSession()
-                .send(
-                        new PacketTowerLevelStarCondNotify(
-                                getTowerData().currentFloorId, getCurrentLevel(), currentPossibleStars + 1));
+        notifyStarConditions(0);
+        Grasscutter.getLogger().info("Tower entered uid={} floor={} chamber={} dungeon={} restartFloor={}",
+                player.getUid(), getCurrentFloorId(), getCurrentLevel(), dungeonId, restartFloor);
         return true;
+    }
+
+    public void scheduleNextChamber(DungeonManager completed) {
+        int floor = getCurrentFloorId();
+        int chamber = getCurrentLevel();
+        boolean floorCleared = chamber > LEVELS_PER_FLOOR;
+        player.getServer().getScheduler().scheduleDelayedTask(() -> {
+            synchronized (this) {
+                var scene = player.getScene();
+                if (scene == null || scene.getDungeonManager() != completed || !completed.isTowerDungeon()
+                        || !completed.isEnded() || !getTowerData().resumeAbyssOnLogin
+                        || !player.isOnline()) return;
+                getRecordMap(); // An hourly rollover invalidates the old checkpoint.
+                if (getCurrentFloorId() != floor || getCurrentLevel() != chamber) return;
+                if (floorCleared ? !hasNextFloor() : !hasChamberCheckpoint()) return;
+                enterLevel(scene.getPrevScenePoint(), false);
+            }
+        }, secondsToSchedulerDelay(floorCleared ? 30 : 5));
+    }
+
+    public void refreshSecondHalfHud() {
+        if (getTowerData().abyssTempTeamIndex <= 0) return;
+        player.sendPacket(new PacketTowerAllDataRsp(player.getServer().getTowerSystem(), this));
+        notifyCurLevelRecordChange();
+        notifyStarConditions(0);
+    }
+
+    private void notifyStarConditions(int lostStar) {
+        var levelData = getCurrentTowerLevelDataMap();
+        if (levelData == null) return;
+
+        player.sendPacket(new PacketTowerLevelStarCondNotify(
+                getCurrentFloorId(), getCurrentLevel(), levelData, currentPossibleStars, lostStar));
     }
 
     public void notifyCurLevelRecordChange() {
@@ -961,7 +1116,7 @@ public class TowerManager extends BasePlayerManager {
     public void notifyCurLevelRecordChangeWhenDone(int stars) {
         // Premature settle during mid-half must not advance the chamber or flip team index
         // back to the upper half — that cancels applyMidHalfTeamSwap.
-        if (midHalfCutscenePending) {
+        if (isMidHalfTransitionPending()) {
             Grasscutter.getLogger()
                     .warn(
                             "Tower notifyCurLevelRecordChangeWhenDone skipped uid={} - mid-half pending",
@@ -980,12 +1135,18 @@ public class TowerManager extends BasePlayerManager {
             var prevRecord = recordMap.get(currentFloorId);
             int levelId = getCurrentLevelId();
             int prevStars = prevRecord.getLevelStars(levelId);
-            if (stars > prevStars) {
+            if (!prevRecord.hasPassedLevel(levelId) || stars > prevStars) {
                 recordMap.put(currentFloorId, prevRecord.setLevelStars(levelId, stars));
             }
         }
 
+        if (player.getScene() != null && (getCurrentLevel() < LEVELS_PER_FLOOR || hasNextFloor())) {
+            clearedChamberScene = player.getScene();
+            clearedChamberRecord = buildChamberRecord(currentFloorId, getCurrentLevel(), getTowerData().abyssTempTeamIndex <= 0);
+        }
         this.getTowerData().currentLevel++;
+        getTowerData().chamberCheckpoint = hasNextLevel();
+        getTowerData().selectedTowerBuffId = 0;
         // Next chamber always begins on the upper half / team 0.
         getTowerData().abyssTempTeamIndex = 0;
 
@@ -998,24 +1159,18 @@ public class TowerManager extends BasePlayerManager {
             if (nextFloorId > 0) {
                 recordMap.computeIfAbsent(nextFloorId, TowerLevelRecord::new);
             }
-            try {
-                player.getSession().send(PacketTowerCurLevelRecordChangeNotify.empty());
-            } catch (Throwable ignored) {
-                // Best effort — must not abort settle.
+            if (nextFloorId == 0 && player.getSession() != null) {
+                player.sendPacket(PacketTowerCurLevelRecordChangeNotify.empty());
             }
             Grasscutter.getLogger()
                     .info(
-                            "Tower floor cleared uid={} floor={} stars={} nextUnlocked={} (CurLevel cleared for claims)",
+                            "Tower floor cleared uid={} floor={} stars={} nextUnlocked={}",
                             player.getUid(),
                             currentFloorId,
                             recordMap.get(currentFloorId) != null
                                     ? recordMap.get(currentFloorId).getStarCount()
                                     : stars,
                             nextFloorId);
-        } else {
-            player
-                    .getSession()
-                    .send(new PacketTowerCurLevelRecordChangeNotify(currentFloorId, getCurrentLevel()));
         }
         player.save();
     }
@@ -1025,21 +1180,21 @@ public class TowerManager extends BasePlayerManager {
     }
 
     public int getNextFloorId() {
-        return this.player
-                .getServer()
-                .getTowerSystem()
-                .getNextFloorId(this.getTowerData().currentFloorId);
+        return TowerSystem.getNextFloorId(getCurrentSchedule(), getCurrentFloorId());
     }
 
     public boolean hasNextFloor() {
-        return this.player
-                        .getServer()
-                        .getTowerSystem()
-                        .getNextFloorId(this.getTowerData().currentFloorId)
-                > 0;
+        return getNextFloorId() > 0;
+    }
+
+    private void cancelHalfTransition() {
+        if (midHalfTransition.getAndSet(null) != null) {
+            player.sendPacket(new PacketCutSceneEndNotify(HALF_TRANSITION_CUTSCENE));
+        }
     }
 
     public void clearEntry() {
+        cancelHalfTransition();
         getTowerData().entryScene = 0;
     }
 
@@ -1081,7 +1236,7 @@ public class TowerManager extends BasePlayerManager {
             return false;
         }
 
-        var schedule = player.getServer().getTowerSystem().getCurrentTowerScheduleData();
+        var schedule = getCurrentSchedule();
         var totals = new LinkedHashMap<Integer, Integer>();
         int progress = claimed;
         while (progress + 3 <= 9 && stars >= progress + 3) {
@@ -1102,7 +1257,9 @@ public class TowerManager extends BasePlayerManager {
             for (var param : reward.getRewardItemList()) {
                 if (param == null || param.getId() <= 0 || param.getCount() <= 0) continue;
                 try {
-                    totals.merge(param.getId(), param.getCount(), Math::addExact);
+                    int count = param.getCount();
+                    if (param.getId() == 201 || param.getId() == 202) count = Math.multiplyExact(count, 20);
+                    totals.merge(param.getId(), count, Math::addExact);
                 } catch (ArithmeticException invalidCount) {
                     return false;
                 }
@@ -1141,36 +1298,20 @@ public class TowerManager extends BasePlayerManager {
 
     /** Convert real seconds to {@link emu.grasscutter.server.scheduler.ServerTaskScheduler} delay. */
     private static int secondsToSchedulerDelay(int seconds) {
-        return Math.max(1, seconds);
-    }
-
-    /** @deprecated Prefer {@link #secondsToSchedulerDelay(int)} for server-scheduler delays. */
-    private static int secondsToTicks(int seconds) {
-        return secondsToSchedulerDelay(seconds);
+        return (int) Math.ceilDiv(seconds * 1000L, Math.max(1, GAME_INFO.tickRateMs));
     }
 
     public void mirrorTeamSetUp(int teamId) {
-        getTowerData().abyssTempTeamIndex = teamId;
-        getTowerData().resumeAbyssOnLogin = true;
-
-        Position bornPos = resolveChamberBornPos();
-        Position bornRot = resolveChamberBornRot();
-
-        pendingMidHalfTeamId = teamId;
-        pendingMidHalfPos = new Position(bornPos);
-        pendingMidHalfRot = new Position(bornRot);
-        midHalfCutscenePending = true;
-        midHalfEarliestSwapMs =
-                System.currentTimeMillis() + MID_HALF_TRANSITION_SECONDS * 1000L;
-        // Freeze the two parties now — settle/exit races can empty TowerData.abyssTeamGuids
-        // before the delayed swap runs.
-        pendingMidHalfTeamGuids = copyTeamGuids(getAbyssTeamGuids());
-        if (pendingMidHalfTeamGuids.isEmpty()) {
-            // Still have live temporary parties — remember them so the delayed swap cannot
-            // hit "abyssTeamGuids empty" after a premature settle race.
+        var teams = copyTeamGuids(getAbyssTeamGuids());
+        if (teams.isEmpty()) {
             ensureAbyssTemporaryTeams();
-            pendingMidHalfTeamGuids = copyTeamGuids(getAbyssTeamGuids());
+            teams = copyTeamGuids(getAbyssTeamGuids());
         }
+        var transition = new MidHalfTransition(
+                player.getScene(), teamId, new Position(resolveChamberBornPos()),
+                new Position(resolveChamberBornRot()), teams);
+        if (!midHalfTransition.compareAndSet(null, transition)) return;
+        getTowerData().abyssTempTeamIndex = teamId;
 
         // Upper-half challenge often stays inProgress through MirrorTeamSetUp — that keeps the
         // left HUD on "the upper half" and keeps star-timer ticks going. Finish it quietly as success.
@@ -1181,10 +1322,6 @@ public class TowerManager extends BasePlayerManager {
             if (challenge != null) {
                 if (challenge.inProgress()) {
                     challenge.finishSuccessQuiet();
-                } else {
-                    player.sendPacket(
-                            new emu.grasscutter.server.packet.send.PacketDungeonChallengeFinishNotify(
-                                    challenge));
                 }
                 scene.setChallenge(null);
             }
@@ -1193,82 +1330,20 @@ public class TowerManager extends BasePlayerManager {
                     .warn("Tower mid-half end upper challenge uid={}: {}", player.getUid(), t.toString());
         }
 
-        int delayTicks = secondsToSchedulerDelay(MID_HALF_FALLBACK_SECONDS);
-        Grasscutter.getLogger()
-                .info(
-                        "Tower mid-half uid={} teamId={} fallback={}s (schedulerDelay={}) pos={}",
-                        player.getUid(),
-                        teamId,
-                        MID_HALF_FALLBACK_SECONDS,
-                        delayTicks,
-                        bornPos);
-
-        // Flip UI to the lower half during the hold.
-        player
-                .getSession()
-                .send(
-                        new PacketTowerCurLevelRecordChangeNotify(
-                                getTowerData().currentFloorId, getCurrentLevel(), false, player));
-
-        player.sendPacket(new PacketTowerMiddleLevelChangeTeamNotify());
-        player.sendPacket(new PacketCutsceneBeginNotify(MID_HALF_CUTSCENE_ID));
-        Grasscutter.getLogger()
-                .info("Tower mid-half uid={} cutscene={}", player.getUid(), MID_HALF_CUTSCENE_ID);
-
-        final int applyTeamId = teamId;
-        player
-                .getServer()
-                .getScheduler()
-                .scheduleDelayedTask(
-                        () -> {
-                            if (!midHalfCutscenePending || pendingMidHalfTeamId != applyTeamId) {
-                                return;
-                            }
-                            Grasscutter.getLogger()
-                                    .info(
-                                            "Tower mid-half fallback swap uid={} after {}s",
-                                            player.getUid(),
-                                            MID_HALF_FALLBACK_SECONDS);
-                            completeMidHalfSwap();
-                        },
-                        delayTicks);
-    }
-
-    /** Prevent GM playback of the cutscene ID while a lower-half swap is pending. */
-    public boolean isAwaitingCutsceneFinish(int cutsceneId) {
-        return cutsceneId == MID_HALF_CUTSCENE_ID && midHalfCutscenePending;
-    }
-
-    /** The mid-half cutscene finished → swap once the minimum hold has passed. */
-    public void onMidHalfCutsceneFinished(int cutsceneId) {
-        if (cutsceneId != MID_HALF_CUTSCENE_ID) return;
-        if (!midHalfCutscenePending) return;
-        Grasscutter.getLogger()
-                .info("Tower mid-half CutSceneFinish uid={} → swap", player.getUid());
-        completeMidHalfSwap();
-    }
-
-    private void completeMidHalfSwap() {
-        if (!midHalfCutscenePending) return;
-        long now = System.currentTimeMillis();
-        if (now < midHalfEarliestSwapMs) {
-            int remainMs = (int) (midHalfEarliestSwapMs - now);
-            int delay = Math.max(1, (remainMs + 999) / 1000);
-            player.getServer().getScheduler().scheduleDelayedTask(this::completeMidHalfSwap, delay);
-            return;
-        }
-        int teamId = pendingMidHalfTeamId;
-        Position bornPos = pendingMidHalfPos;
-        Position bornRot = pendingMidHalfRot;
-        midHalfCutscenePending = false;
-        pendingMidHalfTeamId = -1;
-        pendingMidHalfPos = null;
-        pendingMidHalfRot = null;
-        midHalfEarliestSwapMs = 0;
-        List<List<Long>> midHalfGuids = pendingMidHalfTeamGuids;
-        pendingMidHalfTeamGuids = null;
-        if (teamId < 0 || bornPos == null || bornRot == null) return;
-        applyMidHalfTeamSwap(teamId, bornPos, bornRot, midHalfGuids);
+        player.sendPacket(new PacketCutsceneBeginNotify(HALF_TRANSITION_CUTSCENE, true));
+        notifyCurLevelRecordChange();
+        player.getServer().getScheduler().scheduleDelayedTask(() -> {
+            if (midHalfTransition.compareAndSet(transition, null)
+                    && player.getScene() == transition.scene()) {
+                try {
+                    if (!applyMidHalfTeamSwap(transition.teamId(), transition.pos(), transition.rot(), transition.teams())) return;
+                } finally {
+                    player.sendPacket(new PacketCutSceneEndNotify(HALF_TRANSITION_CUTSCENE));
+                }
+                notifyCurLevelRecordChange();
+                player.sendPacket(new PacketCommonPlayerTipsNotify("UI_TOWER_PART_02", 0));
+            }
+        }, secondsToSchedulerDelay(MID_HALF_TRANSITION_SECONDS));
     }
 
     private static List<List<Long>> copyTeamGuids(List<List<Long>> teams) {
@@ -1300,12 +1375,12 @@ public class TowerManager extends BasePlayerManager {
         return ensureAbyssTemporaryTeams(null, getTowerData().abyssTempTeamIndex);
     }
 
-    private void applyMidHalfTeamSwap(
+    private boolean applyMidHalfTeamSwap(
             int teamId, Position bornPos, Position bornRot, List<List<Long>> fallbackGuids) {
         if (player.getSession() == null || !player.getSession().isActive()) {
             Grasscutter.getLogger()
                     .warn("Tower mid-half aborted uid={}: session inactive", player.getUid());
-            return;
+            return false;
         }
 
         // Always pin the index to the pending lower team — a premature settle may have reset it to 0.
@@ -1318,7 +1393,7 @@ public class TowerManager extends BasePlayerManager {
                             "Tower mid-half aborted uid={}: cannot rebuild temporaryTeam for teamId={}",
                             player.getUid(),
                             teamId);
-            return;
+            return false;
         }
 
         if (player.getTeamManager().getTemporaryTeamCount() <= teamId) {
@@ -1328,7 +1403,7 @@ public class TowerManager extends BasePlayerManager {
                             player.getUid(),
                             teamId,
                             player.getTeamManager().getTemporaryTeamCount());
-            return;
+            return false;
         }
 
         player.getPosition().set(bornPos);
@@ -1357,59 +1432,17 @@ public class TowerManager extends BasePlayerManager {
             scene.broadcastPacket(new PacketScenePlayerLocationNotify(scene));
         }
 
-        // teamId 0 = the upper half, 1+ = the lower half — force is_upper_part=false onto the wire (proto3 omits false).
-        boolean isUpper = teamId <= 0;
-        player.sendPacket(PacketTowerCurLevelRecordChangeNotify.empty());
-        player
-                .getSession()
-                .send(
-                        new PacketTowerCurLevelRecordChangeNotify(
-                                getTowerData().currentFloorId, getCurrentLevel(), isUpper, player));
-        // Refresh star objectives under the the lower half label.
-        player
-                .getSession()
-                .send(
-                        new PacketTowerLevelStarCondNotify(
-                                getTowerData().currentFloorId, getCurrentLevel(), 4));
-
         this.fillTeamEnergy();
-        // Lower team entities are new — re-attach moon blessing / floor LevelEntity abilities.
         notifyTowerLevelEntityAbilities();
-        // Re-assert the lower half after ability/team packets (client often snaps back to the upper half).
-        for (int sec : new int[] {1, 2, 3}) {
-            final int at = sec;
-            player
-                    .getServer()
-                    .getScheduler()
-                    .scheduleDelayedTask(
-                            () -> {
-                                if (player.getSession() == null || !player.getSession().isActive()) return;
-                                if (getTowerData().abyssTempTeamIndex != teamId) return;
-                                player
-                                        .getSession()
-                                        .send(
-                                                new PacketTowerCurLevelRecordChangeNotify(
-                                                        getTowerData().currentFloorId,
-                                                        getCurrentLevel(),
-                                                        isUpper,
-                                                        player));
-                            },
-                            secondsToTicks(at));
-        }
-        Grasscutter.getLogger()
-                .info(
-                        "Tower mid-half applied uid={} teamId={} isUpper={} activeTeam={} lead={}",
-                        player.getUid(),
-                        teamId,
-                        isUpper,
-                        player.getTeamManager().getActiveTeam().size(),
-                        player.getTeamManager().getCurrentCharacterIndex());
+        notifyStarConditions(0);
+        Grasscutter.getLogger().info("Tower mid-half applied uid={} teamId={}", player.getUid(), teamId);
+        return true;
     }
 
     /** Roll and cache the three buff cards for the current chamber. */
     public List<Integer> rollCurrentChamberBuffs() {
         var levelData = getCurrentTowerLevelDataMap();
-        var schedule = player.getServer().getTowerSystem().getCurrentTowerScheduleData();
+        var schedule = getCurrentSchedule();
         int scheduleId = schedule != null ? schedule.getScheduleId() : 0;
         var offerings = TowerBuffHelper.rollBuffOfferings(levelData, scheduleId);
         var data = getTowerData();

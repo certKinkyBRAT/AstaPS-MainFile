@@ -94,12 +94,16 @@ public class WorldChallenge {
         }
         this.progress = true;
         this.startedAt = getScene().getSceneTimeSeconds();
-        getScene().broadcastPacket(new PacketDungeonChallengeBeginNotify(this));
-        challengeTriggers.forEach(t -> t.onBegin(this));
-
+        // The client needs the active floor and half before it binds the challenge HUD.
         var dungeonManager = scene.getDungeonManager();
         if (dungeonManager != null && dungeonManager.isTowerDungeon() && towerManager != null) {
             towerManager.onBegin();
+        }
+
+        getScene().broadcastPacket(new PacketDungeonChallengeBeginNotify(this));
+        challengeTriggers.forEach(t -> t.onBegin(this));
+        if (dungeonManager != null && dungeonManager.isTowerDungeon() && towerManager != null) {
+            towerManager.refreshSecondHalfHud();
         }
     }
 

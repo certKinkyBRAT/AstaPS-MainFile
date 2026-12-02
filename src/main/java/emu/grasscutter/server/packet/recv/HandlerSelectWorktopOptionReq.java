@@ -4,6 +4,7 @@ import emu.grasscutter.game.dungeons.fallback.MissingDomainFallbackManager;
 import emu.grasscutter.game.entity.*;
 import emu.grasscutter.game.entity.gadget.GadgetWorktop;
 import emu.grasscutter.game.quest.enums.QuestContent;
+import emu.grasscutter.game.tower.TowerAbyssFix;
 import emu.grasscutter.net.packet.*;
 import emu.grasscutter.net.proto.RetcodeOuterClass.Retcode;
 import emu.grasscutter.net.proto.SelectWorktopOptionReqOuterClass.SelectWorktopOptionReq;
@@ -25,6 +26,7 @@ public class HandlerSelectWorktopOptionReq extends PacketHandler {
             var scene = player.getScene();
             var entity = scene == null ? null : scene.getEntityById(req.getGadgetEntityId());
 
+            if (player.getTowerManager().isMidHalfTransitionPending()) return;
             if (!(entity instanceof EntityGadget gadget)) {
                 retcode = Retcode.RET_GADGET_NOT_EXIST;
                 return;
@@ -38,6 +40,15 @@ public class HandlerSelectWorktopOptionReq extends PacketHandler {
             if (!(gadget.getContent() instanceof GadgetWorktop worktop)
                     || !worktop.getWorktopOptions().contains(req.getOptionId())) {
                 retcode = Retcode.RET_WORKTOP_OPTION_NOT_EXIST;
+                return;
+            }
+
+            var dungeon = scene.getDungeonManager();
+            if (req.getOptionId() == TowerAbyssFix.NEXT_FLOOR_OPTION && TowerAbyssFix.isTowerKey(gadget)
+                    && dungeon != null && dungeon.isTowerDungeon() && dungeon.isEnded()
+                    && player.getTowerManager().getCurrentLevel() == 4 && player.getTowerManager().hasNextFloor()) {
+                retcode = player.getTowerManager().enterLevel(scene.getPrevScenePoint(), false)
+                        ? Retcode.RET_SUCC : Retcode.RET_FAIL;
                 return;
             }
 

@@ -20,7 +20,7 @@ public class HandlerTowerTeamSelectReq extends PacketHandler {
                         .toList();
 
         var player = session.getPlayer();
-        TowerAbyssFix.rememberEntry(player);
+        if (!TowerAbyssFix.isInTowerDungeon(player)) TowerAbyssFix.rememberEntry(player);
         synchronized (player.getTowerManager()) {
             player.getTowerManager().teamSelect(req.getFloorId(), towerTeams);
         }

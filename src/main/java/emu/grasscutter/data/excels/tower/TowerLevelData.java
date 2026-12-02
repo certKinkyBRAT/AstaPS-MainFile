@@ -65,23 +65,22 @@ public class TowerLevelData extends GameResource {
         if (star < 0 || conds == null || star >= conds.size()) {
             return TowerCondType.TOWER_COND_NONE;
         }
-        var condType = conds.get(star).towerCondType;
+        var condition = conds.get(star);
+        var condType = condition != null ? condition.towerCondType : null;
         return condType == null ? TowerCondType.TOWER_COND_NONE : condType;
     }
 
     public TowerCondTimeParams getTimeCond(int star) {
-        if (star < 0 || conds == null || star >= conds.size()) {
-            return null;
-        }
+        if (getCondType(star) != TowerCondType.TOWER_COND_CHALLENGE_LEFT_TIME_MORE_THAN) return null;
         var params = conds.get(star).argumentList;
+        if (params == null || params.size() < 2 || params.get(0) == null || params.get(1) == null) return null;
         return new TowerCondTimeParams(params.get(0), params.get(1));
     }
 
     public TowerCondHpParams getHpCond(int star) {
-        if (star < 0 || conds == null || star >= conds.size()) {
-            return null;
-        }
+        if (getCondType(star) != TowerCondType.TOWER_COND_LEFT_HP_GREATER_THAN) return null;
         var params = conds.get(star).argumentList;
+        if (params == null || params.size() < 3 || params.subList(0, 3).contains(null)) return null;
         return new TowerCondHpParams(params.get(0), params.get(1), params.get(2));
     }
 }

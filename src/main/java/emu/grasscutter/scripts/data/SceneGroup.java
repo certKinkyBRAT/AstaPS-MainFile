@@ -13,6 +13,8 @@ import org.luaj.vm2.*;
 @ToString
 @Setter
 public final class SceneGroup {
+    private static final Set<Integer> KENKI_LOWER_HALF_GROUPS = Set.of(234720005, 234726005, 234734005, 234742005, 234746005);
+    private static final Set<Integer> KENKI_TYPES = Set.of(25090101, 25090201, 25090301, 25090401);
     public transient int
             block_id; // Not an actual variable in the scripts but we will keep it here for reference
 
@@ -114,6 +116,16 @@ public final class SceneGroup {
                             .stream()
                             .collect(Collectors.toMap(x -> x.config_id, y -> y, (a, b) -> a));
             this.monsters.values().forEach(m -> m.group = this);
+            // These Floor 12 Chamber 2 lower-half scripts count kills by config ID.
+            if (KENKI_LOWER_HALF_GROUPS.contains(id)) {
+                for (var monster : monsters.values()) {
+                    if (KENKI_TYPES.contains(monster.monster_id)) {
+                        monster.monster_id = 24010101; // Ruin Guard
+                        monster.pose_id = 0;
+                        monster.affix = List.of();
+                    }
+                }
+            }
 
             this.npcs =
                     ScriptLoader.getSerializer().toList(SceneNPC.class, this.bindings.get("npcs")).stream()

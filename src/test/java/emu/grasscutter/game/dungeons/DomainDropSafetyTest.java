@@ -1,7 +1,9 @@
 package emu.grasscutter.game.dungeons;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -212,27 +214,32 @@ final class DomainDropSafetyTest {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {4480, 4484, 4665, 4683, 4687, 5018, 5022, 5060, 5064})
-    void weaponMaterialsInReliquaryProxyAreRejected(int dungeonId) throws IOException {
+    @ValueSource(ints = {
+        4480, 4484, 4665, 4683, 4687, 5018, 5022, 5050, 5060, 5064,
+        5000, 5001, 5002, 5008, 5100, 5101
+    })
+    void repairedArtifactPoolsProduceArtifactRewards(int dungeonId) throws IOException {
         var source = Files.readString(Path.of("data", "DungeonDrop.json"));
         DungeonDrop[] drops = new Gson().fromJson(source, DungeonDrop[].class);
-        Map<Integer, List<DungeonDropEntry>> byId = new HashMap<>();
-        for (DungeonDrop drop : drops) {
-            byId.put(drop.getDungeonId(), drop.getDrops());
+        var pool = Arrays.stream(drops).filter(drop -> drop.getDungeonId() == dungeonId)
+                .findFirst().orElseThrow().getDrops();
+        for (int rolls = 1; rolls <= 3; rolls++) {
+            var rewards = DomainDropRoller.roll(
+                    dungeonId, DungeonSubType.DUNGEON_SUB_RELIQUARY, pool, rolls, false);
+            assertTrue(rewards.stream().anyMatch(item -> item.getId() >= 20000
+                    && item.getId() < 100000));
         }
-        assertTrue(byId.containsKey(dungeonId));
-        assertThrows(IllegalArgumentException.class,
-                () -> DomainDropSafety.validatePool(
-                        dungeonId, byId.get(dungeonId), DungeonSubType.DUNGEON_SUB_RELIQUARY));
     }
 
     @Test
-    void rejectNewMalformedProxiesWithoutRequiringAnUnrelatedDataCleanup() throws IOException {
-        var source = Files.readString(Path.of("data", "DungeonDrop.json"));
+    void everyPoolIsValidAndTheBundledTableMatchesTheLocalTable() throws IOException {
+        var file = Path.of("data", "DungeonDrop.json");
+        var source = Files.readString(file);
+        try (var bundled = getClass().getResourceAsStream("/defaults/data/DungeonDrop.json")) {
+            assertNotNull(bundled);
+            assertArrayEquals(Files.readAllBytes(file), bundled.readAllBytes());
+        }
         DungeonDrop[] drops = new Gson().fromJson(source, DungeonDrop[].class);
-        // The upstream drop table still has six known entries with invalid item pools.
-        // This PR does not rewrite the data. Any *new* invalid pool must fail CI.
-        var existingMalformed = Set.of(5000, 5001, 5002, 5008, 5100, 5101);
         var invalid = new HashSet<Integer>();
         for (DungeonDrop drop : drops) {
             try {
@@ -241,8 +248,7 @@ final class DomainDropSafetyTest {
                 invalid.add(drop.getDungeonId());
             }
         }
-        assertTrue(existingMalformed.containsAll(invalid),
-                "New invalid DungeonDrop.json pool(s): " + invalid);
+        assertTrue(invalid.isEmpty(), "Invalid DungeonDrop.json pool(s): " + invalid);
     }
 
     @Test

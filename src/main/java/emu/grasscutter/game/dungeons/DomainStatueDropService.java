@@ -16,12 +16,16 @@ import emu.grasscutter.game.inventory.InventoryGrantBuilder;
 import emu.grasscutter.game.player.Player;
 import emu.grasscutter.game.player.WeeklyBossClaimState;
 import emu.grasscutter.game.props.ActionReason;
+import emu.grasscutter.game.props.PlayerProperty;
+import emu.grasscutter.game.systems.ReliquarySystem;
 import emu.grasscutter.scripts.constants.EventType;
 import emu.grasscutter.scripts.data.ScriptArgs;
 import emu.grasscutter.server.packet.send.PacketGadgetAutoPickDropInfoNotify;
+import emu.grasscutter.server.packet.send.PacketPlayerPropNotify;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 
 /** Petrified-tree claim implementation shared with {@link DungeonManager}. */
@@ -138,43 +142,31 @@ public final class DomainStatueDropService {
         final ClaimMode paymentMode = mode;
         final WeeklyBossClaimState.Quote payableWeeklyQuote = weeklyQuote;
         final int payableWeeklyBossId = weeklyBossId;
+        boolean artifactDomain = dungeonData.getSubType() == DungeonSubType.DUNGEON_SUB_RELIQUARY;
         int rollTimes = Math.max(1, rewardRollTimes);
         List<GameItem> rewards;
+        int convertedArtifactExp;
         try {
             rewards = buildRewards(player, dm, dungeonData, preview, hasPreview, rollTimes);
+            if (rewards == null || rewards.isEmpty()) {
+                Grasscutter.getLogger().warn("StatueDrop abort: empty rewards dungeon={} statueDrop={}",
+                        dungeonData.getId(), dungeonData.getStatueDrop());
+                return false;
+            }
+            convertedArtifactExp = ReliquaryDomainBonusHelper.prepareRewards(dm, rewards);
         } catch (RuntimeException e) {
             Grasscutter.getLogger()
                     .warn("StatueDrop abort: invalid reward configuration dungeon={}", dungeonData.getId(), e);
             return false;
         }
-        if (rewards == null || rewards.isEmpty()) {
-            Grasscutter.getLogger()
-                    .warn(
-                            "StatueDrop abort: empty rewards dungeon={} statueDrop={}",
-                            dungeonData.getId(),
-                            dungeonData.getStatueDrop());
-            return false;
-        }
-
-        try {
-            ReliquaryDomainBonusHelper.appendToRewards(dm, rewards);
-        } catch (Throwable t) {
-            Grasscutter.getLogger().warn("appendToRewards failed", t);
-        }
-
         // A DungeonManager has one stable claim ID per run, rotated by restartDungeon().
         // Record the intended grant before payment; a crash leaves a receipt for inspection.
         // This is intentionally not a multi-document Mongo transaction.
         RewardGrantJournal journal = new RewardGrantJournal();
         RewardGrantJournal.Key receiptKey = new RewardGrantJournal.Key(
                 RewardGrantJournal.Source.DOMAIN, player.getUid(), dm.getClaimOperationId());
-        List<RewardGrantJournal.Reward> intended;
         List<RewardGrantJournal.Debit> debits;
         try {
-            intended = rewards.stream()
-                    .map(item -> new RewardGrantJournal.Reward(
-                            item.getItemId(), item.getCount(), item.getLevel()))
-                    .toList();
             debits = DomainClaimPaymentSnapshot.debits(
                     paymentMode, payableCostId,
                     payableCostCount,
@@ -205,48 +197,70 @@ public final class DomainStatueDropService {
                             // restartDungeon may have rotated the run while drops were rolled.
                             return false;
                         }
-                        return inventory.addItems(
-                                        items,
-                                        ActionReason.DungeonStatueDrop,
-                                        InventoryAddPolicy.ALL_OR_NOTHING,
-                                        () -> {
-                                            if (payableWeeklyQuote != null) {
-                                                Instant now = Instant.now();
-                                                if (!payableWeeklyQuote.equals(weeklyState.quote(
-                                                        now, payableWeeklyBossId,
-                                                        WeeklyBossClaimState.ORIGINAL_RESIN_COST))) {
+                        // Artifact transfer shares this lock and the same unspent XP balance.
+                        synchronized (inventory) {
+                            var xpBalance = PlayerProperty.PROP_RELIQUARY_TRANSFER_EXP;
+                            int remainingExp = 0;
+                            if (convertedArtifactExp > 0) {
+                                var conversion = ReliquarySystem.convertArtifactExp(
+                                        (long) player.getProperty(xpBalance) + convertedArtifactExp);
+                                conversion.materialCounts().forEach(
+                                        (id, count) -> items.add(new GameItem(id, count)));
+                                remainingExp = conversion.remainingExp();
+                            }
+                            if (artifactDomain) groupStackableRewards(items);
+                            var intended = items.stream()
+                                    .map(item -> new RewardGrantJournal.Reward(
+                                            item.getItemId(), item.getCount(), item.getLevel()))
+                                    .toList();
+                            boolean accepted = inventory.addItems(
+                                            items,
+                                            ActionReason.DungeonStatueDrop,
+                                            InventoryAddPolicy.ALL_OR_NOTHING,
+                                            () -> {
+                                                if (payableWeeklyQuote != null) {
+                                                    Instant now = Instant.now();
+                                                    if (!payableWeeklyQuote.equals(weeklyState.quote(
+                                                            now, payableWeeklyBossId,
+                                                            WeeklyBossClaimState.ORIGINAL_RESIN_COST))) {
+                                                        return false;
+                                                    }
+                                                    authorizedAt[0] = now;
+                                                }
+                                                if (!DomainClaimPaymentPreflight.canPay(
+                                                        player, dungeonData, paymentMode,
+                                                        payableCostId, payableCostCount)
+                                                        || !journal.prepare(receiptKey, intended, debits)) {
                                                     return false;
                                                 }
-                                                authorizedAt[0] = now;
-                                            }
-                                            if (!DomainClaimPaymentPreflight.canPay(
-                                                    player, dungeonData, paymentMode,
-                                                    payableCostId, payableCostCount)
-                                                    || !journal.prepare(receiptKey, intended, debits)) {
+                                                if (payCost(player, paymentMode,
+                                                        payableCostId, payableCostCount)) {
+                                                    return true;
+                                                }
+                                                // A clean failure guarantees no payment. An
+                                                // exception remains unresolved for manual review.
+                                                journal.abortUnpaid(receiptKey);
+                                                dm.rotateClaimIdentityAfterUnpaidAttempt();
                                                 return false;
-                                            }
-                                            if (payCost(player, paymentMode,
-                                                    payableCostId, payableCostCount)) {
-                                                return true;
-                                            }
-                                            // A clean failure guarantees no payment. An
-                                            // exception remains unresolved for manual review.
-                                            journal.abortUnpaid(receiptKey);
-                                            dm.rotateClaimIdentityAfterUnpaidAttempt();
-                                            return false;
-                                        },
-                                        () -> {
-                                            // A paid run remains unclaimable if inventory or
-                                            // the journal fails after confirmation.
-                                            confirmPayment.run();
-                                            if (payableWeeklyQuote != null) {
-                                                weeklyState.recordPaidClaim(authorizedAt[0],
-                                                        payableWeeklyBossId, payableWeeklyQuote);
-                                                player.save();
-                                            }
-                                            journal.confirm(receiptKey);
-                                        })
-                                .allAccepted();
+                                            },
+                                            () -> {
+                                                // A paid run remains unclaimable if inventory or
+                                                // the journal fails after confirmation.
+                                                confirmPayment.run();
+                                                if (payableWeeklyQuote != null) {
+                                                    weeklyState.recordPaidClaim(authorizedAt[0],
+                                                            payableWeeklyBossId, payableWeeklyQuote);
+                                                    player.save();
+                                                }
+                                                journal.confirm(receiptKey);
+                                            })
+                                    .allAccepted();
+                            if (accepted && convertedArtifactExp > 0) {
+                                player.setProperty(xpBalance, remainingExp, false);
+                                player.save();
+                            }
+                            return accepted;
+                        }
                     });
         } catch (RuntimeException e) {
             Grasscutter.getLogger()
@@ -271,6 +285,9 @@ public final class DomainStatueDropService {
                     player.getUid(), dungeonData.getId(), receiptKey.storageId(), failure);
         }
         player.sendPacket(new PacketGadgetAutoPickDropInfoNotify(rewards));
+        if (convertedArtifactExp > 0) {
+            player.sendPacket(new PacketPlayerPropNotify(player, PlayerProperty.PROP_RELIQUARY_TRANSFER_EXP));
+        }
 
         try {
             dm.getScene()
@@ -289,6 +306,24 @@ public final class DomainStatueDropService {
                         rollTimes,
                         rewards.size());
         return true;
+    }
+
+    static void groupStackableRewards(List<GameItem> rewards) {
+        var stacks = new HashMap<Integer, GameItem>();
+        for (var iterator = rewards.iterator(); iterator.hasNext(); ) {
+            var reward = iterator.next();
+            if (reward.getItemData().isUseOnGain()) continue;
+            switch (reward.getItemType()) {
+                case ITEM_VIRTUAL, ITEM_MATERIAL, ITEM_FURNITURE -> {
+                    var first = stacks.putIfAbsent(reward.getItemId(), reward);
+                    if (first != null) {
+                        first.setCount(Math.addExact(first.getCount(), reward.getCount()));
+                        iterator.remove();
+                    }
+                }
+                default -> { }
+            }
+        }
     }
 
     /**

@@ -1,54 +1,51 @@
-/*
- * Decompiled with CFR 0.152.
- * 
- * Could not load the following classes:
- *  emu.grasscutter.data.excels.dungeon.DungeonData
- *  emu.grasscutter.game.dungeons.DungeonManager
- *  emu.grasscutter.game.dungeons.enums.DungeonSubType
- *  emu.grasscutter.game.inventory.GameItem
- */
 package emu.grasscutter.game.dungeons;
 
-import emu.grasscutter.data.excels.dungeon.DungeonData;
-import emu.grasscutter.game.dungeons.DungeonManager;
-import emu.grasscutter.game.dungeons.MaterialDomainTripleHelper;
 import emu.grasscutter.game.dungeons.enums.DungeonSubType;
 import emu.grasscutter.game.inventory.GameItem;
+import emu.grasscutter.game.inventory.ItemType;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
-public final class ReliquaryDomainBonusHelper {
+final class ReliquaryDomainBonusHelper {
     private static final int SANCTIFYING_ESSENCE = 105003;
     private static final int SANCTIFYING_UNCTION = 105002;
     private static final int SANCTIFYING_ELIXIR = 105005;
 
-    private ReliquaryDomainBonusHelper() {
+    private ReliquaryDomainBonusHelper() {}
+
+    static int prepareRewards(DungeonManager dungeon, List<GameItem> rewards) {
+        MaterialDomainTripleHelper.multiplyRewards(dungeon, rewards);
+        if (dungeon.getDungeonData().getSubType() != DungeonSubType.DUNGEON_SUB_RELIQUARY) {
+            return 0;
+        }
+
+        rewards.removeIf(item -> item.getItemId() == SANCTIFYING_ELIXIR);
+        int convertedExp = replaceLowRarityArtifacts(rewards);
+        if (convertedExp == 0 && rewards.stream().noneMatch(item ->
+                item.getItemId() == SANCTIFYING_ESSENCE || item.getItemId() == SANCTIFYING_UNCTION)) {
+            var random = ThreadLocalRandom.current();
+            rewards.add(new GameItem(SANCTIFYING_ESSENCE, random.nextInt(6, 13)));
+            rewards.add(new GameItem(SANCTIFYING_UNCTION, random.nextInt(7, 11)));
+        }
+        return convertedExp;
     }
 
-    public static void appendToRewards(DungeonManager dungeonManager, List<GameItem> list) {
-        if (dungeonManager == null || list == null) {
-            return;
+    static int replaceLowRarityArtifacts(List<GameItem> rewards) {
+        int convertedExp = 0;
+        for (var iterator = rewards.iterator(); iterator.hasNext(); ) {
+            GameItem item = iterator.next();
+            if (item.getItemType() != ItemType.ITEM_RELIQUARY) continue;
+            if (item.getItemData().getRankLevel() == 1) {
+                int baseExp = item.getItemData().getBaseConvExp();
+                if (baseExp <= 0) {
+                    throw new IllegalArgumentException("Missing artifact XP for " + item.getItemId());
+                }
+                convertedExp = Math.addExact(convertedExp, Math.multiplyExact(baseExp, item.getCount()));
+                iterator.remove();
+            } else {
+                item.rollDomainStartingSubstats();
+            }
         }
-        MaterialDomainTripleHelper.multiplyRewards(dungeonManager, list);
-        DungeonData dungeonData = dungeonManager.getDungeonData();
-        if (dungeonData == null || dungeonData.getSubType() != DungeonSubType.DUNGEON_SUB_RELIQUARY) {
-            return;
-        }
-        list.removeIf(gameItem -> gameItem != null && gameItem.getItemId() == 105005);
-        boolean bl = false;
-        for (GameItem gameItem2 : list) {
-            int n;
-            if (gameItem2 == null || (n = gameItem2.getItemId()) != 105003 && n != 105002) continue;
-            bl = true;
-        }
-        if (!bl) {
-            list.add(new GameItem(105003, ReliquaryDomainBonusHelper.rollInclusive(6, 12)));
-            list.add(new GameItem(105002, ReliquaryDomainBonusHelper.rollInclusive(7, 10)));
-        }
-    }
-
-    private static int rollInclusive(int n, int n2) {
-        return n + ThreadLocalRandom.current().nextInt(n2 - n + 1);
+        return convertedExp;
     }
 }
-

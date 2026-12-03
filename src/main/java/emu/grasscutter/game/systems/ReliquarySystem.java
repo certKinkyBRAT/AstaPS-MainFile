@@ -269,8 +269,6 @@ public final class ReliquarySystem {
 
     private void transfer(GetReliquaryTransferReq req) {
         require(req.getGuidListCount() > 0 && req.getGuidListCount() <= 3000);
-        var config = ReliquaryConfig.get();
-        require(!config.transfer.isEmpty());
         var inputs = new LinkedHashMap<Long, GameItem>();
         long added = 0;
         for (long guid : req.getGuidListList()) {
@@ -287,17 +285,9 @@ public final class ReliquarySystem {
         }
         int before = player.getProperty(PlayerProperty.PROP_RELIQUARY_TRANSFER_EXP);
         require(before >= 0);
-        long remaining = before + added;
-        var counts = new TreeMap<Integer, Integer>();
-        for (var bundle : config.transfer) {
-            long n = remaining / bundle.exp();
-            remaining %= bundle.exp();
-            for (var entry : bundle.items().entrySet())
-                if (n > 0)
-                    counts.merge(
-                            entry.getKey(), Math.toIntExact(n * entry.getValue()), Math::addExact);
-        }
-        int balance = Math.toIntExact(remaining);
+        var conversion = convertArtifactExp(before + added);
+        var counts = conversion.materialCounts();
+        int balance = conversion.remainingExp();
         var rewards =
                 counts.entrySet().stream()
                         .map(e -> new GameItem(e.getKey(), e.getValue()))
@@ -335,6 +325,25 @@ public final class ReliquarySystem {
                         rsp.addTransferItemList(
                                 ItemParam.newBuilder().setItemId(id).setCount(count)));
         send(PacketOpcodes.GetReliquaryTransferRsp, rsp.build());
+    }
+
+    public record ArtifactExpConversion(Map<Integer, Integer> materialCounts, int remainingExp) {}
+
+    /** Use the client-configured artifact XP materials and keep the unspent XP exactly. */
+    public static ArtifactExpConversion convertArtifactExp(long availableExp) {
+        var bundles = ReliquaryConfig.get().transfer;
+        require(availableExp >= 0 && !bundles.isEmpty());
+        var counts = new TreeMap<Integer, Integer>();
+        long remaining = availableExp;
+        for (var bundle : bundles) {
+            long count = remaining / bundle.exp();
+            remaining %= bundle.exp();
+            if (count == 0) continue;
+            for (var item : bundle.items().entrySet()) {
+                counts.merge(item.getKey(), Math.toIntExact(count * item.getValue()), Math::addExact);
+            }
+        }
+        return new ArtifactExpConversion(Collections.unmodifiableMap(counts), Math.toIntExact(remaining));
     }
 
     private void consume(Collection<GameItem> inputs) {

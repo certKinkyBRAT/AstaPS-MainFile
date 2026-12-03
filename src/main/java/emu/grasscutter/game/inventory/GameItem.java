@@ -267,6 +267,28 @@ public class GameItem {
         }
     }
 
+    /** Roll four fresh substats with normal selection weights, then maximize their values. */
+    public void rollDomainStartingSubstats() {
+        var affixes = GameDepot.getRelicAffixList(itemData.getAppendPropDepotId());
+        if (affixes == null) {
+            throw new IllegalStateException("Missing substat depot for artifact " + itemId);
+        }
+        appendPropIdList.clear();
+        addAppendProps(4);
+        if (appendPropIdList.size() != 4) {
+            throw new IllegalStateException("Could not roll four substats for artifact " + itemId);
+        }
+        var maxByProperty = new EnumMap<FightProperty, ReliquaryAffixData>(FightProperty.class);
+        for (var affix : affixes) {
+            maxByProperty.merge(affix.getFightProp(), affix,
+                    (a, b) -> a.getPropValue() >= b.getPropValue() ? a : b);
+        }
+        appendPropIdList.replaceAll(id -> {
+            var rolled = GameData.getReliquaryAffixDataMap().get(id);
+            return maxByProperty.get(rolled.getFightProp()).getId();
+        });
+    }
+
     private Set<FightProperty> getAppendFightProperties() {
         Set<FightProperty> props = new HashSet<>();
         // Previously this would check no more than the first four affixes, however custom artifacts may

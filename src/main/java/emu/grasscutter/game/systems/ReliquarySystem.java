@@ -365,11 +365,7 @@ public final class ReliquarySystem {
                         == c.value("CONST_VALUE_RELIQUARY_DUST_PARAM_1", 0));
         var chosen = req.getAppendPropTypeListList();
         require(new HashSet<>(chosen).size() == 2);
-        int expected = ArtifactTransmuterSystem.effectiveAppendPropNum(value.getItemData());
-        if (value.getItemData().getAddPropLevels() != null)
-            for (int level : value.getItemData().getAddPropLevels())
-                if (level <= value.getLevel()) expected++;
-        require(value.getAppendPropIdList().size() == expected);
+        require(hasValidReshapeRollCount(value, limits.get(2)));
         for (int type : chosen) {
             var match =
                     value.getAppendPropIdList().stream()
@@ -425,6 +421,17 @@ public final class ReliquarySystem {
         send(
                 PacketOpcodes.GetReliquaryDustRsp,
                 GetReliquaryDustRsp.newBuilder().setGuid(req.getGuid()).build());
+    }
+
+    static boolean hasValidReshapeRollCount(GameItem item, int minimumStartingRolls) {
+        int startingRolls = item.getAppendPropIdList().size();
+        if (item.getItemData().getAddPropLevels() != null) {
+            for (int level : item.getItemData().getAddPropLevels()) {
+                if (level <= item.getLevel()) startingRolls--;
+            }
+        }
+        // Domain rewards can start at four even when their item ID encodes three.
+        return startingRolls >= minimumStartingRolls && startingRolls <= 4;
     }
 
     private GameItem pendingItem() {

@@ -775,11 +775,15 @@ public final class ReliquaryDustSystem {
             if (id == 0) return null;
             base.add(id);
         }
+        var upgradeTypes = new WeightedList<FightProperty>();
+        for (var type : types) {
+            upgradeTypes.add(chosen.contains(type.getId()) ? 1.40 : 1.0, type);
+        }
         for (int attempt = 0; attempt < 10000; attempt++) {
             var result = new ArrayList<>(base);
             int hits = 0;
             for (int i = 4; i < old.size(); i++) {
-                var type = types.get(ThreadLocalRandom.current().nextInt(4));
+                var type = upgradeTypes.next();
                 int id = rollNativeAffix(pool, type, true);
                 if (id == 0) return null;
                 result.add(id);

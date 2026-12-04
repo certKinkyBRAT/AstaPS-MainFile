@@ -12,5 +12,11 @@ import emu.grasscutter.data.excels.reliquary.ReliquaryAffixData;
 public interface ArtifactRollBias {
     ArtifactRollBias NONE = affix -> 1;
 
+    ArtifactRollBias ENHANCEMENT = affix -> switch (affix.getFightProp()) {
+        case FIGHT_PROP_CRITICAL, FIGHT_PROP_CRITICAL_HURT -> 1.25;
+        default -> 1;
+    };
+
+
     double weigh(ReliquaryAffixData affix);
 }

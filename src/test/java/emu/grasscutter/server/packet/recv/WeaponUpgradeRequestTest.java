@@ -3,16 +3,20 @@ package emu.grasscutter.server.packet.recv;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.google.gson.Gson;
+import com.google.protobuf.CodedInputStream;
 import com.google.protobuf.CodedOutputStream;
 import com.google.protobuf.UnknownFieldSet;
 
 import emu.grasscutter.ServerResourceFixture;
 import emu.grasscutter.data.GameData;
+import emu.grasscutter.data.GameDepot;
 import emu.grasscutter.data.common.ItemParamData;
 import emu.grasscutter.data.excels.ItemData;
+import emu.grasscutter.data.excels.reliquary.ReliquaryAffixData;
 import emu.grasscutter.data.excels.reliquary.ReliquaryLevelData;
 import emu.grasscutter.data.excels.weapon.WeaponLevelData;
 import emu.grasscutter.data.excels.weapon.WeaponPromoteData;
+import emu.grasscutter.game.inventory.ArtifactRollBias;
 import emu.grasscutter.game.inventory.GameItem;
 import emu.grasscutter.game.inventory.Inventory;
 import emu.grasscutter.game.player.Player;
@@ -222,6 +226,81 @@ final class WeaponUpgradeRequestTest {
         assertEquals(0, relic.saves);
         assertSame(food, inventory.items.get(FOOD));
         assertEquals(counts, inventory.counts);
+    }
+
+    @Test
+    void artifactEnhancementFavorsBothCritStatsWithoutChangingOtherWeights() {
+        var critRate = GSON.fromJson("{\"propType\":\"FIGHT_PROP_CRITICAL\"}", ReliquaryAffixData.class);
+        var critDamage = GSON.fromJson("{\"propType\":\"FIGHT_PROP_CRITICAL_HURT\"}", ReliquaryAffixData.class);
+        var attack = GSON.fromJson("{\"propType\":\"FIGHT_PROP_ATTACK_PERCENT\"}", ReliquaryAffixData.class);
+        assertEquals(1.25, ArtifactRollBias.ENHANCEMENT.weigh(critRate));
+        assertEquals(1.25, ArtifactRollBias.ENHANCEMENT.weigh(critDamage));
+        assertEquals(1.0, ArtifactRollBias.ENHANCEMENT.weigh(attack));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void finalArtifactEnhancementAddsAndReportsTheMaxCritRoll() throws Exception {
+        int depot = 9915;
+        int low = 9915011;
+        int high = 9915012;
+        var affixes = GameData.getReliquaryAffixDataMap();
+        var depots = (Int2ObjectMap<List<ReliquaryAffixData>>)
+                field(GameDepot.class, "relicAffixDepot").get(null);
+        var oldLevel = relicLevels().get(RANK_FIVE_LEVEL_ONE + 19);
+        try {
+            for (int id : List.of(low, high)) {
+                affixes.put(id, GSON.fromJson("""
+                        {"id":%d,"depotId":%d,"propType":"FIGHT_PROP_CRITICAL",
+                         "propValue":%s,"weight":100,"upgradeWeight":100}
+                        """.formatted(id, depot, id == low ? "0.0272" : "0.0389"),
+                        ReliquaryAffixData.class));
+            }
+            depots.put(depot, List.of(affixes.get(low), affixes.get(high)));
+
+            var relic = relic(TARGET, 20);
+            var definition = GSON.fromJson("""
+                    {"id":991501,"itemType":"ITEM_RELIQUARY","rankLevel":5,"maxLevel":21,
+                     "appendPropDepotId":9915,"addPropLevels":[5,9,13,17,21]}
+                    """, ItemData.class);
+            definition.onLoad();
+            relic.setItemData(definition);
+            var oldAffixes = List.of(low, low, low, low);
+            relic.getAppendPropIdList().addAll(oldAffixes);
+            relicLevels().put(RANK_FIVE_LEVEL_ONE + 19, GSON.fromJson(
+                    "{\"rank\":5,\"level\":20,\"exp\":100}", ReliquaryLevelData.class));
+            relic(FOOD, 1);
+
+            system.upgradeRelic(player, TARGET, List.of(FOOD), List.of());
+
+            assertEquals(21, relic.getLevel());
+            var newAffixes = List.of(low, low, low, low, high);
+            assertEquals(newAffixes, relic.getAppendPropIdList());
+            assertEquals(0.0389f, affixes.get(high).getPropValue(), 0.000001f);
+            assertEquals(List.of(PacketOpcodes.StoreItemChangeNotify,
+                            PacketOpcodes.ReliquaryUpgradeRsp, PacketOpcodes.ReliquaryReforgeDataNotify),
+                    player.packets.stream().map(BasePacket::getOpcode).toList());
+            var wire = UnknownFieldSet.parseFrom(player.packets.get(1).getData());
+            assertEquals(oldAffixes, packedUInt32(wire, 6));
+            assertEquals(newAffixes, packedUInt32(wire, 5));
+            assertTrue(StoreItemChangeNotify.parseFrom(player.packets.getFirst().getData())
+                    .getItemListList().stream().anyMatch(item -> item.getGuid() == TARGET
+                            && item.getEquip().getReliquary().getAppendPropIdListList().equals(newAffixes)));
+        } finally {
+            depots.remove(depot);
+            affixes.remove(low);
+            affixes.remove(high);
+            if (oldLevel == null) relicLevels().remove(RANK_FIVE_LEVEL_ONE + 19);
+            else relicLevels().put(RANK_FIVE_LEVEL_ONE + 19, oldLevel);
+        }
+    }
+
+    private static List<Integer> packedUInt32(UnknownFieldSet wire, int fieldNumber) throws Exception {
+        var input = CodedInputStream.newInstance(
+                wire.getField(fieldNumber).getLengthDelimitedList().getFirst().asReadOnlyByteBuffer());
+        var values = new ArrayList<Integer>();
+        while (!input.isAtEnd()) values.add(input.readUInt32());
+        return values;
     }
 
     @Test

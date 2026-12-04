@@ -264,7 +264,7 @@ public class InventorySystem extends BaseGameSystem {
             }
         }
 
-        relic.addAppendProps(upgrades);
+        relic.addMaxEnhancementRolls(upgrades);
 
         // Save
         relic.setLevel(level);
@@ -286,6 +286,10 @@ public class InventorySystem extends BaseGameSystem {
         // Packet
         player.sendPacket(new PacketStoreItemChangeNotify(relic));
         player.sendPacket(new PacketReliquaryUpgradeRsp(relic, rate, oldLevel, oldAppendPropIdList));
+        // Artifact levels are stored one-based, so +20 is level 21.
+        if (relic.getItemData().getRankLevel() == 5 && level == 21 && oldLevel < level) {
+            new ReliquarySystem(player, 0).sendReforgeState();
+        }
 
         try {
             emu.grasscutter.game.player.InvestigationHandbookHelper.refreshAndNotify(player);

@@ -8,20 +8,28 @@ import emu.grasscutter.ServerResourceFixture;
 import emu.grasscutter.data.GameData;
 import emu.grasscutter.data.common.ItemParamData;
 import emu.grasscutter.data.excels.ItemData;
+import emu.grasscutter.data.excels.reliquary.ReliquaryAffixData;
 import emu.grasscutter.game.inventory.*;
 import emu.grasscutter.game.player.Player;
 import emu.grasscutter.game.props.ActionReason;
 import emu.grasscutter.net.packet.BasePacket;
 import emu.grasscutter.net.packet.PacketOpcodes;
+import emu.grasscutter.net.proto.GetReliquaryDustReqOuterClass.GetReliquaryDustReq;
+import emu.grasscutter.net.proto.GetReliquaryDustSelectReqOuterClass.GetReliquaryDustSelectReq;
 import emu.grasscutter.net.proto.GetReliquaryOfferingReqOuterClass.GetReliquaryOfferingReq;
 import emu.grasscutter.net.proto.GetReliquaryOfferingRspOuterClass.GetReliquaryOfferingRsp;
 import emu.grasscutter.net.proto.ItemParamOuterClass.ItemParam;
+import emu.grasscutter.net.proto.ReliquaryReforgeDataNotifyOuterClass.ReliquaryReforgeDataNotify;
 import emu.grasscutter.net.proto.ReliquaryFilterStateNotifyOuterClass.ReliquaryFilterStateNotify;
 import emu.grasscutter.net.proto.ReliquaryFilterStateSaveNotifyOuterClass.ReliquaryFilterStateSaveNotify;
 import emu.grasscutter.net.proto.Uint32PairOuterClass.Uint32Pair;
 
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 import sun.misc.Unsafe;
 
@@ -30,6 +38,7 @@ import java.util.*;
 import java.util.function.BooleanSupplier;
 
 @ExtendWith(ServerResourceFixture.class)
+@ResourceLock("GameData")
 final class ReliquaryTransactionTest {
     private RecordingPlayer player;
     private Field configField;
@@ -206,6 +215,81 @@ final class ReliquaryTransactionTest {
                         .getReliquaryFilterStateMapList());
     }
 
+    @Test
+    void fourLineDomainArtifactCanReshapeOnceItReachesPlusTwenty() throws Exception {
+        ReliquaryConfig.get().constants.put("CONST_VALUE_RELIQUARY_DUST_PARAM_1",
+                List.of("2", "21;5;3", "105006", "1,1", "1,1", "1,2"));
+        ReliquaryConfig.get().constants.put("CONST_VALUE_RELIQUARY_DUST_PARAM_2", List.of("6,2"));
+        var gson = new Gson();
+        var definition = gson.fromJson("""
+                {"id":75553,"itemType":"ITEM_RELIQUARY","equipType":"EQUIP_BRACER","rankLevel":5,
+                 "appendPropNum":3,"appendPropDepotId":501,"mainPropDepotId":4000,
+                 "maxLevel":21,"addPropLevels":[5,9,13,17,21]}
+                """, ItemData.class);
+        var relic = new GameItem(definition) {
+            @Override
+            public void save() {}
+        };
+        long guid = 99L;
+        var guidField = GameItem.class.getDeclaredField("guid");
+        guidField.setAccessible(true);
+        guidField.setLong(relic, guid);
+        player.inventory.relics.put(guid, relic);
+        player.inventory.materials.put(105006, 1);
+        var rolls = List.of(9901, 9902, 9903, 9904, 9904, 9904, 9904, 9904, 9904);
+        relic.getAppendPropIdList().addAll(rolls);
+        var props = List.of("CRITICAL", "CRITICAL_HURT", "ATTACK_PERCENT", "CHARGE_EFFICIENCY");
+        var affixes = GameData.getReliquaryAffixDataMap();
+        var previous = new HashMap<Integer, ReliquaryAffixData>();
+        try {
+            for (int i = 0; i < props.size(); i++) {
+                int id = rolls.get(i);
+                previous.put(id, affixes.put(id, gson.fromJson("""
+                        {"id":%d,"depotId":501,"propType":"FIGHT_PROP_%s","propValue":0.05,
+                         "weight":100,"upgradeWeight":100}
+                        """.formatted(id, props.get(i)), ReliquaryAffixData.class)));
+            }
+            var system = new ReliquarySystem(player, 41);
+            var request = GetReliquaryDustReq.newBuilder().setGuid(guid)
+                    .addAppendPropTypeList(20).addAppendPropTypeList(22).build();
+            relic.setLevel(20);
+            assertThrows(IllegalArgumentException.class, () -> system.handle(
+                    PacketOpcodes.GetReliquaryDustReq, request.toByteArray()));
+            assertEquals(1, player.inventory.getItemCountById(105006));
+
+            relic.setLevel(21);
+            int selectedRolls = 0;
+            int rollsSampled = 0;
+            var chosenStats = request.getAppendPropTypeListList();
+            for (int i = 0; i < 2_000; i++) {
+                var result = ReliquaryDustSystem.reshuffleNative(relic, chosenStats, 0);
+                assertNotNull(result);
+                for (int id : result.subList(4, result.size())) {
+                    if (chosenStats.contains(affixes.get(id).getFightProp().getId())) selectedRolls++;
+                    rollsSampled++;
+                }
+            }
+            double selectedShare = (double) selectedRolls / rollsSampled;
+            assertEquals(7.0 / 12.0, selectedShare, 0.03);
+
+            system.handle(PacketOpcodes.GetReliquaryDustReq, request.toByteArray());
+            var snapshot = ReliquaryReforgeDataNotify.parseFrom(player.sent.getFirst().getData());
+            var candidate = snapshot.getReforgeRecordList(0).getAppendPropIdListList();
+            assertEquals(rolls.size(), candidate.size());
+            assertEquals(rolls, relic.getAppendPropIdList());
+            assertEquals(0, player.inventory.getItemCountById(105006));
+            var confirm = GetReliquaryDustSelectReq.newBuilder().setGuid(guid).setIsUseNew(true).build();
+            system.handle(PacketOpcodes.GetReliquaryDustSelectReq, confirm.toByteArray());
+            assertEquals(candidate, relic.getAppendPropIdList());
+            assertNull(player.state.pending);
+        } finally {
+            previous.forEach((id, affix) -> {
+                if (affix == null) affixes.remove(id.intValue());
+                else affixes.put(id.intValue(), affix);
+            });
+        }
+    }
+
     private static <T> T allocate(Class<T> type) throws Exception {
         var field = Unsafe.class.getDeclaredField("theUnsafe");
         field.setAccessible(true);
@@ -252,6 +336,11 @@ final class ReliquaryTransactionTest {
         @Override
         public GameItem getItemByGuid(long guid) {
             return relics.get(guid);
+        }
+
+        @Override
+        public Long2ObjectMap<GameItem> getItems() {
+            return new Long2ObjectOpenHashMap<>(relics);
         }
 
         @Override

@@ -267,6 +267,17 @@ public class GameItem {
         }
     }
 
+    /** Favor CRIT during selection, then use the top roll tier for the selected stat. */
+    public void addMaxEnhancementRolls(int quantity) {
+        if (quantity <= 0) return;
+        var affixes = GameDepot.getRelicAffixList(itemData.getAppendPropDepotId());
+        if (affixes == null) return;
+
+        int before = appendPropIdList.size();
+        addAppendProps(quantity, ArtifactRollBias.ENHANCEMENT);
+        maximizeAppendRolls(affixes, before);
+    }
+
     /** Roll four fresh substats with normal selection weights, then maximize their values. */
     public void rollDomainStartingSubstats() {
         var affixes = GameDepot.getRelicAffixList(itemData.getAppendPropDepotId());
@@ -278,12 +289,18 @@ public class GameItem {
         if (appendPropIdList.size() != 4) {
             throw new IllegalStateException("Could not roll four substats for artifact " + itemId);
         }
+        maximizeAppendRolls(affixes, 0);
+    }
+
+    private void maximizeAppendRolls(List<ReliquaryAffixData> affixes, int start) {
         var maxByProperty = new EnumMap<FightProperty, ReliquaryAffixData>(FightProperty.class);
+        var byTier = Comparator.comparingDouble(ReliquaryAffixData::getPropValue)
+                .thenComparingInt(ReliquaryAffixData::getId);
         for (var affix : affixes) {
             maxByProperty.merge(affix.getFightProp(), affix,
-                    (a, b) -> a.getPropValue() >= b.getPropValue() ? a : b);
+                    (a, b) -> byTier.compare(a, b) >= 0 ? a : b);
         }
-        appendPropIdList.replaceAll(id -> {
+        appendPropIdList.subList(start, appendPropIdList.size()).replaceAll(id -> {
             var rolled = GameData.getReliquaryAffixDataMap().get(id);
             return maxByProperty.get(rolled.getFightProp()).getId();
         });

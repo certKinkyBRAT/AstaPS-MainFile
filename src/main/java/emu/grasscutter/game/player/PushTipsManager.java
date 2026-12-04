@@ -45,6 +45,8 @@ public final class PushTipsManager {
     /** CodexType CODEX_PUSHTIPS. */
     public static final int CODEX_TYPE_PUSHTIPS = 6;
 
+    private static final int ARTIFACT_RESHAPING_TIP = 11069;
+
     /** Static data the rules need. */
     public interface Catalog {
         PushTipsConfigData tip(int tipId);
@@ -144,6 +146,17 @@ public final class PushTipsManager {
     }
 
     // ---------------------------------------------------------------- unlocking
+
+    /** Finish the automatic Reshape tutorial before the login codex and tip snapshots are sent. */
+    void suppressArtifactReshapingTutorial() {
+        if (this.catalog.tip(ARTIFACT_RESHAPING_TIP) == null) return;
+        synchronized (this.codex()) {
+            var state = this.codex().getPushTipsState();
+            if (state.getOrDefault(ARTIFACT_RESHAPING_TIP, 0) >= STATE_FINISH) return;
+            state.put(ARTIFACT_RESHAPING_TIP, STATE_FINISH);
+        }
+        this.save.run();
+    }
 
     /**
      * Records a tip as unread and tells the client. Returns false for an unknown tip or one that is

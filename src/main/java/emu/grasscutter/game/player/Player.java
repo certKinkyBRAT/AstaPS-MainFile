@@ -1885,7 +1885,9 @@ public class Player implements PlayerHook, FieldFetch {
         session.send(new PacketPlayerDataNotify(this));
         session.send(new PacketStoreWeightLimitNotify());
         session.send(new PacketPlayerStoreNotify(this));
-        new ReliquarySystem(this, 0).sendFilter();
+        var reliquarySystem = new ReliquarySystem(this, 0);
+        reliquarySystem.sendFilter();
+        reliquarySystem.sendReforgeState();
         session.send(new PacketAvatarDataNotify(this));
         session.send(new PacketCraftingAvatarDataNotify());
         session.send(new PacketAvatarWeaponSkinDataNotify(this));
@@ -1910,20 +1912,21 @@ public class Player implements PlayerHook, FieldFetch {
         session.send(new PacketBattlePassAllDataNotify(this));
         session.send(new PacketQuestListNotify(this));
         session.send(new PacketQuestGlobalVarNotify(this));
+        var pushTips = PushTipsManager.of(this);
         // Tips met before they were tracked, so the codex matches this account's progress.
         try {
-            PushTipsManager.of(this)
-                    .backfill(
-                            subQuestId -> {
-                                var quest = this.getQuestManager().getQuestById(subQuestId);
-                                return quest != null && quest.getState() == QuestState.QUEST_STATE_FINISHED;
-                            },
-                            monsterId -> this.getCodex().getUnlockedAnimal().containsKey(monsterId));
+            pushTips.suppressArtifactReshapingTutorial();
+            pushTips.backfill(
+                    subQuestId -> {
+                        var quest = this.getQuestManager().getQuestById(subQuestId);
+                        return quest != null && quest.getState() == QuestState.QUEST_STATE_FINISHED;
+                    },
+                    monsterId -> this.getCodex().getUnlockedAnimal().containsKey(monsterId));
         } catch (RuntimeException e) {
             Grasscutter.getLogger().warn("[PushTips] uid={} backfill failed", this.getUid(), e);
         }
         session.send(new PacketCodexDataFullNotify(this));
-        session.send(new PacketPushTipsAllDataNotify(PushTipsManager.of(this).states()));
+        session.send(new PacketPushTipsAllDataNotify(pushTips.states()));
         session.send(new PacketAllWidgetDataNotify(this));
 
         this.achievements.onLogin(this);

@@ -9,6 +9,7 @@ import emu.grasscutter.data.GameData;
 import emu.grasscutter.data.common.ItemParamData;
 import emu.grasscutter.data.excels.ItemData;
 import emu.grasscutter.data.excels.reliquary.ReliquaryAffixData;
+import emu.grasscutter.data.excels.reliquary.ReliquaryMainPropData;
 import emu.grasscutter.data.excels.reliquary.ReliquarySetData;
 import emu.grasscutter.game.inventory.*;
 import emu.grasscutter.game.player.Player;
@@ -26,6 +27,7 @@ import emu.grasscutter.net.proto.PacketHeadOuterClass.PacketHead;
 import emu.grasscutter.net.proto.ReliquaryReforgeDataNotifyOuterClass.ReliquaryReforgeDataNotify;
 import emu.grasscutter.net.proto.ReliquaryFilterStateNotifyOuterClass.ReliquaryFilterStateNotify;
 import emu.grasscutter.net.proto.ReliquaryFilterStateSaveNotifyOuterClass.ReliquaryFilterStateSaveNotify;
+import emu.grasscutter.net.proto.SetEquipLockStateBatchReqOuterClass.SetEquipLockStateBatchReq;
 import emu.grasscutter.net.proto.SetReliquaryDefaultSchemeReqOuterClass.SetReliquaryDefaultSchemeReq;
 import emu.grasscutter.net.proto.SetReliquaryLockGeneralOptionReqOuterClass.SetReliquaryLockGeneralOptionReq;
 import emu.grasscutter.net.proto.SetReliquaryLockGeneralOptionRspOuterClass.SetReliquaryLockGeneralOptionRsp;
@@ -192,6 +194,59 @@ final class ReliquaryTransactionTest {
                 """.formatted(rank), ItemData.class));
         item.getAppendPropIdList().addAll(affixes);
         return item;
+    }
+
+    @Test
+    void turningOffCritRateCircletsOverridesSetPlansAndQuickLock() throws Exception {
+        var props = GameData.getReliquaryMainPropDataMap();
+        var gson = new Gson();
+        var previous = props.put(990004, gson.fromJson(
+                "{\"propType\":\"FIGHT_PROP_CRITICAL\"}", ReliquaryMainPropData.class));
+        try {
+            var circlet = new GameItem(gson.fromJson("""
+                    {"id":990005,"itemType":"ITEM_RELIQUARY","rankLevel":5,"equipType":"EQUIP_DRESS","setId":15041}
+                    """, ItemData.class)) {
+                @Override public void save() {}
+            };
+            circlet.setMainPropId(990004);
+            player.inventory.relics.put(10L, circlet);
+            var other = new GameItem(gson.fromJson("""
+                    {"id":990006,"itemType":"ITEM_RELIQUARY","rankLevel":5,"equipType":"EQUIP_RING","setId":15041}
+                    """, ItemData.class)) {
+                @Override public void save() {}
+            };
+            player.inventory.relics.put(11L, other);
+            var main = new ReliquaryState.MainFilter();
+            main.equipType = EquipType.EQUIP_DRESS.getValue();
+            main.props.add(20);
+            var plan = new ReliquaryState.LockScheme();
+            plan.main.add(main);
+            var config = ReliquaryConfig.get();
+            config.defaults.put(15041, List.of(plan));
+            config.options.put(2, new ReliquaryConfig.LockOption("GENERAL_LOCK", EquipType.EQUIP_DRESS, List.of(20)));
+
+            var system = new ReliquarySystem(player, 41);
+            var option = SetReliquaryLockGeneralOptionReq.newBuilder().setOptionId(2);
+            system.handle(PacketOpcodes.SetReliquaryLockGeneralOptionReq, option.setIsOpen(true).build().toByteArray());
+            assertFalse(ReliquaryAutoLock.excludesCritRateCirclet(circlet, 20, player.state));
+
+            system.handle(PacketOpcodes.SetReliquaryLockGeneralOptionReq, option.setIsOpen(false).build().toByteArray());
+            assertFalse(ReliquaryAutoLock.matches(circlet, player.state, config));
+            var quickLock = SetEquipLockStateBatchReq.newBuilder()
+                    .setIsLocked(true).addEquipGuidList(10).addEquipGuidList(11);
+            system.handle(PacketOpcodes.SetEquipLockStateBatchReq, quickLock.build().toByteArray());
+            assertFalse(circlet.isLocked());
+            assertTrue(other.isLocked());
+
+            circlet.setLocked(true);
+            system.handle(PacketOpcodes.SetEquipLockStateBatchReq,
+                    quickLock.setIsLocked(false).build().toByteArray());
+            assertFalse(circlet.isLocked());
+            assertFalse(other.isLocked());
+        } finally {
+            if (previous == null) props.remove(990004);
+            else props.put(990004, previous);
+        }
     }
 
     @Test

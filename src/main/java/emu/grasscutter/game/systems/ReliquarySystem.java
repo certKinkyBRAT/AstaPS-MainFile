@@ -615,6 +615,11 @@ public final class ReliquarySystem {
             items.put(guid, item);
         }
         for (var item : items.values()) {
+            if (req.getIsLocked() && item.getItemType() == ItemType.ITEM_RELIQUARY
+                    && item.getItemData().getRankLevel() == 5
+                    && ReliquaryAutoLock.excludesCritRateCirclet(item, ReliquaryAutoLock.mainProperty(item), state())) {
+                continue;
+            }
             item.setLocked(req.getIsLocked());
             item.save();
         }

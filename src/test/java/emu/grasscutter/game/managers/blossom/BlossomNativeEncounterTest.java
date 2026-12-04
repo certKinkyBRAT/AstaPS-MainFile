@@ -132,4 +132,21 @@ class BlossomNativeEncounterTest {
             assertEquals(2, group.getSuiteByIndex(3).sceneMonsters.size());
         }
     }
+
+    @Test
+    void thirdErinnyesCampUsesTheMappedClearingAndIndividualGroundSpawns() throws Exception {
+        ScriptLoader.init();
+        var group = SceneGroup.of(133412178).load(3);
+        var worktop = group.gadgets.get(178008);
+        assertEquals(3603.0, worktop.pos.getX(), 0.01);
+        assertEquals(3076.6, worktop.pos.getZ(), 0.01);
+        assertEquals(490.87, worktop.pos.getY(), 0.01);
+        var firstWave = group.getSuiteByIndex(2).sceneMonsters;
+        assertEquals(5, firstWave.size());
+        assertTrue(firstWave.stream().allMatch(monster -> monster.pos.getZ() < worktop.pos.getZ()));
+        var lastCrab = group.monsters.get(178014);
+        assertEquals(3596.0, lastCrab.pos.getX(), 0.01);
+        assertEquals(490.67, lastCrab.pos.getY(), 0.01);
+        assertEquals(3066.6, lastCrab.pos.getZ(), 0.01);
+    }
 }

@@ -1,30 +1,41 @@
 package emu.grasscutter.game.managers.blossom;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import org.luaj.vm2.LuaTable;
 import org.luaj.vm2.LuaValue;
 
 final class RecoveredBlossomCamps {
     private record Anchor(double x, double y, double z) {
-        LuaTable toLua() {
+        LuaTable positionToLua() {
             var pos = new LuaTable();
             pos.set("x", LuaValue.valueOf(x));
             pos.set("y", LuaValue.valueOf(y));
             pos.set("z", LuaValue.valueOf(z));
+            return pos;
+        }
+
+        LuaTable toLua() {
             var rot = new LuaTable();
             rot.set("y", 0);
             var anchor = new LuaTable();
-            anchor.set("pos", pos);
+            anchor.set("pos", positionToLua());
             anchor.set("rot", rot);
             return anchor;
         }
     }
 
-    record Camp(int reward, int[] configs, Anchor anchor, int[][] waves) {
+    record Camp(int reward, int[] configs, Anchor anchor, int[][] waves, List<Anchor> spawnPoints) {
+        Camp(int reward, int[] configs, Anchor anchor, int[][] waves) {
+            this(reward, configs, anchor, waves, List.of());
+        }
+
         Camp {
             if (Arrays.stream(waves).mapToInt(wave -> wave.length).sum() != configs.length)
                 throw new IllegalArgumentException("Ley-line roster and config counts differ: " + reward);
+            if (!spawnPoints.isEmpty() && Arrays.stream(waves).anyMatch(wave -> wave.length > spawnPoints.size()))
+                throw new IllegalArgumentException("Not enough ley-line spawn points for a wave: " + reward);
         }
 
         int monsterCount() {
@@ -38,6 +49,12 @@ final class RecoveredBlossomCamps {
             data.set("waves", waveTable);
             data.set("configs", array(configs));
             if (anchor != null) data.set("anchor", anchor.toLua());
+            if (!spawnPoints.isEmpty()) {
+                var positions = new LuaTable(spawnPoints.size(), 0);
+                for (int i = 0; i < spawnPoints.size(); i++)
+                    positions.set(i + 1, spawnPoints.get(i).positionToLua());
+                data.set("spawnPoints", positions);
+            }
             return data;
         }
 
@@ -52,35 +69,49 @@ final class RecoveredBlossomCamps {
     // wave breaks follow the observed encounters in Ley Line Outcrop, revision 2213442.
     // Supplemental anchors pair recorded th.gl positions with numbered in-game map captures.
     private static final Map<Integer, Camp> CAMPS = Map.ofEntries(
-            // Elynas. Successor positions use AppSample 65056–65060 and nearby surface Lua heights.
+            // Fontaine successor X/Z comes from the numbered map locations. Ground heights
+            // and open combat positions were sampled from the Fontaine terrain meshes.
+            // Elynas. AppSample markers 65056–65060.
             imported(133403311, 311009, new int[] {311001, 311002, 311004, 311005, 311006},
                     new int[] {21020201, 21010101, 21010101}, new int[] {21040101, 21030601}),
-            anchored(133403313, 313009, 2520.39, 449.0, 4646.72,
+            onTerrain(133403313, 313009, new Anchor(2520.39, 448.93, 4646.72),
+                    List.of(new Anchor(2519.39, 449.83, 4642.72), new Anchor(2522.39, 449.91, 4650.72)),
                     new int[] {313001, 313002, 313005, 313006},
                     new int[] {24060401, 24060401}, new int[] {24061201, 24060701}),
-            anchored(133403314, 314009, 2423.60, 444.0, 4567.18,
+            onTerrain(133403314, 314009, new Anchor(2423.60, 442.44, 4567.18),
+                    List.of(new Anchor(2420.60, 444.23, 4571.18), new Anchor(2416.60, 444.33, 4569.18),
+                            new Anchor(2412.60, 444.43, 4567.18), new Anchor(2424.60, 444.21, 4572.18)),
                     new int[] {314001, 314002, 314003, 314004, 314005, 314006},
                     new int[] {26160102, 26152102, 26152102, 26152102}, new int[] {26160102, 26160102}),
-            anchored(133403317, 317009, 2345.23, 454.8, 4549.81,
+            onTerrain(133403317, 317009, new Anchor(2345.23, 455.42, 4549.81),
+                    List.of(new Anchor(2354.23, 453.60, 4543.81), new Anchor(2350.23, 453.27, 4540.81)),
                     new int[] {317001, 317002, 317005, 317006},
                     new int[] {20051001, 20051001}, new int[] {20051001, 20051001}),
-            anchored(133403316, 316009, 2305.69, 470.0, 4604.97,
+            onTerrain(133403316, 316009, new Anchor(2305.69, 469.84, 4604.97),
+                    List.of(new Anchor(2305.69, 470.70, 4608.97), new Anchor(2301.69, 469.76, 4604.97),
+                            new Anchor(2308.69, 471.38, 4610.97), new Anchor(2303.69, 470.14, 4600.97)),
                     new int[] {316001, 316002, 316003, 316004, 316005, 316006},
                     new int[] {25010201, 25010201, 25010501, 25030301}, new int[] {25030301, 25030201}),
-            anchored(133403315, 315009, 2382.89, 479.0, 4692.20,
+            onTerrain(133403315, 315009, new Anchor(2382.89, 477.88, 4692.20),
+                    List.of(new Anchor(2381.89, 478.58, 4688.20), new Anchor(2383.89, 478.78, 4696.20)),
                     new int[] {315001, 315002, 315005, 315006},
                     new int[] {24060801, 24060101}, new int[] {24061001, 24060101}),
-            // Erinnyes Forest. Use the surface near AppSample 65209–65211, above overlapping caves.
+            // Erinnyes Forest. AppSample markers 65209–65211.
             imported(133412176, 176009, new int[] {176010, 176011, 176012, 176013},
                     new int[] {20051001, 20051001}, new int[] {20051001, 20051001}),
-            anchored(133412177, 177009, 3634.0, 483.3, 2990.0,
+            onTerrain(133412177, 177009, new Anchor(3603.58, 480.12, 3015.02),
+                    List.of(new Anchor(3598.58, 482.04, 3017.02), new Anchor(3601.58, 482.49, 3020.02)),
                     new int[] {177010, 177011, 177012, 177013},
                     new int[] {20051101, 20051101}, new int[] {20051101, 20051101}),
-            anchored(133412178, 178009, 3568.0, 484.1, 3113.0,
+            onTerrain(133412178, 178009, new Anchor(3603.00, 490.87, 3076.60),
+                    List.of(new Anchor(3601.00, 490.49, 3071.60), new Anchor(3598.00, 490.74, 3069.60),
+                            new Anchor(3594.00, 491.47, 3069.60), new Anchor(3603.00, 489.69, 3068.60),
+                            new Anchor(3596.00, 490.67, 3066.60)),
                     new int[] {178010, 178011, 178012, 178013, 178014, 178015, 178016},
                     new int[] {26152102, 26152102, 26152102, 26152102, 26152102},
                     new int[] {26160102, 26160102}),
-            anchored(133412179, 179009, 3682.0, 507.7, 3048.0,
+            onTerrain(133412179, 179009, new Anchor(3658.16, 504.12, 3090.83),
+                    List.of(new Anchor(3659.16, 506.64, 3095.83), new Anchor(3663.16, 506.37, 3095.83)),
                     new int[] {179010, 179011, 179012, 179013},
                     new int[] {26160202, 26160202}, new int[] {26160202, 26160202}),
             // Toyac Springs Northwest and Basin of Unnumbered Flames South.
@@ -151,6 +182,11 @@ final class RecoveredBlossomCamps {
     private static Map.Entry<Integer, Camp> anchored(
             int group, int reward, double x, double y, double z, int[] configs, int[]... waves) {
         return Map.entry(group, new Camp(reward, configs, new Anchor(x, y, z), waves));
+    }
+
+    private static Map.Entry<Integer, Camp> onTerrain(
+            int group, int reward, Anchor anchor, List<Anchor> spawnPoints, int[] configs, int[]... waves) {
+        return Map.entry(group, new Camp(reward, configs, anchor, waves, spawnPoints));
     }
 
     static Camp get(int groupId) {

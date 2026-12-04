@@ -61,9 +61,10 @@ public final class ImportedBlossomEncounter {
                             configIndex = configIndex + 1
                             local configId = recovery.configs[configIndex]
                             local angle = 2 * math.pi * (i - 1) / #enemies
-                            local pos = { x = anchor.pos.x + 5 * math.cos(angle),
-                                          y = anchor.pos.y + 0.2,
-                                          z = anchor.pos.z + 5 * math.sin(angle) }
+                            local pos = recovery.spawnPoints and recovery.spawnPoints[i]
+                                or { x = anchor.pos.x + 5 * math.cos(angle),
+                                     y = anchor.pos.y + 0.2,
+                                     z = anchor.pos.z + 5 * math.sin(angle) }
                             table.insert(monsters, { config_id = configId, monster_id = monsterId,
                                 pos = pos, rot = {x = 0, y = 270 - angle * 180 / math.pi, z = 0},
                                 level = 36 })

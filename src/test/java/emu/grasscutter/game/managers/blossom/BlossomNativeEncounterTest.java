@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import emu.grasscutter.ServerResourceFixture;
 import emu.grasscutter.game.managers.blossom.BlossomGraph.*;
 import emu.grasscutter.game.managers.blossom.BlossomManager.*;
+import emu.grasscutter.game.world.Position;
 import emu.grasscutter.net.proto.GadgetInteractReqOuterClass.GadgetInteractReq;
 import emu.grasscutter.net.proto.InterOpTypeOuterClass.InterOpType;
 import emu.grasscutter.net.proto.ResinCostTypeOuterClass.ResinCostType;
@@ -134,22 +135,26 @@ class BlossomNativeEncounterTest {
     }
 
     @Test
-    void thirdErinnyesCampKeepsWorktopRewardAndCrabsInTheReachableClearing() throws Exception {
+    void erinnyesSuccessorsUseTheSurfaceRouteForOutcropsRewardsAndWaves() throws Exception {
         ScriptLoader.init();
-        var group = SceneGroup.of(133412178).load(3);
-        var worktop = group.gadgets.get(178008);
-        assertEquals(3568.0, worktop.pos.getX(), 0.01);
-        assertEquals(3113.0, worktop.pos.getZ(), 0.01);
-        assertEquals(484.1, worktop.pos.getY(), 0.01);
-        var reward = group.gadgets.get(178009);
-        assertTrue(reward.is_blossom_chest);
-        assertEquals(0, reward.pos.computeDistance(worktop.pos), 0.01);
-        var firstWave = group.getSuiteByIndex(2).sceneMonsters;
-        assertEquals(5, firstWave.size());
-        assertTrue(firstWave.stream().allMatch(monster -> monster.pos.computeDistance(worktop.pos) <= 5.1));
-        var lastCrab = group.monsters.get(178014);
-        assertEquals(3568.0, lastCrab.pos.getX(), 0.01);
-        assertEquals(484.3, lastCrab.pos.getY(), 0.01);
-        assertEquals(3114.5, lastCrab.pos.getZ(), 0.01);
+        var camps = List.of(
+                new Position(3612.75f, 480.00f, 3012.70f),
+                new Position(3612.15f, 494.30f, 3074.17f),
+                new Position(3667.30f, 504.90f, 3088.41f));
+        for (int i = 0; i < camps.size(); i++) {
+            var group = SceneGroup.of(133412177 + i).load(3);
+            var anchor = camps.get(i);
+            int configBase = (177 + i) * 1000;
+            assertEquals(0, group.gadgets.get(configBase + 7).pos.computeDistance(anchor), 0.01);
+            assertEquals(0, group.gadgets.get(configBase + 8).pos.computeDistance(anchor), 0.01);
+            var reward = group.gadgets.get(configBase + 9);
+            assertTrue(reward.is_blossom_chest);
+            assertEquals(0, reward.pos.computeDistance(anchor), 0.01);
+            var firstWave = group.getSuiteByIndex(2).sceneMonsters;
+            assertEquals(i == 1 ? 5 : 2, firstWave.size());
+            assertEquals(2, group.getSuiteByIndex(3).sceneMonsters.size());
+            assertTrue(group.monsters.values().stream().allMatch(monster ->
+                    monster.pos.computeDistance(anchor) <= 6 && Math.abs(monster.pos.getY() - anchor.getY()) <= 1.5));
+        }
     }
 }

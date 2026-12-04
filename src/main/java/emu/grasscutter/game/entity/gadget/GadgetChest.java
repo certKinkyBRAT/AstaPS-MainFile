@@ -87,8 +87,11 @@ public class GadgetChest extends GadgetContent {
             var rewards = blossomManager.claimReward(player, getGadget(),
                     req, () -> claimedBossUids.add(player.getUid()));
             if (rewards != null) {
+                // Publish the card before finishing the interaction can remove the flower.
+                if (!rewards.isEmpty()) {
+                    player.sendPacket(new PacketGadgetAutoPickDropInfoNotify(rewards));
+                }
                 finishBossClaim(player, meta);
-                player.sendPacket(new PacketGadgetAutoPickDropInfoNotify(rewards));
             }
             return false;
         }

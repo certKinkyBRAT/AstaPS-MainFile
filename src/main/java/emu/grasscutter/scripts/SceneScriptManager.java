@@ -587,8 +587,11 @@ public class SceneScriptManager {
             instance = DatabaseHelper.loadGroupInstance(groupId, scene.getWorld().getHost());
             if (instance != null) {
                 cachedSceneGroupsInstances.put(groupId, instance);
-                this.cachedSceneGroupsInstances.get(groupId).setCached(false);
-                this.cachedSceneGroupsInstances.get(groupId).setLuaGroup(findGroupById(groupId));
+                // Registered groups such as recovered ley lines can be absent from the block index.
+                var group = sceneGroups.get(groupId);
+                if (group == null) group = findGroupById(groupId);
+                if (group != null) instance.setLuaGroup(group);
+                instance.setCached(false);
             }
         }
 

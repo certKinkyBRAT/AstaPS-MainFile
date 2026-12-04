@@ -96,24 +96,25 @@ final class RecoveredBlossomCamps {
                     List.of(new Anchor(2381.89, 478.58, 4688.20), new Anchor(2383.89, 478.78, 4696.20)),
                     new int[] {315001, 315002, 315005, 315006},
                     new int[] {24060801, 24060101}, new int[] {24061001, 24060101}),
-            // Erinnyes Forest. AppSample markers 65209–65211.
-            imported(133412176, 176009, new int[] {176010, 176011, 176012, 176013},
+            // Erinnyes Forest. Preserve the authored opening camp. Use the surface positions
+            // from the HoYoLAB route (pins 64608, 64609 and 64610) for the next three camps.
+            onTerrain(133412176, 176009, new Anchor(3585.502, 462.072, 2932.922),
+                    List.of(new Anchor(3582.50, 462.40, 2934.92), new Anchor(3589.50, 462.30, 2932.92)),
+                    new int[] {176010, 176011, 176012, 176013},
                     new int[] {20051001, 20051001}, new int[] {20051001, 20051001}),
-            onTerrain(133412177, 177009, new Anchor(3603.58, 480.12, 3015.02),
-                    List.of(new Anchor(3598.58, 482.04, 3017.02), new Anchor(3601.58, 482.49, 3020.02)),
+            onTerrain(133412177, 177009, new Anchor(3612.75, 480.00, 3012.70),
+                    List.of(new Anchor(3617.75, 479.50, 3012.70), new Anchor(3609.75, 481.30, 3014.70)),
                     new int[] {177010, 177011, 177012, 177013},
                     new int[] {20051101, 20051101}, new int[] {20051101, 20051101}),
-            // Keep the clearing reached in-game. The map-derived position lands below the
-            // playable surface. The fifth crab starts between the four reachable spawns.
-            onTerrain(133412178, 178009, new Anchor(3568.00, 484.10, 3113.00),
-                    List.of(new Anchor(3573.00, 484.30, 3113.00), new Anchor(3569.55, 484.30, 3117.76),
-                            new Anchor(3563.95, 484.30, 3115.94), new Anchor(3563.95, 484.30, 3110.06),
-                            new Anchor(3568.00, 484.30, 3114.50)),
+            onTerrain(133412178, 178009, new Anchor(3612.15, 494.30, 3074.17),
+                    List.of(new Anchor(3607.15, 493.60, 3075.17), new Anchor(3611.15, 495.10, 3078.17),
+                            new Anchor(3616.15, 495.60, 3076.17), new Anchor(3617.15, 494.90, 3072.67),
+                            new Anchor(3610.15, 493.70, 3073.17)),
                     new int[] {178010, 178011, 178012, 178013, 178014, 178015, 178016},
                     new int[] {26152102, 26152102, 26152102, 26152102, 26152102},
                     new int[] {26160102, 26160102}),
-            onTerrain(133412179, 179009, new Anchor(3658.16, 504.12, 3090.83),
-                    List.of(new Anchor(3659.16, 506.64, 3095.83), new Anchor(3663.16, 506.37, 3095.83)),
+            onTerrain(133412179, 179009, new Anchor(3667.30, 504.90, 3088.41),
+                    List.of(new Anchor(3663.30, 504.80, 3087.41), new Anchor(3671.30, 505.00, 3089.41)),
                     new int[] {179010, 179011, 179012, 179013},
                     new int[] {26160202, 26160202}, new int[] {26160202, 26160202}),
             // Toyac Springs Northwest and Basin of Unnumbered Flames South.

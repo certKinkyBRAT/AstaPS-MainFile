@@ -2439,6 +2439,7 @@ public final class PacketOpcodes {
     // public static final int JMBJECONMHO = 4721;
     public static final int _QuestRenameMiscReq = 9338; // 7.1: 2429
     public static final int ReliquaryOfferDataNotify = 29798;
+    public static final int ServerRedPointStateNotify = 26356;
     public static final int _AvatarEscoffierSkillCookReq = 0; // 7.2 CmdId unknown (7.1: 29232)
     public static final int LuaEnvironmentEffectNotify = 25685; // 7.1: 6607
     public static final int _ShowBubbleTalkNotify = 28935; // 7.1: 21655

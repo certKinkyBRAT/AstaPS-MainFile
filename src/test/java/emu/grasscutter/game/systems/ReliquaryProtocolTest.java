@@ -16,6 +16,7 @@ import emu.grasscutter.net.proto.ReliquaryLockAppendPropFilterOuterClass.Reliqua
 import emu.grasscutter.net.proto.ReliquaryLockSchemeOuterClass.ReliquaryLockScheme;
 import emu.grasscutter.net.proto.ReliquaryWearCustomDataOuterClass.ReliquaryWearCustomData;
 import emu.grasscutter.net.proto.SaveReliquaryWearCustomDataRspOuterClass.SaveReliquaryWearCustomDataRsp;
+import emu.grasscutter.net.proto.ServerRedPointStateNotifyOuterClass.ServerRedPointStateNotify;
 import emu.grasscutter.net.proto.Uint32PairOuterClass.Uint32Pair;
 import emu.grasscutter.server.packet.send.*;
 
@@ -55,6 +56,17 @@ final class ReliquaryProtocolTest {
         assertEquals(3, rsp.getTotalRandomItemList(0).getCount());
         assertEquals(4, rsp.getTotalReturnItemList(0).getCount());
         assertEquals(5, rsp.getTotalExtraItemList(0).getCount());
+    }
+
+    @Test
+    void transmuterGuideSnapshotMarksOnlyTheCompletedGuide() throws Exception {
+        var packet = new PacketServerRedPointStateNotify();
+        assertEquals(26356, packet.getOpcode());
+        var state = ServerRedPointStateNotify.parseFrom(packet.getData());
+        assertEquals("7.2", state.getClientVersion());
+        assertEquals(13, state.getCompletedWordsCount());
+        assertEquals(Collections.nCopies(12, 0), state.getCompletedWordsList().subList(0, 12));
+        assertEquals(0x1000, state.getCompletedWords(12));
     }
 
     @Test

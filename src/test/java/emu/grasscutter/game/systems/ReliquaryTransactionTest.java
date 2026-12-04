@@ -399,6 +399,13 @@ final class ReliquaryTransactionTest {
     }
 
     @Test
+    void transmuterLoginCompletesGuideBeforeSendingOfferData() {
+        ArtifactTransmuterSystem.sendLoginNotify(player);
+        assertEquals(PacketOpcodes.ServerRedPointStateNotify, player.sent.get(0).getOpcode());
+        assertEquals(PacketOpcodes.ReliquaryOfferDataNotify, player.sent.get(1).getOpcode());
+    }
+
+    @Test
     void extractionConsumesOnlySubmittedMaterialsAndGrantsTheElixir() throws Exception {
         player.inventory.materials.put(105002, 240);
         var response = extract(request().addItemList(material(100)).addItemList(material(100)));

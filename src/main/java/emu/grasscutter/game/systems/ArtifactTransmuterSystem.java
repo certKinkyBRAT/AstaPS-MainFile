@@ -75,6 +75,7 @@ public final class ArtifactTransmuterSystem {
     }
 
     public static void sendLoginNotify(Player player) {
+        player.sendPacket(new PacketServerRedPointStateNotify());
         ensureGadget(player);
         sendDataNotify(player);
     }

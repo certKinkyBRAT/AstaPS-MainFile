@@ -963,7 +963,7 @@ public class Scene {
 
     public Position getDefaultLocation(Player player) {
         var data = dungeonManager != null ? dungeonManager.getDungeonData() : null;
-        if (DomainDungeonHelper.usesRemappedArtifactArena(data)) {
+        if (DomainDungeonHelper.usesRemappedDomainArena(data)) {
             var entry = data.getStartPosition();
             return entry != null ? entry : player.getPosition();
         }
@@ -974,7 +974,7 @@ public class Scene {
 
     public Position getDefaultRotation(Player player) {
         var data = dungeonManager != null ? dungeonManager.getDungeonData() : null;
-        if (DomainDungeonHelper.usesRemappedArtifactArena(data)) {
+        if (DomainDungeonHelper.usesRemappedDomainArena(data)) {
             var entry = data.getStartRotation();
             return entry != null ? entry : player.getRotation();
         }

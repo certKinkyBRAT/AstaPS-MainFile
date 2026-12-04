@@ -267,14 +267,14 @@ public class GameItem {
         }
     }
 
-    /** Keep the normal stat selection and transmuter guarantees, then use the top roll tier. */
+    /** Favor CRIT during selection, then use the top roll tier for the selected stat. */
     public void addMaxEnhancementRolls(int quantity) {
         if (quantity <= 0) return;
         var affixes = GameDepot.getRelicAffixList(itemData.getAppendPropDepotId());
         if (affixes == null) return;
 
         int before = appendPropIdList.size();
-        addAppendProps(quantity);
+        addAppendProps(quantity, ArtifactRollBias.ENHANCEMENT);
         maximizeAppendRolls(affixes, before);
     }
 

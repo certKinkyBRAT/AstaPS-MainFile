@@ -130,7 +130,6 @@ Parked at field 20000 and up until verified. These are not current client field 
 - `QueryPathReq`: GEAKGEBKLGB, CPMFACKILJN
 - `QueryPathRsp`: INAAJKIFKIF, FBLCJIHADLH
 - `QuestTransmitReq`: NCEIBFLFIPM
-- `ReliquaryUpgradeRsp`: old_append_prop_list, cur_append_prop_list
 - `SceneAvatarInfo`: tps_weapon_list
 - `SceneTeamAvatar`: tps_weapon_list
 - `Shop`: city_reputation_level, hogdkcckgap

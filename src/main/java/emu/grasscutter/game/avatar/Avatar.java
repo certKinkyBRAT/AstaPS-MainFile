@@ -772,7 +772,7 @@ public class Avatar {
             for (int appendPropId : equip.getAppendPropIdList()) {
                 ReliquaryAffixData affixData = GameData.getReliquaryAffixDataMap().get(appendPropId);
                 if (affixData != null) {
-                    this.addFightProperty(affixData.getFightProp(), affixData.getCombatValue());
+                    this.addFightProperty(affixData.getFightProp(), affixData.getPropValue());
                 }
             }
             // Set bonus

@@ -258,6 +258,20 @@ final class ReliquaryTransactionTest {
             assertEquals(1, player.inventory.getItemCountById(105006));
 
             relic.setLevel(21);
+            int selectedRolls = 0;
+            int rollsSampled = 0;
+            var chosenStats = request.getAppendPropTypeListList();
+            for (int i = 0; i < 2_000; i++) {
+                var result = ReliquaryDustSystem.reshuffleNative(relic, chosenStats, 0);
+                assertNotNull(result);
+                for (int id : result.subList(4, result.size())) {
+                    if (chosenStats.contains(affixes.get(id).getFightProp().getId())) selectedRolls++;
+                    rollsSampled++;
+                }
+            }
+            double selectedShare = (double) selectedRolls / rollsSampled;
+            assertEquals(7.0 / 12.0, selectedShare, 0.03);
+
             system.handle(PacketOpcodes.GetReliquaryDustReq, request.toByteArray());
             var snapshot = ReliquaryReforgeDataNotify.parseFrom(player.sent.getFirst().getData());
             var candidate = snapshot.getReforgeRecordList(0).getAppendPropIdListList();

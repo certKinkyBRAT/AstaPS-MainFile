@@ -290,43 +290,11 @@ public class InventorySystem extends BaseGameSystem {
         if (relic.getItemData().getRankLevel() == 5 && level == 21 && oldLevel < level) {
             new ReliquarySystem(player, 0).sendReforgeState();
         }
-        if (relic.getAppendPropIdList().size() > oldAppendPropIdList.size()) {
-            var rolls = new StringJoiner("\n");
-            for (int id : relic.getAppendPropIdList().subList(
-                    oldAppendPropIdList.size(), relic.getAppendPropIdList().size())) {
-                rolls.add(formatArtifactRoll(id));
-            }
-            player.sendPacket(new PacketShowCommonTipsNotify(
-                    "Artifact enhancement (+%d)".formatted(level - 1), rolls.toString(), 5));
-        }
 
         try {
             emu.grasscutter.game.player.InvestigationHandbookHelper.refreshAndNotify(player);
         } catch (Throwable ignored) {
         }
-    }
-
-    private static String formatArtifactRoll(int affixId) {
-        var affix = GameData.getReliquaryAffixDataMap().get(affixId);
-        float value = affix.getCombatValue();
-        return switch (affix.getFightProp()) {
-            case FIGHT_PROP_HP -> String.format(Locale.ROOT, "HP +%.0f", value);
-            case FIGHT_PROP_ATTACK -> String.format(Locale.ROOT, "ATK +%.0f", value);
-            case FIGHT_PROP_DEFENSE -> String.format(Locale.ROOT, "DEF +%.0f", value);
-            case FIGHT_PROP_ELEMENT_MASTERY -> String.format(Locale.ROOT, "Elemental Mastery +%.0f", value);
-            case FIGHT_PROP_HP_PERCENT -> formatArtifactPercent("HP", value);
-            case FIGHT_PROP_ATTACK_PERCENT -> formatArtifactPercent("ATK", value);
-            case FIGHT_PROP_DEFENSE_PERCENT -> formatArtifactPercent("DEF", value);
-            case FIGHT_PROP_CRITICAL -> formatArtifactPercent("CRIT Rate", value);
-            case FIGHT_PROP_CRITICAL_HURT -> formatArtifactPercent("CRIT DMG", value);
-            case FIGHT_PROP_CHARGE_EFFICIENCY -> formatArtifactPercent("Energy Recharge", value);
-            default -> affix.getFightProp().name().replace("FIGHT_PROP_", "").replace('_', ' ')
-                    + String.format(Locale.ROOT, " +%.2f", value);
-        };
-    }
-
-    private static String formatArtifactPercent(String label, float value) {
-        return String.format(Locale.ROOT, "%s +%.2f%%", label, value * 100);
     }
 
     public List<ItemParam> calcWeaponUpgradeReturnItems(

@@ -3,6 +3,7 @@ package emu.grasscutter.server.packet.recv;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.google.gson.Gson;
+import com.google.protobuf.CodedInputStream;
 import com.google.protobuf.CodedOutputStream;
 import com.google.protobuf.UnknownFieldSet;
 
@@ -15,6 +16,7 @@ import emu.grasscutter.data.excels.reliquary.ReliquaryAffixData;
 import emu.grasscutter.data.excels.reliquary.ReliquaryLevelData;
 import emu.grasscutter.data.excels.weapon.WeaponLevelData;
 import emu.grasscutter.data.excels.weapon.WeaponPromoteData;
+import emu.grasscutter.game.inventory.ArtifactRollBias;
 import emu.grasscutter.game.inventory.GameItem;
 import emu.grasscutter.game.inventory.Inventory;
 import emu.grasscutter.game.player.Player;
@@ -28,7 +30,6 @@ import emu.grasscutter.net.proto.CalcWeaponUpgradeReturnItemsRspOuterClass.CalcW
 import emu.grasscutter.net.proto.ItemParamOuterClass.ItemParam;
 import emu.grasscutter.net.proto.ReliquaryUpgradeRspOuterClass.ReliquaryUpgradeRsp;
 import emu.grasscutter.net.proto.RetcodeOuterClass.Retcode;
-import emu.grasscutter.net.proto.ShowCommonTipsNotifyOuterClass.ShowCommonTipsNotify;
 import emu.grasscutter.net.proto.StoreItemChangeNotifyOuterClass.StoreItemChangeNotify;
 import emu.grasscutter.net.proto.WeaponAwakenRspOuterClass.WeaponAwakenRsp;
 import emu.grasscutter.net.proto.WeaponPromoteRspOuterClass.WeaponPromoteRsp;
@@ -228,6 +229,16 @@ final class WeaponUpgradeRequestTest {
     }
 
     @Test
+    void artifactEnhancementFavorsBothCritStatsWithoutChangingOtherWeights() {
+        var critRate = GSON.fromJson("{\"propType\":\"FIGHT_PROP_CRITICAL\"}", ReliquaryAffixData.class);
+        var critDamage = GSON.fromJson("{\"propType\":\"FIGHT_PROP_CRITICAL_HURT\"}", ReliquaryAffixData.class);
+        var attack = GSON.fromJson("{\"propType\":\"FIGHT_PROP_ATTACK_PERCENT\"}", ReliquaryAffixData.class);
+        assertEquals(1.25, ArtifactRollBias.ENHANCEMENT.weigh(critRate));
+        assertEquals(1.25, ArtifactRollBias.ENHANCEMENT.weigh(critDamage));
+        assertEquals(1.0, ArtifactRollBias.ENHANCEMENT.weigh(attack));
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void finalArtifactEnhancementAddsAndReportsTheMaxCritRoll() throws Exception {
         int depot = 9915;
@@ -236,8 +247,6 @@ final class WeaponUpgradeRequestTest {
         var affixes = GameData.getReliquaryAffixDataMap();
         var depots = (Int2ObjectMap<List<ReliquaryAffixData>>)
                 field(GameDepot.class, "relicAffixDepot").get(null);
-        var tiers = (Int2IntMap) field(GameDepot.class, "relicAffixValueTier").get(null);
-        var tierCounts = (Int2IntMap) field(GameDepot.class, "relicAffixValueTierCount").get(null);
         var oldLevel = relicLevels().get(RANK_FIVE_LEVEL_ONE + 19);
         try {
             for (int id : List.of(low, high)) {
@@ -248,9 +257,6 @@ final class WeaponUpgradeRequestTest {
                         ReliquaryAffixData.class));
             }
             depots.put(depot, List.of(affixes.get(low), affixes.get(high)));
-            tiers.put(high, 1);
-            tierCounts.put(high, 2);
-            tierCounts.put(low, 2);
 
             var relic = relic(TARGET, 20);
             var definition = GSON.fromJson("""
@@ -259,7 +265,8 @@ final class WeaponUpgradeRequestTest {
                     """, ItemData.class);
             definition.onLoad();
             relic.setItemData(definition);
-            relic.getAppendPropIdList().addAll(List.of(low, low, low, low));
+            var oldAffixes = List.of(low, low, low, low);
+            relic.getAppendPropIdList().addAll(oldAffixes);
             relicLevels().put(RANK_FIVE_LEVEL_ONE + 19, GSON.fromJson(
                     "{\"rank\":5,\"level\":20,\"exp\":100}", ReliquaryLevelData.class));
             relic(FOOD, 1);
@@ -267,25 +274,33 @@ final class WeaponUpgradeRequestTest {
             system.upgradeRelic(player, TARGET, List.of(FOOD), List.of());
 
             assertEquals(21, relic.getLevel());
-            assertEquals(List.of(low, low, low, low, high), relic.getAppendPropIdList());
-            assertEquals(0.0272f, affixes.get(low).getCombatValue(), 0.000001f);
+            var newAffixes = List.of(low, low, low, low, high);
+            assertEquals(newAffixes, relic.getAppendPropIdList());
+            assertEquals(0.0389f, affixes.get(high).getPropValue(), 0.000001f);
             assertEquals(List.of(PacketOpcodes.StoreItemChangeNotify,
-                            PacketOpcodes.ReliquaryUpgradeRsp, PacketOpcodes.ReliquaryReforgeDataNotify,
-                            PacketOpcodes.ShowCommonTipsNotify),
+                            PacketOpcodes.ReliquaryUpgradeRsp, PacketOpcodes.ReliquaryReforgeDataNotify),
                     player.packets.stream().map(BasePacket::getOpcode).toList());
-            var tip = ShowCommonTipsNotify.parseFrom(player.packets.getLast().getData());
-            assertEquals("Artifact enhancement (+20)", tip.getTitle());
-            assertEquals("CRIT Rate +4.28%", tip.getContent());
+            var wire = UnknownFieldSet.parseFrom(player.packets.get(1).getData());
+            assertEquals(oldAffixes, packedUInt32(wire, 6));
+            assertEquals(newAffixes, packedUInt32(wire, 5));
+            assertTrue(StoreItemChangeNotify.parseFrom(player.packets.getFirst().getData())
+                    .getItemListList().stream().anyMatch(item -> item.getGuid() == TARGET
+                            && item.getEquip().getReliquary().getAppendPropIdListList().equals(newAffixes)));
         } finally {
             depots.remove(depot);
-            for (int id : List.of(low, high)) {
-                affixes.remove(id);
-                tiers.remove(id);
-                tierCounts.remove(id);
-            }
+            affixes.remove(low);
+            affixes.remove(high);
             if (oldLevel == null) relicLevels().remove(RANK_FIVE_LEVEL_ONE + 19);
             else relicLevels().put(RANK_FIVE_LEVEL_ONE + 19, oldLevel);
         }
+    }
+
+    private static List<Integer> packedUInt32(UnknownFieldSet wire, int fieldNumber) throws Exception {
+        var input = CodedInputStream.newInstance(
+                wire.getField(fieldNumber).getLengthDelimitedList().getFirst().asReadOnlyByteBuffer());
+        var values = new ArrayList<Integer>();
+        while (!input.isAtEnd()) values.add(input.readUInt32());
+        return values;
     }
 
     @Test

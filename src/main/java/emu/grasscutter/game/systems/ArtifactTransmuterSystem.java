@@ -540,7 +540,7 @@ public final class ArtifactTransmuterSystem {
     }
 
     /** Map compressed 961-965 depots to classic tiered depot 501. */
-    static int normalizeAppendDepot(int depotId) {
+    public static int normalizeAppendDepot(int depotId) {
         if (depotId >= 961 && depotId <= 965) {
             return 501;
         }

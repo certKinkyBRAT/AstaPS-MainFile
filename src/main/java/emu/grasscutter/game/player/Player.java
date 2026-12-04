@@ -1885,7 +1885,9 @@ public class Player implements PlayerHook, FieldFetch {
         session.send(new PacketPlayerDataNotify(this));
         session.send(new PacketStoreWeightLimitNotify());
         session.send(new PacketPlayerStoreNotify(this));
-        new ReliquarySystem(this, 0).sendFilter();
+        var reliquarySystem = new ReliquarySystem(this, 0);
+        reliquarySystem.sendFilter();
+        reliquarySystem.sendReforgeState();
         session.send(new PacketAvatarDataNotify(this));
         session.send(new PacketCraftingAvatarDataNotify());
         session.send(new PacketAvatarWeaponSkinDataNotify(this));

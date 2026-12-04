@@ -93,7 +93,8 @@ public class GameDepot {
                 .values()
                 .forEach(
                         rolls -> {
-                            rolls.sort(Comparator.comparingDouble(ReliquaryAffixData::getPropValue));
+                            rolls.sort(Comparator.comparingDouble(ReliquaryAffixData::getPropValue)
+                                    .thenComparingInt(ReliquaryAffixData::getId));
                             for (int i = 0; i < rolls.size(); i++) {
                                 relicAffixValueTier.put(rolls.get(i).getId(), i);
                                 relicAffixValueTierCount.put(rolls.get(i).getId(), rolls.size());

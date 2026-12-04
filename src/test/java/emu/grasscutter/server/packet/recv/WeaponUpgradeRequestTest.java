@@ -8,8 +8,10 @@ import com.google.protobuf.UnknownFieldSet;
 
 import emu.grasscutter.ServerResourceFixture;
 import emu.grasscutter.data.GameData;
+import emu.grasscutter.data.GameDepot;
 import emu.grasscutter.data.common.ItemParamData;
 import emu.grasscutter.data.excels.ItemData;
+import emu.grasscutter.data.excels.reliquary.ReliquaryAffixData;
 import emu.grasscutter.data.excels.reliquary.ReliquaryLevelData;
 import emu.grasscutter.data.excels.weapon.WeaponLevelData;
 import emu.grasscutter.data.excels.weapon.WeaponPromoteData;
@@ -26,6 +28,7 @@ import emu.grasscutter.net.proto.CalcWeaponUpgradeReturnItemsRspOuterClass.CalcW
 import emu.grasscutter.net.proto.ItemParamOuterClass.ItemParam;
 import emu.grasscutter.net.proto.ReliquaryUpgradeRspOuterClass.ReliquaryUpgradeRsp;
 import emu.grasscutter.net.proto.RetcodeOuterClass.Retcode;
+import emu.grasscutter.net.proto.ShowCommonTipsNotifyOuterClass.ShowCommonTipsNotify;
 import emu.grasscutter.net.proto.StoreItemChangeNotifyOuterClass.StoreItemChangeNotify;
 import emu.grasscutter.net.proto.WeaponAwakenRspOuterClass.WeaponAwakenRsp;
 import emu.grasscutter.net.proto.WeaponPromoteRspOuterClass.WeaponPromoteRsp;
@@ -222,6 +225,67 @@ final class WeaponUpgradeRequestTest {
         assertEquals(0, relic.saves);
         assertSame(food, inventory.items.get(FOOD));
         assertEquals(counts, inventory.counts);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void finalArtifactEnhancementAddsAndReportsTheMaxCritRoll() throws Exception {
+        int depot = 9915;
+        int low = 9915011;
+        int high = 9915012;
+        var affixes = GameData.getReliquaryAffixDataMap();
+        var depots = (Int2ObjectMap<List<ReliquaryAffixData>>)
+                field(GameDepot.class, "relicAffixDepot").get(null);
+        var tiers = (Int2IntMap) field(GameDepot.class, "relicAffixValueTier").get(null);
+        var tierCounts = (Int2IntMap) field(GameDepot.class, "relicAffixValueTierCount").get(null);
+        var oldLevel = relicLevels().get(RANK_FIVE_LEVEL_ONE + 19);
+        try {
+            for (int id : List.of(low, high)) {
+                affixes.put(id, GSON.fromJson("""
+                        {"id":%d,"depotId":%d,"propType":"FIGHT_PROP_CRITICAL",
+                         "propValue":%s,"weight":100,"upgradeWeight":100}
+                        """.formatted(id, depot, id == low ? "0.0272" : "0.0389"),
+                        ReliquaryAffixData.class));
+            }
+            depots.put(depot, List.of(affixes.get(low), affixes.get(high)));
+            tiers.put(high, 1);
+            tierCounts.put(high, 2);
+            tierCounts.put(low, 2);
+
+            var relic = relic(TARGET, 20);
+            var definition = GSON.fromJson("""
+                    {"id":991501,"itemType":"ITEM_RELIQUARY","rankLevel":5,"maxLevel":21,
+                     "appendPropDepotId":9915,"addPropLevels":[5,9,13,17,21]}
+                    """, ItemData.class);
+            definition.onLoad();
+            relic.setItemData(definition);
+            relic.getAppendPropIdList().addAll(List.of(low, low, low, low));
+            relicLevels().put(RANK_FIVE_LEVEL_ONE + 19, GSON.fromJson(
+                    "{\"rank\":5,\"level\":20,\"exp\":100}", ReliquaryLevelData.class));
+            relic(FOOD, 1);
+
+            system.upgradeRelic(player, TARGET, List.of(FOOD), List.of());
+
+            assertEquals(21, relic.getLevel());
+            assertEquals(List.of(low, low, low, low, high), relic.getAppendPropIdList());
+            assertEquals(0.0272f, affixes.get(low).getCombatValue(), 0.000001f);
+            assertEquals(List.of(PacketOpcodes.StoreItemChangeNotify,
+                            PacketOpcodes.ReliquaryUpgradeRsp, PacketOpcodes.ReliquaryReforgeDataNotify,
+                            PacketOpcodes.ShowCommonTipsNotify),
+                    player.packets.stream().map(BasePacket::getOpcode).toList());
+            var tip = ShowCommonTipsNotify.parseFrom(player.packets.getLast().getData());
+            assertEquals("Artifact enhancement (+20)", tip.getTitle());
+            assertEquals("CRIT Rate +4.28%", tip.getContent());
+        } finally {
+            depots.remove(depot);
+            for (int id : List.of(low, high)) {
+                affixes.remove(id);
+                tiers.remove(id);
+                tierCounts.remove(id);
+            }
+            if (oldLevel == null) relicLevels().remove(RANK_FIVE_LEVEL_ONE + 19);
+            else relicLevels().put(RANK_FIVE_LEVEL_ONE + 19, oldLevel);
+        }
     }
 
     @Test

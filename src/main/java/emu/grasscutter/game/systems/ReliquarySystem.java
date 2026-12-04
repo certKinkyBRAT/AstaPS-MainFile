@@ -51,7 +51,9 @@ import emu.grasscutter.net.proto.SetEquipBatchRspOuterClass.SetEquipBatchRsp;
 import emu.grasscutter.net.proto.SetEquipLockStateBatchReqOuterClass.SetEquipLockStateBatchReq;
 import emu.grasscutter.net.proto.SetEquipLockStateBatchRspOuterClass.SetEquipLockStateBatchRsp;
 import emu.grasscutter.net.proto.SetReliquaryDefaultSchemeReqOuterClass.SetReliquaryDefaultSchemeReq;
+import emu.grasscutter.net.proto.SetReliquaryDefaultSchemeRspOuterClass.SetReliquaryDefaultSchemeRsp;
 import emu.grasscutter.net.proto.SetReliquaryLockGeneralOptionReqOuterClass.SetReliquaryLockGeneralOptionReq;
+import emu.grasscutter.net.proto.SetReliquaryLockGeneralOptionRspOuterClass.SetReliquaryLockGeneralOptionRsp;
 import emu.grasscutter.net.proto.Uint32PairOuterClass.Uint32Pair;
 import emu.grasscutter.server.packet.send.*;
 
@@ -167,10 +169,12 @@ public final class ReliquarySystem {
                             GetReliquaryDustSelectRsp.newBuilder();
                     case PacketOpcodes.GetReliquaryTransferReq ->
                             GetReliquaryTransferRsp.newBuilder();
-                    case PacketOpcodes.GetReliquaryLockGeneralOptionReq,
-                            PacketOpcodes.SetReliquaryLockGeneralOptionReq,
-                            PacketOpcodes.SetReliquaryDefaultSchemeReq ->
+                    case PacketOpcodes.GetReliquaryLockGeneralOptionReq ->
                             GetReliquaryLockGeneralOptionRsp.newBuilder();
+                    case PacketOpcodes.SetReliquaryDefaultSchemeReq ->
+                            SetReliquaryDefaultSchemeRsp.newBuilder();
+                    case PacketOpcodes.SetReliquaryLockGeneralOptionReq ->
+                            SetReliquaryLockGeneralOptionRsp.newBuilder();
                     case PacketOpcodes.SaveReliquarySetSchemeReq ->
                             SaveReliquarySetSchemeRsp.newBuilder();
                     case PacketOpcodes.GetReliquarySetSchemeReq ->
@@ -206,10 +210,12 @@ public final class ReliquarySystem {
                             PacketOpcodes.GetReliquaryDustSelectRsp;
                     case PacketOpcodes.GetReliquaryTransferReq ->
                             PacketOpcodes.GetReliquaryTransferRsp;
-                    case PacketOpcodes.GetReliquaryLockGeneralOptionReq,
-                            PacketOpcodes.SetReliquaryLockGeneralOptionReq,
-                            PacketOpcodes.SetReliquaryDefaultSchemeReq ->
+                    case PacketOpcodes.GetReliquaryLockGeneralOptionReq ->
                             PacketOpcodes.GetReliquaryLockGeneralOptionRsp;
+                    case PacketOpcodes.SetReliquaryDefaultSchemeReq ->
+                            PacketOpcodes.SetReliquaryDefaultSchemeRsp;
+                    case PacketOpcodes.SetReliquaryLockGeneralOptionReq ->
+                            PacketOpcodes.SetReliquaryLockGeneralOptionRsp;
                     case PacketOpcodes.SaveReliquarySetSchemeReq ->
                             PacketOpcodes.SaveReliquarySetSchemeRsp;
                     case PacketOpcodes.GetReliquarySetSchemeReq ->
@@ -496,7 +502,9 @@ public final class ReliquarySystem {
         if (req.getIsOpen()) state().enabledOptions.add(req.getOptionId());
         else state().enabledOptions.remove(req.getOptionId());
         save();
-        options(); // 独立应答号未确认，先同步已确认的设置快照。
+        send(
+                PacketOpcodes.SetReliquaryLockGeneralOptionRsp,
+                SetReliquaryLockGeneralOptionRsp.getDefaultInstance());
     }
 
     private void defaultScheme(SetReliquaryDefaultSchemeReq req) {
@@ -504,7 +512,9 @@ public final class ReliquarySystem {
         if (req.getIsOpen()) state().disabledSets.remove(req.getReliquarySetId());
         else state().disabledSets.add(req.getReliquarySetId());
         save();
-        options();
+        send(
+                PacketOpcodes.SetReliquaryDefaultSchemeRsp,
+                SetReliquaryDefaultSchemeRsp.getDefaultInstance());
     }
 
     private void schemes(GetReliquarySetSchemeReq req) {

@@ -9,6 +9,7 @@ import emu.grasscutter.data.GameData;
 import emu.grasscutter.data.common.ItemParamData;
 import emu.grasscutter.data.excels.ItemData;
 import emu.grasscutter.data.excels.reliquary.ReliquaryAffixData;
+import emu.grasscutter.data.excels.reliquary.ReliquarySetData;
 import emu.grasscutter.game.inventory.*;
 import emu.grasscutter.game.player.Player;
 import emu.grasscutter.game.props.ActionReason;
@@ -18,10 +19,15 @@ import emu.grasscutter.net.proto.GetReliquaryDustReqOuterClass.GetReliquaryDustR
 import emu.grasscutter.net.proto.GetReliquaryDustSelectReqOuterClass.GetReliquaryDustSelectReq;
 import emu.grasscutter.net.proto.GetReliquaryOfferingReqOuterClass.GetReliquaryOfferingReq;
 import emu.grasscutter.net.proto.GetReliquaryOfferingRspOuterClass.GetReliquaryOfferingRsp;
+import emu.grasscutter.net.proto.GetReliquaryLockGeneralOptionRspOuterClass.GetReliquaryLockGeneralOptionRsp;
 import emu.grasscutter.net.proto.ItemParamOuterClass.ItemParam;
+import emu.grasscutter.net.proto.PacketHeadOuterClass.PacketHead;
 import emu.grasscutter.net.proto.ReliquaryReforgeDataNotifyOuterClass.ReliquaryReforgeDataNotify;
 import emu.grasscutter.net.proto.ReliquaryFilterStateNotifyOuterClass.ReliquaryFilterStateNotify;
 import emu.grasscutter.net.proto.ReliquaryFilterStateSaveNotifyOuterClass.ReliquaryFilterStateSaveNotify;
+import emu.grasscutter.net.proto.SetReliquaryDefaultSchemeReqOuterClass.SetReliquaryDefaultSchemeReq;
+import emu.grasscutter.net.proto.SetReliquaryLockGeneralOptionReqOuterClass.SetReliquaryLockGeneralOptionReq;
+import emu.grasscutter.net.proto.SetReliquaryLockGeneralOptionRspOuterClass.SetReliquaryLockGeneralOptionRsp;
 import emu.grasscutter.net.proto.Uint32PairOuterClass.Uint32Pair;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
@@ -48,6 +54,7 @@ final class ReliquaryTransactionTest {
     @BeforeEach
     void setup() throws Exception {
         var config = new ReliquaryConfig();
+        config.options.add(1);
         config.constants.put(
                 "CONST_VALUE_COMPOUND_SPE_RELIQUARY_PARAMS_1",
                 List.of("220109", "2", "2", "105005", "1;1;2;4;3", "14"));
@@ -93,6 +100,67 @@ final class ReliquaryTransactionTest {
         configField.set(null, previousConfig);
         if (previousElixir == null) GameData.getItemDataMap().remove(105005);
         else GameData.getItemDataMap().put(105005, previousElixir);
+    }
+
+    @Test
+    void lockOptionWriteAcknowledgesTheChangeAndKeepsTheReadSnapshotSeparate() throws Exception {
+        var system = new ReliquarySystem(player, 41);
+        var request = SetReliquaryLockGeneralOptionReq.newBuilder().setOptionId(1);
+        for (boolean enabled : new boolean[] {true, false}) {
+            player.sent.clear();
+            system.handle(PacketOpcodes.SetReliquaryLockGeneralOptionReq,
+                    request.setIsOpen(enabled).build().toByteArray());
+
+            assertEquals(1, player.sent.size());
+            var packet = player.sent.getFirst();
+            assertEquals(26750, packet.getOpcode());
+            assertEquals(41, PacketHead.parseFrom(packet.getHeader()).getClientSequenceId());
+            assertArrayEquals(new byte[0], packet.getData());
+            assertEquals(enabled, player.state.enabledOptions.contains(1));
+
+            system.handle(PacketOpcodes.GetReliquaryLockGeneralOptionReq, new byte[0]);
+            packet = player.sent.getLast();
+            assertEquals(24123, packet.getOpcode());
+            assertEquals(enabled ? List.of(1) : List.of(),
+                    GetReliquaryLockGeneralOptionRsp.parseFrom(packet.getData()).getEnabledOptionIdListList());
+        }
+        assertEquals(2, player.saves);
+
+        system.reject(PacketOpcodes.SetReliquaryLockGeneralOptionReq);
+        var error = player.sent.getLast();
+        assertEquals(26750, error.getOpcode());
+        assertNotEquals(0, SetReliquaryLockGeneralOptionRsp.parseFrom(error.getData()).getRetcode());
+    }
+
+    @Test
+    void defaultSchemeWriteAcknowledgesBeforeTheClientRefreshesSettings() throws Exception {
+        var sets = GameData.getReliquarySetDataMap();
+        var previous = sets.put(15041, new ReliquarySetData());
+        try {
+            var system = new ReliquarySystem(player, 42);
+            player.state.disabledSets.add(15041);
+            var request = SetReliquaryDefaultSchemeReq.newBuilder()
+                    .setReliquarySetId(15041)
+                    .setIsOpen(true)
+                    .build();
+            system.handle(PacketOpcodes.SetReliquaryDefaultSchemeReq, request.toByteArray());
+
+            assertEquals(1, player.sent.size());
+            var packet = player.sent.getFirst();
+            assertEquals(25669, packet.getOpcode());
+            assertEquals(42, PacketHead.parseFrom(packet.getHeader()).getClientSequenceId());
+            assertArrayEquals(new byte[0], packet.getData());
+            assertTrue(player.state.disabledSets.isEmpty());
+
+            system.handle(PacketOpcodes.GetReliquaryLockGeneralOptionReq, new byte[0]);
+            packet = player.sent.getLast();
+            assertEquals(24123, packet.getOpcode());
+            assertEquals(0, GetReliquaryLockGeneralOptionRsp.parseFrom(packet.getData())
+                    .getDisabledReliquarySetIdListCount());
+        } finally {
+            if (previous == null) sets.remove(15041);
+            else sets.put(15041, previous);
+        }
     }
 
     private GetReliquaryOfferingReq.Builder request() {

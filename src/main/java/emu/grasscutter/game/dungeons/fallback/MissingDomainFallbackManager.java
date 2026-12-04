@@ -900,6 +900,22 @@ public final class MissingDomainFallbackManager {
 
     private MissingDomainFallbackManager() {}
 
+    private static FallbackDomainConfig configFor(DungeonData dungeon) {
+        int sceneId = dungeon.getSceneId();
+        if (ArtifactDomainFallback.supports(dungeon) && sceneId >= 40828 && sceneId <= 40831) {
+            int groupBase = (200000 + sceneId) * 1000;
+            int[][] waves = switch (sceneId) {
+                case 40829 -> new int[][] {{1001, 1002, 1003}, {1004, 1005}};
+                case 40830 -> new int[][] {{1001, 1002}, {1003}};
+                default -> new int[][] {{1001, 1002}, {1003, 1004}};
+            };
+            return FallbackDomainConfig.exactDungeonIds(
+                    sceneId, Set.of(4703 + sceneId - 40828), groupBase + 1, groupBase + 4,
+                    STARTER_KEY_CONFIG_ID, 300, waves);
+        }
+        return CONFIGS_BY_SCENE.get(sceneId);
+    }
+
     public static int getStatueDropOverride(int dungeonId) {
 		return switch (dungeonId) {
 			// City of Gold / Domain of Blessing: Desert Citadel I-IV
@@ -925,7 +941,7 @@ public final class MissingDomainFallbackManager {
             return;
         }
 
-        FallbackDomainConfig config = CONFIGS_BY_SCENE.get(scene.getId());
+        FallbackDomainConfig config = configFor(dungeonData);
         if (config == null) {
             return;
         }
@@ -951,37 +967,36 @@ public final class MissingDomainFallbackManager {
             return false;
         }
 
-        FallbackDomainConfig config = CONFIGS_BY_SCENE.get(scene.getId());
-        if (config == null) {
-            return false;
-        }
-
         if (!(entity instanceof EntityGadget gadget)) {
             return false;
         }
 
-        if (gadget.getGroupId() != config.combatGroupId
-                || gadget.getConfigId() != config.starterKeyConfigId) {
-            return false;
-        }
-
-        if (scene.getDungeonManager() == null) {
-            return false;
-        }
-
-        if (scene.getChallenge() != null && scene.getChallenge().inProgress()) {
+        synchronized (scene) {
+            var dungeon = scene.getDungeonManager();
+            if (dungeon == null) return false;
+            var config = configFor(dungeon.getDungeonData());
+            if (config == null || !config.acceptsDungeonId(dungeon.getDungeonData().getId())
+                    || gadget.getGroupId() != config.combatGroupId
+                    || gadget.getConfigId() != config.starterKeyConfigId) {
+                return false;
+            }
+            if (dungeon.isEnded() || scene.getEntityById(gadget.getId()) != gadget
+                    || scene.getChallenge() != null && scene.getChallenge().inProgress()) {
+                return true;
+            }
+            var meta = gadget.getMetaGadget();
+            var group = meta != null ? meta.group : null;
+            // The fallback key carries its temporary combat group as gadget metadata.
+            boolean temporaryGroup = ArtifactDomainFallback.supports(dungeon.getDungeonData())
+                    && group != null && !group.isLoaded();
+            if (!temporaryGroup) {
+                group = scene.getScriptManager().getGroupById(config.combatGroupId);
+            }
+            if (group != null && startFallback(scene, config, group, temporaryGroup)) {
+                scene.removeEntity(gadget, VisionType.VisionType_VISION_REMOVE);
+            }
             return true;
         }
-
-        Grasscutter.getLogger()
-                .info(
-                        "[MissingDomainFallback] Starter key selected for scene {}.",
-                        config.sceneId);
-
-        scene.removeEntity(gadget, VisionType.VisionType_VISION_REMOVE);
-        startFallback(scene, config);
-
-        return true;
     }
 
     private static void scheduleForRun(Scene scene, DungeonManager dungeon, Runnable task) {
@@ -998,6 +1013,18 @@ public final class MissingDomainFallbackManager {
     }
 
     private static void prepareFallbackDomain(Scene scene, DungeonManager dungeon, FallbackDomainConfig config) {
+        var data = dungeon.getDungeonData();
+        if (ArtifactDomainFallback.supports(data)) {
+            var scripts = scene.getScriptManager();
+            var combat = scripts.getGroupById(config.combatGroupId);
+            var reward = scripts.getGroupById(config.rewardGroupId);
+            if (combat == null || combat.gadgets == null || combat.monsters == null
+                    || reward == null || reward.gadgets == null) {
+                ArtifactDomainFallback.prepare(scene, data, config.combatGroupId, config.rewardGroupId,
+                        config.starterKeyConfigId, START_OPTION_ID, config.waves);
+                return;
+            }
+        }
         loadGroup(scene, config.combatGroupId);
         loadGroup(scene, config.rewardGroupId);
 
@@ -1059,28 +1086,8 @@ public final class MissingDomainFallbackManager {
                         config.sceneId);
     }
 
-    private static void startFallback(Scene scene, FallbackDomainConfig config) {
-        if (scene == null || scene.getDungeonManager() == null) {
-            return;
-        }
-
-        if (scene.getChallenge() != null && scene.getChallenge().inProgress()) {
-            return;
-        }
-
-        loadGroup(scene, config.combatGroupId);
-        loadGroup(scene, config.rewardGroupId);
-
-        SceneGroup combatGroup = scene.getScriptManager().getGroupById(config.combatGroupId);
-        if (combatGroup == null) {
-            Grasscutter.getLogger()
-                    .warn(
-                            "[MissingDomainFallback] Scene {} combat group {} is missing.",
-                            config.sceneId,
-                            config.combatGroupId);
-            return;
-        }
-
+    private static boolean startFallback(
+            Scene scene, FallbackDomainConfig config, SceneGroup combatGroup, boolean temporaryGroup) {
         int totalMonsterCount = config.totalMonsterCount();
 
         WorldChallenge challenge =
@@ -1091,7 +1098,8 @@ public final class MissingDomainFallbackManager {
                         CHALLENGE_DATA_ID,
                         config.timeLimitSeconds,
                         totalMonsterCount,
-                        config);
+                        config,
+                        temporaryGroup ? scene.getDungeonManager() : null);
 
         Grasscutter.getLogger()
                 .info(
@@ -1101,8 +1109,10 @@ public final class MissingDomainFallbackManager {
 
         scene.setChallenge(challenge);
         challenge.start();
+        if (!challenge.inProgress()) return false;
 
         spawnWave(scene, combatGroup, config, 0);
+        return true;
     }
 
     private static void loadGroup(Scene scene, int groupId) {
@@ -1187,6 +1197,7 @@ public final class MissingDomainFallbackManager {
 
     private static final class FallbackWaveChallenge extends WorldChallenge {
         private final FallbackDomainConfig config;
+        private final DungeonManager temporaryGroupDungeon;
         private int currentWaveIndex;
         private int currentWaveKillCount;
 
@@ -1197,7 +1208,8 @@ public final class MissingDomainFallbackManager {
                 int challengeId,
                 int timeLimitSeconds,
                 int totalMonsterCount,
-                FallbackDomainConfig config) {
+                FallbackDomainConfig config,
+                DungeonManager temporaryGroupDungeon) {
             super(
                     scene,
                     group,
@@ -1209,8 +1221,18 @@ public final class MissingDomainFallbackManager {
                     List.of(new KillMonsterCountTrigger(), new InTimeTrigger()));
 
             this.config = config;
+            this.temporaryGroupDungeon = temporaryGroupDungeon;
             this.currentWaveIndex = 0;
             this.currentWaveKillCount = 0;
+        }
+
+        @Override
+        public void fail() {
+            super.fail();
+            if (!isSuccess() && temporaryGroupDungeon != null
+                    && getScene().getDungeonManager() == temporaryGroupDungeon) {
+                temporaryGroupDungeon.failDungeon();
+            }
         }
 
         @Override

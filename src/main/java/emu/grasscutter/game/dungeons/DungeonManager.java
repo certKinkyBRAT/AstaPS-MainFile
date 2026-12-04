@@ -176,7 +176,7 @@ public final class DungeonManager {
 
     public synchronized boolean activateRespawnPoint(int pointId, @Nullable String clientPointType) {
         if (pointId <= 0 || pointId > 0xffff) return false;
-        val respawnPoint = GameData.getScenePointEntryById(scene.getId(), pointId);
+        val respawnPoint = GameData.getScenePointEntryById(getCheckpointSceneId(), pointId);
 
         if (respawnPoint == null) {
             Grasscutter.getLogger().warn("trying to activate unknown respawn point {}", pointId);
@@ -197,7 +197,7 @@ public final class DungeonManager {
         if (newestWayPoint == 0) { // validity is checked before setting it, so if != 0 its always valid
             return null;
         }
-        var pointData = GameData.getScenePointEntryById(scene.getId(), newestWayPoint).getPointData();
+        var pointData = GameData.getScenePointEntryById(getCheckpointSceneId(), newestWayPoint).getPointData();
         return pointData.getTeleportDestination();
     }
 
@@ -205,8 +205,13 @@ public final class DungeonManager {
         if (newestWayPoint == 0) { // validity is checked before setting it, so if != 0 its always valid
             return null;
         }
-        val pointData = GameData.getScenePointEntryById(scene.getId(), newestWayPoint).getPointData();
+        val pointData = GameData.getScenePointEntryById(getCheckpointSceneId(), newestWayPoint).getPointData();
         return pointData.getRot() != null ? pointData.getRot() : null;
+    }
+
+    private int getCheckpointSceneId() {
+        return DomainDungeonHelper.usesRemappedArtifactArena(dungeonData)
+                ? DomainDungeonHelper.resolveClientSceneId(scene.getId()) : scene.getId();
     }
 
     /** Keep legacy callers on the same guarded, receipted claim path as GadgetRewardStatue. */

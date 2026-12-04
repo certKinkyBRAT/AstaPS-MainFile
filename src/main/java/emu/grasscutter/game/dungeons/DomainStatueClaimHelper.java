@@ -60,14 +60,10 @@ public final class DomainStatueClaimHelper {
     private DomainStatueClaimHelper() {}
 
     public static boolean shouldOpenUiOnly(GadgetInteractReq req) {
-        if (req == null) {
+        // The client can include a default resin type when it first opens the menu.
+        // A start packet never confirms that the player selected that payment.
+        if (req == null || req.getOpTypeValue() == InterOpType.InterOpType_INTER_OP_START_VALUE) {
             return true;
-        }
-        try {
-            if (req.getOpType() == InterOpType.InterOpType_INTER_OP_START) {
-                return true;
-            }
-        } catch (Throwable ignored) {
         }
         return safeCostValue(req) == COST_NONE && !hasClaimHints(req);
     }

@@ -170,6 +170,15 @@ public final class DomainDungeonHelper {
         return DomainDungeonHelper.resolveClientSceneId(n) != n;
     }
 
+    public static boolean usesRemappedArtifactArena(DungeonData dungeon) {
+        if (dungeon == null || dungeon.getSubType() != DungeonSubType.DUNGEON_SUB_RELIQUARY) {
+            return false;
+        }
+        int sceneId = dungeon.getSceneId();
+        return sceneId >= 40810 && sceneId <= 40813
+                || sceneId >= 40820 && sceneId <= 40831;
+    }
+
     public static boolean isDomainScene(Scene scene) {
         DungeonSubType dungeonSubType;
         if (scene == null) {
@@ -297,12 +306,16 @@ public final class DomainDungeonHelper {
         if (!DomainDungeonHelper.isDomainScene(scene)) {
             return;
         }
+        DungeonManager dungeonManager = scene.getDungeonManager();
+        if (dungeonManager != null && usesRemappedArtifactArena(dungeonManager.getDungeonData())) {
+            // The transfer already placed the player at the client arena entrance.
+            return;
+        }
         if (DomainContinueSpawnHelper.applyNearChallengeKey(player)) {
             return;
         }
         Position position = null;
         Position position2 = null;
-        DungeonManager dungeonManager = scene.getDungeonManager();
         if (dungeonManager != null && dungeonManager.getDungeonData() != null) {
             position = dungeonManager.getDungeonData().getStartPosition();
             position2 = dungeonManager.getDungeonData().getStartRotation();

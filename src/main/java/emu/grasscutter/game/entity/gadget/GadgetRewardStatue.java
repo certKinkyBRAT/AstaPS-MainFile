@@ -52,8 +52,12 @@ public final class GadgetRewardStatue extends GadgetContent {
                             InterOpType.InterOpType_INTER_OP_START));
             Grasscutter.getLogger()
                     .info(
-                            "GadgetRewardStatue open UI uid={} finished={} resin={}",
+                            "GadgetRewardStatue open UI uid={} dungeon={} gadget={} op={} cost={} finished={} resin={}",
                             player.getUid(),
+                            dm.getDungeonData().getId(),
+                            getGadget().getGadgetId(),
+                            req != null ? req.getOpTypeValue() : null,
+                            req != null ? req.getResinCostTypeValue() : null,
                             dm.isFinishedSuccessfully(),
                             DomainRewardStatueHelper.getCurrentResin(player));
             return false;

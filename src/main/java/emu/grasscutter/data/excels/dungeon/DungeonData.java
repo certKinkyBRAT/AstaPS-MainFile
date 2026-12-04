@@ -3,8 +3,10 @@ package emu.grasscutter.data.excels.dungeon;
 import com.google.gson.annotations.SerializedName;
 import emu.grasscutter.data.*;
 import emu.grasscutter.data.excels.RewardPreviewData;
+import emu.grasscutter.game.dungeons.DomainDungeonHelper;
 import emu.grasscutter.game.dungeons.enums.*;
 import emu.grasscutter.game.world.Position;
+import emu.grasscutter.scripts.data.SceneConfig;
 import emu.grasscutter.scripts.data.SceneMeta;
 import java.util.List;
 import lombok.Getter;
@@ -32,6 +34,7 @@ public class DungeonData extends GameResource {
     @Getter private int quitSettleCountdownTime;
     @Getter private List<SettleShowType> settleShows;
     @Getter private int passRewardPreviewID;
+    @Getter private int[] previewMonsterList;
     @Getter private int statueCostID;
     @Getter private int statueCostCount;
     // 7.1 resource field with the native dungeon drop-root ID.
@@ -73,14 +76,23 @@ public class DungeonData extends GameResource {
      * @return The position of the player when they enter the dungeon.
      */
     public Position getStartPosition() {
-        return SceneMeta.of(this.getSceneId()).config.born_pos;
+        var config = getEntrySceneConfig();
+        return config != null ? config.born_pos : null;
     }
 
     /**
      * @return The rotation of the player when they enter the dungeon.
      */
     public Position getStartRotation() {
-        return SceneMeta.of(this.getSceneId()).config.born_rot;
+        var config = getEntrySceneConfig();
+        return config != null ? config.born_rot : null;
+    }
+
+    private SceneConfig getEntrySceneConfig() {
+        int entrySceneId = DomainDungeonHelper.usesRemappedArtifactArena(this)
+                ? DomainDungeonHelper.resolveClientSceneId(sceneId) : sceneId;
+        var meta = SceneMeta.of(entrySceneId);
+        return meta != null ? meta.config : null;
     }
 
     @Override

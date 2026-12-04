@@ -441,8 +441,12 @@ public class World implements Iterable<Player> {
         val sceneData = GameData.getSceneDataMap().get(sceneId);
         if (sceneData == null) return false;
         if (dungeonData != null) {
+            var startPosition = dungeonData.getStartPosition();
+            if (startPosition == null && DomainDungeonHelper.usesRemappedArtifactArena(dungeonData)) {
+                return false;
+            }
             teleportProps
-                    .teleportTo(dungeonData.getStartPosition())
+                    .teleportTo(startPosition)
                     .teleportRot(dungeonData.getStartRotation());
             teleportProps.enterType(EnterType.EnterType_ENTER_DUNGEON).enterReason(EnterReason.DungeonEnter);
             teleportProps.dungeonId(dungeonData.getId());

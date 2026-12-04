@@ -23,7 +23,6 @@ import java.nio.file.Files;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.stream.Collectors;
 
 /** 7.2 圣言自明机，制作与萃取共用玩家存档。 */
 public final class ArtifactTransmuterSystem {
@@ -31,6 +30,9 @@ public final class ArtifactTransmuterSystem {
     private static final Set<Integer> LOGIN_OFFER_SENT = ConcurrentHashMap.newKeySet();
     private static final String PURCHASE = "CONST_VALUE_COMPOUND_SPE_RELIQUARY_PARAMS_1";
     private static final String OFFERING = "CONST_VALUE_COMPOUND_SPE_RELIQUARY_PARAMS_2";
+    private static final Comparator<ReliquaryAffixData> BY_ROLL_VALUE =
+            Comparator.comparingDouble(ReliquaryAffixData::getPropValue)
+                    .thenComparingInt(ReliquaryAffixData::getId);
 
     private ArtifactTransmuterSystem() {}
 
@@ -40,14 +42,6 @@ public final class ArtifactTransmuterSystem {
 
     public static void clearLoginOfferFlag(int uid) {
         LOGIN_OFFER_SENT.remove(uid);
-    }
-
-    public static void ensureCycle(PlayerState state) {
-        ensureCycle(state, System.currentTimeMillis() / 1000);
-    }
-
-    static void ensureCycle(PlayerState state, long now) {
-        state.ensureCycle(now);
     }
 
     public static PlayerState state(Player player) {
@@ -72,21 +66,7 @@ public final class ArtifactTransmuterSystem {
             }
             player.setTransmuterState(state);
         }
-        ensureCycle(state);
         return state;
-    }
-
-    public static void saveState(Player player) {
-        player.save();
-    }
-
-    public static int cycleEndTime(PlayerState state) {
-        ensureCycle(state);
-        return state.cycleEndUnix;
-    }
-
-    public static int remainingElixir(PlayerState state) {
-        return Math.max(0, ReliquaryConfig.get().value(OFFERING, 4) - state.extractedThisCycle);
     }
 
     public static void ensureGadget(Player player) {
@@ -125,9 +105,7 @@ public final class ArtifactTransmuterSystem {
                 var c = ReliquaryConfig.get();
                 var st = state(player);
                 var inv = player.getInventory();
-                ReliquarySystem.require(
-                        req.getScheduleId() == st.scheduleId
-                                && st.extractedThisCycle < c.value(OFFERING, 4));
+                ReliquarySystem.require(req.getScheduleId() == ReliquaryState.Transmuter.SCHEDULE_ID);
                 ReliquarySystem.require(
                         req.getReliquaryGuidListCount() <= c.value(OFFERING, 2)
                                 && req.getItemListCount() <= 64);
@@ -165,10 +143,10 @@ public final class ArtifactTransmuterSystem {
                 }
                 ReliquarySystem.require(Double.isFinite(gained) && gained > 0);
                 double total = st.progress + gained;
-                int cap = c.value(OFFERING, 3);
-                int count = (int) Math.floor(total / cap);
-                ReliquarySystem.require(
-                        count >= 0 && count <= c.value(OFFERING, 4) - st.extractedThisCycle);
+                int progressPerElixir = c.value(OFFERING, 3);
+                double output = Math.floor(total / progressPerElixir);
+                ReliquarySystem.require(output >= 0 && output <= Integer.MAX_VALUE);
+                int count = (int) output;
                 var payment =
                         costs.entrySet().stream()
                                 .map(
@@ -184,9 +162,8 @@ public final class ArtifactTransmuterSystem {
                         };
                 Runnable commit =
                         () -> {
-                            st.progress = total - count * cap;
-                            st.extractedThisCycle += count;
-                            saveState(player);
+                            st.progress = total - (double) count * progressPerElixir;
+                            player.save();
                         };
                 if (count == 0) {
                     ReliquarySystem.require(consume.getAsBoolean());
@@ -223,19 +200,15 @@ public final class ArtifactTransmuterSystem {
             rsp.setConfigId(req.getConfigId()).setScheduleId(req.getScheduleId());
             synchronized (player.getInventory()) {
                 var c = ReliquaryConfig.get();
-                var st = state(player);
                 var inv = player.getInventory();
                 var row = c.purchases.get(req.getConfigId());
                 ReliquarySystem.require(
                         row != null
-                                && req.getScheduleId() == st.scheduleId
+                                && req.getScheduleId() == ReliquaryState.Transmuter.SCHEDULE_ID
                                 && req.getReliquaryType() >= 1
                                 && req.getReliquaryType() <= 5
                                 && req.getAppendPropTypeListCount() == c.value(PURCHASE, 1));
-                ReliquarySystem.require(
-                        inv.getItemCountById(c.value(PURCHASE, 0)) > 0
-                                && st.definedSuites.getOrDefault(row.offerSetId, 0)
-                                        < c.value("CONST_VALUE_PURCHASE_RELIQUARY_PARAM", 0));
+                ReliquarySystem.require(inv.getItemCountById(c.value(PURCHASE, 0)) > 0);
                 var ids = row.items(req.getReliquaryType());
                 ReliquarySystem.require(!ids.isEmpty() && ids.size() == row.weights.size());
                 long sum = 0;
@@ -261,10 +234,7 @@ public final class ArtifactTransmuterSystem {
                                 && itemData.getEquipType().getValue() == req.getReliquaryType());
                 var relic =
                         createDefinedReliquary(
-                                itemData,
-                                req.getReliquaryType(),
-                                req.getMainPropType(),
-                                req.getAppendPropTypeListList());
+                                itemData, req.getMainPropType(), req.getAppendPropTypeListList());
                 ReliquarySystem.require(relic != null);
                 var costs = c.values(PURCHASE, 4);
                 int cost = costs.get(req.getReliquaryType() - 1);
@@ -277,11 +247,7 @@ public final class ArtifactTransmuterSystem {
                                         ActionReason.ReliquaryPurchase,
                                         InventoryAddPolicy.ALL_OR_NOTHING,
                                         () -> inv.payItems(List.of(material)),
-                                        () -> {
-                                            st.definedSuites.merge(
-                                                    row.offerSetId, 1, Math::addExact);
-                                            saveState(player);
-                                        })
+                                        player::save)
                                 .allAccepted());
                 sendDataNotify(player);
             }
@@ -324,69 +290,40 @@ public final class ArtifactTransmuterSystem {
     }
 
     private static GameItem createDefinedReliquary(
-            ItemData piece, int equipType, int mainFightPropId, List<Integer> subFightPropIds) {
-        if (piece == null) {
-            return null;
-        }
-
-        GameItem item = new GameItem(piece);
-        item.setLevel(1);
-        item.setLocked(true);
-
+            ItemData piece, int mainFightPropId, List<Integer> subFightPropIds) {
         // Client ReliquaryOfferDefineReq main/sub fields are FightProperty ids
         // (see ReliquaryWear* / ReliquarySetScheme* excel), NOT main-depot list indices
         // and NOT affix groupId (EM is fightProp 28 but affix groupId 24).
         FightProperty wantMain = FightProperty.getPropById(mainFightPropId);
-        int depotId = piece.getMainPropDepotId();
-        ReliquaryMainPropData main = findMainProp(depotId, wantMain);
-        if (main == null
-                || subFightPropIds.size() != 2
-                || new HashSet<>(subFightPropIds).size() != 2
-                || subFightPropIds.contains(mainFightPropId)) return null;
-        item.setMainPropId(main.getId());
+        ReliquaryMainPropData main = findMainProp(piece.getMainPropDepotId(), wantMain);
+        if (main == null) return null;
 
-        // Build append props using the STANDARD 5-star depot 501.
-        // Newer set depots 961-965 in resources are "compressed" (one inflated value per group),
-        // which makes +0 relics show multi-roll stats (e.g. CRIT 9.7%).
+        // Compressed depots 961-965 use inflated values. Use normal single-roll tiers for them.
         List<Integer> append = new ArrayList<>();
-        Set<FightProperty> used = new HashSet<>();
-        ReliquaryMainPropData mainData =
-                GameData.getReliquaryMainPropDataMap().get(item.getMainPropId());
-        if (mainData != null && mainData.getFightProp() != null) {
-            used.add(mainData.getFightProp());
-        }
+        Set<FightProperty> used = EnumSet.of(main.getFightProp());
         int appendDepot = normalizeAppendDepot(piece.getAppendPropDepotId());
-        // Official define: exactly 2 chosen substats + fill to 3 or 4 single rolls.
-        List<Integer> chosen = new ArrayList<>();
-        List<Integer> chosenAffixIds = new ArrayList<>();
+        var standardAffixes = rollableAffixes(501);
+        var affixes = appendDepot == 501 ? standardAffixes : rollableAffixes(appendDepot);
         for (int fightPropId : subFightPropIds) {
-            if (chosen.size() >= 2) {
-                break;
-            }
-            ReliquaryAffixData affix = pickAffixByFightProp(appendDepot, fightPropId, used);
-            if (affix != null) {
-                append.add(affix.getId());
-                used.add(affix.getFightProp());
-                chosen.add(fightPropId);
-                chosenAffixIds.add(affix.getId());
-            } else {
-                Grasscutter.getLogger()
-                        .warn(
-                                "ArtifactTransmuter define: no affix for fightProp={} depot={}",
-                                fightPropId,
-                                appendDepot);
-            }
+            var prop = FightProperty.getPropById(fightPropId);
+            if (prop == FightProperty.FIGHT_PROP_NONE || !used.add(prop)) return null;
+            var affix = maxRoll(affixes, prop);
+            if (affix == null && appendDepot != 501) affix = maxRoll(standardAffixes, prop);
+            if (affix == null) return null;
+            append.add(affix.getId());
         }
+        var chosenAffixIds = List.copyOf(append);
         int target = Math.min(4, Math.max(3, effectiveAppendPropNum(piece)));
         while (append.size() < target) {
-            ReliquaryAffixData affix = pickRandomAffix(appendDepot, used);
-            if (affix == null) {
-                break;
-            }
+            var affix = pickRandomMaxRoll(affixes, used);
+            if (affix == null && appendDepot != 501) affix = pickRandomMaxRoll(standardAffixes, used);
+            if (affix == null) return null;
             append.add(affix.getId());
             used.add(affix.getFightProp());
         }
-        if (chosen.size() != 2 || append.size() != target) return null;
+        GameItem item = new GameItem(piece);
+        item.setLocked(true);
+        item.setMainPropId(main.getId());
         item.getAppendPropIdList().clear();
         item.getAppendPropIdList().addAll(append);
         // Purple define icon plus at least 2 shared upgrade hits on the chosen lines, per the
@@ -398,8 +335,8 @@ public final class ArtifactTransmuterSystem {
                                 + " chosenSubs={} append={} definite={} excelApn={} effApn={}",
                         item.getItemId(),
                         item.getMainPropId(),
-                        mainData != null ? mainData.getFightProp() : wantMain,
-                        chosen,
+                        wantMain,
+                        subFightPropIds,
                         append,
                         chosenAffixIds,
                         piece.getAppendPropNum(),
@@ -565,61 +502,27 @@ public final class ArtifactTransmuterSystem {
         return depotId > 0 ? depotId : 501;
     }
 
-    /**
-     * Pick a +0 affix by FightProperty id from the client define UI. Matches
-     * ReliquaryWearAppendPropExcel (2/3/5/6/8/9/20/22/28/23); EM is 28 here while
-     * ReliquaryAffixExcel groupId for EM is 24. Tier (e.g. 2.7%/3.1%/3.5%/3.9% CRIT) is
-     * weighted-random like normal relic rolls.
-     */
-    private static ReliquaryAffixData pickAffixByFightProp(
-            int depotId, int fightPropId, Set<FightProperty> used) {
-        FightProperty prop = FightProperty.getPropById(fightPropId);
-        if (prop == FightProperty.FIGHT_PROP_NONE || used.contains(prop)) {
-            return null;
-        }
-        List<ReliquaryAffixData> cands =
-                GameData.getReliquaryAffixDataMap().values().stream()
-                        .filter(a -> a.getDepotId() == depotId)
-                        .filter(a -> a.getFightProp() == prop)
-                        .filter(a -> a.getWeight() > 0)
-                        .collect(Collectors.toList());
-        if (cands.isEmpty() && depotId != 501) {
-            cands =
-                    GameData.getReliquaryAffixDataMap().values().stream()
-                            .filter(a -> a.getDepotId() == 501)
-                            .filter(a -> a.getFightProp() == prop)
-                            .filter(a -> a.getWeight() > 0)
-                            .collect(Collectors.toList());
-        }
-        return weightedPick(cands);
+    private static List<ReliquaryAffixData> rollableAffixes(int depotId) {
+        return GameData.getReliquaryAffixDataMap().values().stream()
+                .filter(a -> a.getDepotId() == depotId && a.getWeight() > 0)
+                .filter(a -> a.getFightProp() != null && a.getFightProp() != FightProperty.FIGHT_PROP_NONE)
+                .toList();
     }
 
-    private static ReliquaryAffixData pickRandomAffix(int depotId, Set<FightProperty> used) {
-        List<ReliquaryAffixData> cands =
-                GameData.getReliquaryAffixDataMap().values().stream()
-                        .filter(a -> a.getDepotId() == depotId)
-                        .filter(a -> a.getWeight() > 0)
-                        .filter(a -> !used.contains(a.getFightProp()))
-                        .collect(Collectors.toList());
-        if (cands.isEmpty() && depotId != 501) {
-            return pickRandomAffix(501, used);
-        }
-        // Same as GameItem.addNewAppendProp: weight across all remaining affix rows (prop + tier).
-        return weightedPick(cands);
+    private static ReliquaryAffixData maxRoll(List<ReliquaryAffixData> affixes, FightProperty prop) {
+        return affixes.stream().filter(a -> a.getFightProp() == prop).max(BY_ROLL_VALUE).orElse(null);
     }
 
-    private static ReliquaryAffixData weightedPick(List<ReliquaryAffixData> cands) {
-        if (cands == null || cands.isEmpty()) {
-            return null;
+    private static ReliquaryAffixData pickRandomMaxRoll(
+            List<ReliquaryAffixData> affixes, Set<FightProperty> used) {
+        var random = new WeightedList<FightProperty>();
+        // Keep each property's normal selection odds, then use its highest tier.
+        for (var affix : affixes) {
+            if (!used.contains(affix.getFightProp())) {
+                random.add(affix.getWeight(), affix.getFightProp());
+            }
         }
-        WeightedList<ReliquaryAffixData> randomList = new WeightedList<>();
-        for (ReliquaryAffixData affix : cands) {
-            randomList.add(affix.getWeight(), affix);
-        }
-        if (randomList.size() == 0) {
-            return null;
-        }
-        return randomList.next();
+        return random.size() == 0 ? null : maxRoll(affixes, random.next());
     }
 
     @Entity(useDiscriminator = false)

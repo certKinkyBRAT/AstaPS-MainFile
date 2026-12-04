@@ -14,6 +14,7 @@ import emu.grasscutter.data.excels.reliquary.ReliquarySetData;
 import emu.grasscutter.game.inventory.*;
 import emu.grasscutter.game.player.Player;
 import emu.grasscutter.game.props.ActionReason;
+import emu.grasscutter.game.props.FightProperty;
 import emu.grasscutter.game.props.PlayerProperty;
 import emu.grasscutter.net.packet.BasePacket;
 import emu.grasscutter.net.packet.PacketOpcodes;
@@ -24,6 +25,8 @@ import emu.grasscutter.net.proto.GetReliquaryDustSelectReqOuterClass.GetReliquar
 import emu.grasscutter.net.proto.GetReliquaryOfferingReqOuterClass.GetReliquaryOfferingReq;
 import emu.grasscutter.net.proto.GetReliquaryOfferingRspOuterClass.GetReliquaryOfferingRsp;
 import emu.grasscutter.net.proto.GetReliquaryLockGeneralOptionRspOuterClass.GetReliquaryLockGeneralOptionRsp;
+import emu.grasscutter.net.proto.GetReliquaryPurchaseReqOuterClass.GetReliquaryPurchaseReq;
+import emu.grasscutter.net.proto.GetReliquaryPurchaseRspOuterClass.GetReliquaryPurchaseRsp;
 import emu.grasscutter.net.proto.ItemParamOuterClass.ItemParam;
 import emu.grasscutter.net.proto.PacketHeadOuterClass.PacketHead;
 import emu.grasscutter.net.proto.ReliquaryReforgeDataNotifyOuterClass.ReliquaryReforgeDataNotify;
@@ -101,9 +104,7 @@ final class ReliquaryTransactionTest {
         properties.setAccessible(true);
         properties.set(player, new HashMap<Integer, Integer>());
         player.sent = new ArrayList<>();
-        var state = new ArtifactTransmuterSystem.PlayerState();
-        state.ensureCycle(System.currentTimeMillis() / 1000);
-        player.setTransmuterState(state);
+        player.setTransmuterState(new ArtifactTransmuterSystem.PlayerState());
     }
 
     @AfterEach
@@ -380,7 +381,7 @@ final class ReliquaryTransactionTest {
 
     private GetReliquaryOfferingReq.Builder request() {
         return GetReliquaryOfferingReq.newBuilder()
-                .setScheduleId(player.getTransmuterState().scheduleId);
+                .setScheduleId(ReliquaryState.Transmuter.SCHEDULE_ID);
     }
 
     private GetReliquaryOfferingRsp extract(GetReliquaryOfferingReq.Builder request)
@@ -407,7 +408,6 @@ final class ReliquaryTransactionTest {
         assertEquals(105005, player.inventory.grants.get(0).getItemId());
         assertEquals(1, player.inventory.grants.get(0).getCount());
         assertEquals(0, player.getTransmuterState().progress);
-        assertEquals(1, player.getTransmuterState().extractedThisCycle);
         assertEquals(1, player.saves);
     }
 
@@ -418,7 +418,6 @@ final class ReliquaryTransactionTest {
         assertNotEquals(0, extract(request().addItemList(material(200))).getRetcode());
         assertEquals(200, player.inventory.getItemCountById(105002));
         assertEquals(0, player.getTransmuterState().progress);
-        assertEquals(0, player.getTransmuterState().extractedThisCycle);
         assertEquals(0, player.saves);
     }
 
@@ -445,6 +444,114 @@ final class ReliquaryTransactionTest {
         assertEquals(1.5, player.getTransmuterState().progress);
         assertTrue(player.inventory.grants.isEmpty());
         assertEquals(1, player.saves);
+    }
+
+    @Test
+    void extractionKeepsWorkingAfterMultipleElixirsAndCarriesProgressForward() throws Exception {
+        player.inventory.materials.put(105002, 600);
+        assertEquals(0, extract(request().addItemList(material(401))).getRetcode());
+        assertEquals(2, player.inventory.grants.getFirst().getCount());
+        assertEquals(0.5, player.getTransmuterState().progress);
+
+        player.sent.clear();
+        assertEquals(0, extract(request().addItemList(material(199))).getRetcode());
+        assertEquals(1, player.inventory.grants.getLast().getCount());
+        assertEquals(0, player.getTransmuterState().progress);
+        assertEquals(0, player.inventory.getItemCountById(105002));
+        assertEquals(2, player.saves);
+    }
+
+    @Test
+    void definitionRepeatsForTheSameSetWithDistinctMaxRolls() throws Exception {
+        var config = ReliquaryConfig.get();
+        config.constants.put("CONST_VALUE_PURCHASE_RELIQUARY_PARAM", List.of("1"));
+        var purchase = new ReliquaryConfig.Purchase();
+        purchase.offerSetId = 9999;
+        purchase.flowerIds = List.of(98884);
+        purchase.weights = List.of(1);
+        config.purchases.put(1, purchase);
+        var gson = new Gson();
+        var pieces = GameData.getItemDataMap();
+        var mainProps = GameData.getReliquaryMainPropDataMap();
+        var affixes = GameData.getReliquaryAffixDataMap();
+        var piece = gson.fromJson(
+                """
+                {"id":98884,"itemType":"ITEM_RELIQUARY","equipType":"EQUIP_BRACER",
+                 "setId":9999,"mainPropDepotId":9999,"appendPropDepotId":9999,"appendPropNum":4}
+                """, ItemData.class);
+        var previousPiece = pieces.put(piece.getId(), piece);
+        var main = gson.fromJson(
+                """
+                {"id":999900,"propDepotId":9999,"propType":"FIGHT_PROP_HP","weight":1}
+                """, ReliquaryMainPropData.class);
+        var previousMain = mainProps.put(main.getId(), main);
+        var oldAffixes = new HashMap<Integer, ReliquaryAffixData>();
+        try {
+            for (var prop : List.of(FightProperty.FIGHT_PROP_HP, FightProperty.FIGHT_PROP_CRITICAL,
+                    FightProperty.FIGHT_PROP_CRITICAL_HURT, FightProperty.FIGHT_PROP_ELEMENT_MASTERY,
+                    FightProperty.FIGHT_PROP_CHARGE_EFFICIENCY)) {
+                // The lower tier has a higher ID and selection weight than the top tier.
+                for (int tier = 0; tier <= 1; tier++) {
+                    int id = 999910 + 2 * prop.getId() + tier;
+                    var affix = gson.fromJson(
+                            """
+                            {"id":%d,"depotId":9999,"propType":"%s","propValue":%d,"weight":%d}
+                            """.formatted(id, prop, 2 - tier, 1 + 99 * tier),
+                            ReliquaryAffixData.class);
+                    oldAffixes.put(id, affixes.put(id, affix));
+                }
+            }
+            player.inventory.materials.put(220109, 1);
+            player.inventory.materials.put(105005, 3);
+            var request = GetReliquaryPurchaseReq.newBuilder()
+                    .setScheduleId(ReliquaryState.Transmuter.SCHEDULE_ID)
+                    .setConfigId(1).setReliquaryType(1).setMainPropType(2);
+            assertNotEquals(0, define(request.addAllAppendPropTypeList(List.of(20, 20))));
+            assertNotEquals(
+                    0, define(request.clearAppendPropTypeList().addAllAppendPropTypeList(List.of(2, 20))));
+            assertEquals(3, player.inventory.getItemCountById(105005));
+
+            request.clearAppendPropTypeList().addAllAppendPropTypeList(List.of(20, 22));
+            for (int i = 0; i < 3; i++) assertEquals(0, define(request));
+            assertEquals(0, player.inventory.getItemCountById(105005));
+            assertEquals(3, player.inventory.grants.size());
+            for (var item : player.inventory.grants) {
+                assertEquals(main.getId(), item.getMainPropId());
+                assertEquals(4, item.getAppendPropIdList().size());
+                var properties = EnumSet.of(main.getFightProp());
+                for (int id : item.getAppendPropIdList()) {
+                    var affix = affixes.get(id);
+                    assertTrue(properties.add(affix.getFightProp()));
+                    assertEquals(2.0f, affix.getPropValue());
+                }
+                assertEquals(
+                        List.of(20, 22),
+                        item.getPurchasedAppendPropIdList().stream()
+                                .map(id -> affixes.get(id.intValue()).getFightProp().getId())
+                                .toList());
+                assertEquals(
+                        item.getAppendPropIdList().subList(0, 2), item.getPurchasedAppendPropIdList());
+                assertEquals(item.getPurchasedAppendPropIdList(), item.getDefiniteAppendPropIdList());
+            }
+        } finally {
+            if (previousPiece == null) pieces.remove(piece.getId());
+            else pieces.put(piece.getId(), previousPiece);
+            if (previousMain == null) mainProps.remove(main.getId());
+            else mainProps.put(main.getId(), previousMain);
+            oldAffixes.forEach((id, affix) -> {
+                if (affix == null) affixes.remove(id.intValue());
+                else affixes.put(id.intValue(), affix);
+            });
+        }
+    }
+
+    private int define(GetReliquaryPurchaseReq.Builder request) throws Exception {
+        player.sent.clear();
+        new ReliquarySystem(player, 41)
+                .handle(PacketOpcodes.GetReliquaryPurchaseReq, request.build().toByteArray());
+        var packet = player.sent.stream().filter(p -> p.getOpcode() == PacketOpcodes.ReliquaryOfferDefineRsp)
+                .findFirst().orElseThrow();
+        return GetReliquaryPurchaseRsp.parseFrom(packet.getData()).getRetcode();
     }
 
     @Test

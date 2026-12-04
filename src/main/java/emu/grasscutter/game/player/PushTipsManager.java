@@ -46,6 +46,7 @@ public final class PushTipsManager {
     public static final int CODEX_TYPE_PUSHTIPS = 6;
 
     private static final int ARTIFACT_RESHAPING_TIP = 11069;
+    private static final int ARTIFACT_TRANSMUTER_TIP = 7013;
 
     /** Static data the rules need. */
     public interface Catalog {
@@ -147,15 +148,19 @@ public final class PushTipsManager {
 
     // ---------------------------------------------------------------- unlocking
 
-    /** Finish the automatic Reshape tutorial before the login codex and tip snapshots are sent. */
-    void suppressArtifactReshapingTutorial() {
-        if (this.catalog.tip(ARTIFACT_RESHAPING_TIP) == null) return;
+    /** Finish the automatic artifact tutorials before the login codex and tip snapshots are sent. */
+    void suppressArtifactTutorials() {
+        boolean changed = false;
         synchronized (this.codex()) {
             var state = this.codex().getPushTipsState();
-            if (state.getOrDefault(ARTIFACT_RESHAPING_TIP, 0) >= STATE_FINISH) return;
-            state.put(ARTIFACT_RESHAPING_TIP, STATE_FINISH);
+            for (int tipId : List.of(ARTIFACT_RESHAPING_TIP, ARTIFACT_TRANSMUTER_TIP)) {
+                if (this.catalog.tip(tipId) == null || state.getOrDefault(tipId, 0) >= STATE_FINISH)
+                    continue;
+                state.put(tipId, STATE_FINISH);
+                changed = true;
+            }
         }
-        this.save.run();
+        if (changed) this.save.run();
     }
 
     /**

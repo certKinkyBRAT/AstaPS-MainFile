@@ -58,40 +58,29 @@ final class ReliquaryProtocolTest {
     }
 
     @Test
-    void transmuterSnapshotSeparatesTimeAndFractionalProgress() throws Exception {
-        var state = new ReliquaryState.Transmuter();
-        state.ensureCycle(System.currentTimeMillis() / 1000);
-        state.progress = 49.5;
-        state.extractedThisCycle = 1;
-        state.definedSuites.put(15041, 2);
+    void transmuterSnapshotKeepsLegacyProgressWithoutCountersOrDeadline() throws Exception {
+        var state =
+                new Gson().fromJson(
+                        """
+                        {
+                          "progress": 49.5,
+                          "extractedThisCycle": 1,
+                          "definedSuites": {"15041": 2},
+                          "cycleEndUnix": 1789156800,
+                          "scheduleId": 1789156800
+                        }
+                        """,
+                        ArtifactTransmuterSystem.PlayerState.class);
         var packet = new PacketReliquaryOfferDataNotify(state);
         assertEquals(29798, packet.getOpcode());
         var fields = scalarFields(packet.getData());
         assertEquals(49, fields.get(3).intValue());
         assertEquals(Float.floatToRawIntBits(0.5f), fields.get(4).intValue());
-        assertEquals(1, fields.get(5).intValue());
-        assertEquals(state.cycleEndUnix, fields.get(6).intValue());
-        assertEquals(state.scheduleId, fields.get(14).intValue());
+        assertFalse(fields.containsKey(5));
+        assertFalse(fields.containsKey(6));
+        assertEquals(ReliquaryState.Transmuter.SCHEDULE_ID, fields.get(14).intValue());
         var decoded = GetReliquaryOfferPurchaseInfoNotify.parseFrom(packet.getData());
-        assertEquals(15041, decoded.getPurchaseRecordList(0).getReliquarySetId());
-        assertEquals(2, decoded.getPurchaseRecordList(0).getPurchaseCount());
-    }
-
-    @Test
-    void cycleBoundaryResetsLimitsAndKeepsUnspentProgress() {
-        var state = new ReliquaryState.Transmuter();
-        state.ensureCycle(1785528000L);
-        state.progress = 60.5;
-        state.extractedThisCycle = 1;
-        state.definedSuites.put(15041, 2);
-        long end = state.cycleEndUnix;
-        state.ensureCycle(end - 1);
-        assertEquals(1, state.extractedThisCycle);
-        state.ensureCycle(end);
-        assertEquals(0, state.extractedThisCycle);
-        assertTrue(state.definedSuites.isEmpty());
-        assertEquals(60.5, state.progress);
-        assertEquals(end, state.scheduleId);
+        assertEquals(0, decoded.getPurchaseRecordListCount());
     }
 
     @Test

@@ -4,7 +4,6 @@ import emu.grasscutter.Grasscutter;
 import emu.grasscutter.data.GameData;
 import emu.grasscutter.data.excels.dungeon.DungeonData;
 import emu.grasscutter.game.dungeons.DomainDungeonHelper;
-import emu.grasscutter.game.dungeons.DomainRewardStatueHelper;
 import emu.grasscutter.game.dungeons.enums.DungeonSubType;
 import emu.grasscutter.game.entity.EntityGadget;
 import emu.grasscutter.game.entity.gadget.GadgetWorktop;
@@ -23,7 +22,6 @@ final class ArtifactDomainFallback {
     private static final int REWARD_STATUE_GADGET_ID = 70340014;
     private static final int FIRE_REWARD_STATUE_GADGET_ID = 70340012;
     private static final int REWARD_STATUE_CONFIG_ID = 4001;
-    private static final int REWARD_INTERACTION_CONFIG_ID = 4002;
     private static final int DUNGEON_QUIT_POINT_ID = 1;
 
     private ArtifactDomainFallback() {}
@@ -73,8 +71,8 @@ final class ArtifactDomainFallback {
         var key = createGadget(scene, group, keyConfigId, STARTER_GADGET_ID, keyPosition);
         var rewardGroup = SceneGroup.of(rewardGroupId);
         rewardGroup.block_id = group.block_id;
-        var treePosition = rewardPosition(arenaId);
-        var tree = createGadget(scene, rewardGroup, REWARD_STATUE_CONFIG_ID, rewardStatueId(arenaId), treePosition);
+        var tree = createGadget(scene, rewardGroup, REWARD_STATUE_CONFIG_ID,
+                rewardStatueId(arenaId), rewardPosition(arenaId));
         if (key == null || !(key.getContent() instanceof GadgetWorktop worktop) || tree == null) {
             Grasscutter.getLogger().warn("Missing challenge gadgets for artifact dungeon {}", dungeon.getId());
             return false;
@@ -82,14 +80,6 @@ final class ArtifactDomainFallback {
         worktop.addWorktopOptions(new int[] {startOption});
         tree.setInteractEnabled(false);
         scene.addEntity(tree);
-        if (isSanctumArena(arenaId)) {
-            var rewardPoint = createGadget(scene, rewardGroup, REWARD_INTERACTION_CONFIG_ID,
-                    DomainRewardStatueHelper.REWARD_TREE_GADGET_ID, rewardInteractionPosition(treePosition));
-            if (rewardPoint != null) {
-                rewardPoint.setInteractEnabled(false);
-                scene.addEntity(rewardPoint);
-            }
-        }
         scene.addEntity(key);
         Grasscutter.getLogger().info("Prepared fallback artifact dungeon {} in arena {}", dungeon.getId(), arenaId);
         return true;
@@ -121,18 +111,22 @@ final class ArtifactDomainFallback {
             return new Position(0.270f, 0.130f, -69.680f);
         }
         if (arenaId >= 40792 && arenaId <= 40799) {
+            // At Sanctum the trunk interaction needs to sit on the approach side of the
+            // platform. Placing a separate marker above that spot did not expose a prompt.
+            boolean sanctum = isSanctumArena(arenaId);
+            float distanceFromExit = sanctum ? 14.65f : 10;
+            float heightBelowExit = sanctum ? 2.35f : 3.1f;
             var exit = GameData.getScenePointEntryById(arenaId, DUNGEON_QUIT_POINT_ID);
             if (exit != null && "DungeonQuitPoint".equals(exit.getPointData().getType())) {
                 var position = exit.getPointData().getPos();
                 if (position != null) {
-                    // Reference domains 40707 and 40813 place the statue about 10 m
-                    // before the exit portal and 3.1 m below its center.
-                    return new Position(position.getX(), position.getY() - 3.1f, position.getZ() + 10);
+                    return new Position(position.getX(), position.getY() - heightBelowExit,
+                            position.getZ() + distanceFromExit);
                 }
             }
             // Use the corresponding tier's layout when the scene-point file is missing.
-            return arenaId <= 40795
-                    ? new Position(500, 69.09f, 453.73f)
+            return sanctum
+                    ? new Position(500, 69.84f, 458.38f)
                     : new Position(500, 49.65f, 455.97f);
         }
         // Fontaine shares its rear platform layout with reference scenes 40754–40757.
@@ -146,11 +140,6 @@ final class ArtifactDomainFallback {
 
     private static boolean isSanctumArena(int arenaId) {
         return arenaId >= 40792 && arenaId <= 40795;
-    }
-
-    private static Position rewardInteractionPosition(Position tree) {
-        // Reference groups 240707004 and 240813004 put the claim marker ahead of the trunk.
-        return new Position(tree.getX(), tree.getY() + 2.7f, tree.getZ() + 4.65f);
     }
 
     static int[] monsterOrder(DungeonData dungeon) {
@@ -169,6 +158,14 @@ final class ArtifactDomainFallback {
                 return new int[] {23074101, 23074101, 23080301, 23080301, 23079101, 23080501, 23080501};
             case 4686:
                 return new int[] {22140101, 22140101, 22140101, 22140101, 22140101, 22140101};
+            case 4687:
+                return new int[] {21020201, 21020201, 21040201};
+            case 4688:
+                return new int[] {21020501};
+            case 4689:
+                return new int[] {24030201};
+            case 4690:
+                return new int[] {24110101, 24110101};
             case 4703:
                 return new int[] {25131301, 25131301, 25131301, 25131301}; // Geo Volkodlak Bashers
             case 4704:
@@ -177,6 +174,14 @@ final class ArtifactDomainFallback {
                 return new int[] {26310201, 26310301, 26310401};
             case 4706:
                 return new int[] {25135001, 25135101, 26310401, 26310101};
+            case 5022:
+                return new int[] {26250101, 26250101, 26250101, 26250101, 26250101, 26250201};
+            case 5023:
+                return new int[] {25502401, 25502401, 25504301, 25505301, 25505301, 25511101};
+            case 5024:
+                return new int[] {25502401, 25502401, 25511101, 25511201, 25511201, 25511101};
+            case 5025:
+                return new int[] {26290101};
             default:
                 break;
         }

@@ -35,15 +35,28 @@ final class ArtifactDomainFallbackTest {
     }
 
     @Test
-    void usesTheAdvertisedArenaForNodKraiAndSnezhnayaArtifacts() {
+    void usesTheAdvertisedArenaForRemappedArtifactDomains() {
         for (int tier = 0; tier < 4; tier++) {
             assertArena(40810 + tier, 40506);
             assertArena(40820 + tier, 40754 + tier);
+            assertArena(40824 + tier, 40754 + tier);
             assertArena(40828 + tier, 40754 + tier);
             assertFalse(DomainDungeonHelper.usesRemappedArtifactArena(dungeon(40792 + tier)));
         }
         assertFalse(DomainDungeonHelper.usesRemappedArtifactArena(
                 JsonUtils.decode("{sceneId:40828,subType:'DUNGEON_SUB_WEAPON'}", DungeonData.class)));
+    }
+
+    @Test
+    void thornyCrownAndDerelictDockUseTheirTierSpecificLineups() {
+        assertArrayEquals(new int[] {21020201, 21020201, 21040201}, lineup(4687));
+        assertArrayEquals(new int[] {21020501}, lineup(4688));
+        assertArrayEquals(new int[] {24030201}, lineup(4689));
+        assertArrayEquals(new int[] {24110101, 24110101}, lineup(4690));
+        assertArrayEquals(new int[] {26250101, 26250101, 26250101, 26250101, 26250101, 26250201}, lineup(5022));
+        assertArrayEquals(new int[] {25502401, 25502401, 25504301, 25505301, 25505301, 25511101}, lineup(5023));
+        assertArrayEquals(new int[] {25502401, 25502401, 25511101, 25511201, 25511201, 25511101}, lineup(5024));
+        assertArrayEquals(new int[] {26290101}, lineup(5025));
     }
 
     @Test
@@ -87,13 +100,14 @@ final class ArtifactDomainFallbackTest {
         int combatGroupId = (200000 + sceneId) * 1000 + 1;
         int rewardGroupId = combatGroupId + 3;
         int keyConfigId = 9001;
+        int monsterId = dungeonId == 5025 ? 26290101 : 24010101;
         var dungeonData = new DungeonData() {
             @Override public int getId() { return dungeonId; }
             @Override public int getSceneId() { return sceneId; }
             @Override public DungeonSubType getSubType() { return DungeonSubType.DUNGEON_SUB_RELIQUARY; }
             @Override public Position getStartPosition() { return new Position(500, 50.113f, 510); }
             @Override public int getShowLevel() { return 90; }
-            @Override public int[] getPreviewMonsterList() { return new int[] {24010101}; }
+            @Override public int[] getPreviewMonsterList() { return new int[] {monsterId}; }
         };
         var gadgets = GameData.getGadgetDataMap();
         var monsters = GameData.getMonsterDataMap();
@@ -101,10 +115,8 @@ final class ArtifactDomainFallbackTest {
         var oldKey = gadgets.put(70360010, JsonUtils.decode("{id:70360010,type:'Worktop'}", GadgetData.class));
         var oldTree = gadgets.put(treeId, JsonUtils.decode("{id:%d,type:'RewardStatue'}".formatted(treeId),
                 GadgetData.class));
-        var oldRewardPoint = gadgets.put(70350008,
-                JsonUtils.decode("{id:70350008,type:'RewardPoint'}", GadgetData.class));
-        var oldMonster = monsters.put(24010101, JsonUtils.decode(
-                "{id:24010101,hpBase:100,affix:[],propGrowCurves:[]}", MonsterData.class));
+        var oldMonster = monsters.put(monsterId, JsonUtils.decode(
+                "{id:%d,hpBase:100,affix:[],propGrowCurves:[]}".formatted(monsterId), MonsterData.class));
         var points = GameData.getScenePointEntryMap();
         int exitKey = (sceneId << 16) + 1;
         var exit = JsonUtils.decode("{id:1,$type:'DungeonQuitPoint',pos:{x:500,y:%s,z:%s}}"
@@ -122,23 +134,16 @@ final class ArtifactDomainFallbackTest {
             assertTrue(assertInstanceOf(GadgetWorktop.class, key.getContent()).getWorktopOptions().contains(7));
             assertEquals(500, key.getPosition().getX());
             assertEquals(500, key.getPosition().getZ());
-            assertEquals(exitY - 3.1f, tree.getPosition().getY(), 0.001f);
-            assertEquals(exitZ + 10, tree.getPosition().getZ(), 0.001f);
-            var rewardPoint = (EntityGadget) scene.getEntityByConfigId(4002, rewardGroupId);
-            if (sceneId == 40795) {
-                assertNotNull(rewardPoint);
-                assertEquals(tree.getPosition().getZ() + 4.65f, rewardPoint.getPosition().getZ(), 0.001f);
-                assertEquals(tree.getPosition().getY() + 2.7f, rewardPoint.getPosition().getY(), 0.001f);
-                assertFalse(rewardPoint.isInteractEnabled());
-            } else {
-                assertNull(rewardPoint);
-            }
+            assertEquals(exitY - (sceneId == 40795 ? 2.35f : 3.1f), tree.getPosition().getY(), 0.001f);
+            assertEquals(exitZ + (sceneId == 40795 ? 14.65f : 10), tree.getPosition().getZ(), 0.001f);
+            assertNull(scene.getEntityByConfigId(4002, rewardGroupId));
             assertFalse(tree.isInteractEnabled());
             assertTrue(MissingDomainFallbackManager.handleSelectWorktopOption(scene, key, 7));
             assertTrue(scene.getChallenge().inProgress());
             assertEquals(monsterCount, scene.getChallenge().getGoal());
             assertNull(scene.getEntityById(key.getId()));
             var monster = assertInstanceOf(EntityMonster.class, scene.getEntityByConfigId(1001, combatGroupId));
+            assertEquals(monsterId, monster.getMonsterData().getId());
             assertEquals(90, monster.getLevel());
             assertTrue(MissingDomainFallbackManager.handleSelectWorktopOption(scene, key, 7));
             assertSame(monster, scene.getEntityByConfigId(1001, combatGroupId));
@@ -149,20 +154,14 @@ final class ArtifactDomainFallbackTest {
             assertTrue(scene.getChallenge().isSuccess());
             assertTrue(tree.isInteractEnabled());
             assertEquals(401, tree.getState());
-            if (rewardPoint != null) {
-                assertTrue(rewardPoint.isInteractEnabled());
-                assertInstanceOf(GadgetRewardStatue.class, rewardPoint.getContent());
-                assertEquals(401, rewardPoint.getState());
-            }
+            assertInstanceOf(GadgetRewardStatue.class, tree.getContent());
         } finally {
             if (oldKey == null) gadgets.remove(70360010);
             else gadgets.put(70360010, oldKey);
             if (oldTree == null) gadgets.remove(treeId);
             else gadgets.put(treeId, oldTree);
-            if (oldRewardPoint == null) gadgets.remove(70350008);
-            else gadgets.put(70350008, oldRewardPoint);
-            if (oldMonster == null) monsters.remove(24010101);
-            else monsters.put(24010101, oldMonster);
+            if (oldMonster == null) monsters.remove(monsterId);
+            else monsters.put(monsterId, oldMonster);
             if (oldExit == null) points.remove(exitKey);
             else points.put(exitKey, oldExit);
             GameData.setConfigGlobalCombat(oldCombat);

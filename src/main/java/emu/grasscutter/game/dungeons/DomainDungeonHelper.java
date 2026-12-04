@@ -176,8 +176,7 @@ public final class DomainDungeonHelper {
         }
         int sceneId = dungeon.getSceneId();
         return sceneId >= 40810 && sceneId <= 40813
-                || sceneId >= 40820 && sceneId <= 40823
-                || sceneId >= 40828 && sceneId <= 40831;
+                || sceneId >= 40820 && sceneId <= 40831;
     }
 
     public static boolean isDomainScene(Scene scene) {

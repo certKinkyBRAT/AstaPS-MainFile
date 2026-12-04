@@ -12,6 +12,7 @@ import emu.grasscutter.game.player.*;
 import emu.grasscutter.game.props.*;
 import emu.grasscutter.game.props.ItemUseAction.UseItemParams;
 import emu.grasscutter.game.quest.enums.QuestContent;
+import emu.grasscutter.game.systems.ReliquaryAutoLock;
 import emu.grasscutter.game.tps.TpsWeaponSystem;
 import emu.grasscutter.net.proto.ItemParamOuterClass.ItemParam;
 import emu.grasscutter.server.event.player.PlayerObtainItemEvent;
@@ -515,6 +516,9 @@ public class Inventory extends BasePlayerManager implements Iterable<GameItem> {
                 }
                 if (tab == null || tab.getSize() >= tab.getMaxCapacity()) {
                     return InsertResult.refused(InventoryAddResult.Status.CAPACITY_FULL);
+                }
+                if (type == ItemType.ITEM_RELIQUARY) {
+                    ReliquaryAutoLock.applyOnGain(this.player, item);
                 }
                 registerStoredItem(item, tab);
                 item.save();

@@ -3117,6 +3117,8 @@ public final class PacketOpcodes {
     public static final int GetReliquaryTransferRsp = 28574;
     public static final int GetReliquaryLockGeneralOptionReq = 3053;
     public static final int GetReliquaryLockGeneralOptionRsp = 24123;
+    public static final int SetAutoLockReliquaryReq = 21223;
+    public static final int SetAutoLockReliquaryRsp = 8244;
     public static final int SetReliquaryLockGeneralOptionReq = 1116;
     public static final int SetReliquaryLockGeneralOptionRsp = 26750;
     public static final int SetReliquaryDefaultSchemeReq = 28133;

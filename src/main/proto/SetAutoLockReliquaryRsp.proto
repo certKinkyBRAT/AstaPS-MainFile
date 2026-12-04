@@ -1,0 +1,8 @@
+syntax = "proto3";
+
+option java_package = "emu.grasscutter.net.proto";
+
+message SetAutoLockReliquaryRsp {
+  bool is_locked = 6;
+  int32 retcode = 9;
+}

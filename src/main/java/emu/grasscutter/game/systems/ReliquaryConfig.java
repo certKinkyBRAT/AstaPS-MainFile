@@ -17,7 +17,7 @@ final class ReliquaryConfig {
     final Map<String, List<String>> constants = new HashMap<>();
     final Map<Integer, Purchase> purchases = new HashMap<>();
     final List<Bundle> transfer = new ArrayList<>();
-    final Set<Integer> options = new HashSet<>();
+    final Map<Integer, LockOption> options = new HashMap<>();
     final Map<Integer, Set<Integer>> mainProps = new HashMap<>();
     final Set<Integer> appendProps = new HashSet<>();
     final Map<Integer, List<ReliquaryState.LockScheme>> defaults = new HashMap<>();
@@ -71,8 +71,13 @@ final class ReliquaryConfig {
             c.transfer.add(new Bundle(exp, items));
         }
         c.transfer.sort(Comparator.comparingLong(Bundle::exp).reversed());
-        for (var row : rows("ReliquaryLockGeneralOptionExcelConfigData"))
-            c.options.add(row.getAsJsonObject().get("id").getAsInt());
+        for (var entry : rows("ReliquaryLockGeneralOptionExcelConfigData")) {
+            var row = entry.getAsJsonObject();
+            var type = row.get("LOKLKKOKLNE").getAsString();
+            var slot = row.has("equipType") ? EquipType.valueOf(row.get("equipType").getAsString()) : null;
+            c.options.put(row.get("id").getAsInt(),
+                    new LockOption(type, slot, numbers(row.getAsJsonArray("FOJKNHLBAOO"))));
+        }
         c.maxSchemes = rows("ReliquarySetSchemeExcelConfigData").size();
         for (var entry : rows("ReliquarySetSchemeMainPropExcelConfigData")) {
             var row = entry.getAsJsonObject();
@@ -162,6 +167,8 @@ final class ReliquaryConfig {
         if (array != null) for (var v : array) out.add(v.getAsString());
         return out;
     }
+
+    record LockOption(String type, EquipType slot, List<Integer> props) {}
 
     record Bundle(long exp, Map<Integer, Integer> items) {}
 

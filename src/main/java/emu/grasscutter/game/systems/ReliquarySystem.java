@@ -48,6 +48,8 @@ import emu.grasscutter.net.proto.SetEquipAvatarPreviewReqOuterClass.SetEquipAvat
 import emu.grasscutter.net.proto.SetEquipAvatarPreviewRspOuterClass.SetEquipAvatarPreviewRsp;
 import emu.grasscutter.net.proto.SetEquipBatchReqOuterClass.SetEquipBatchReq;
 import emu.grasscutter.net.proto.SetEquipBatchRspOuterClass.SetEquipBatchRsp;
+import emu.grasscutter.net.proto.SetAutoLockReliquaryReqOuterClass.SetAutoLockReliquaryReq;
+import emu.grasscutter.net.proto.SetAutoLockReliquaryRspOuterClass.SetAutoLockReliquaryRsp;
 import emu.grasscutter.net.proto.SetEquipLockStateBatchReqOuterClass.SetEquipLockStateBatchReq;
 import emu.grasscutter.net.proto.SetEquipLockStateBatchRspOuterClass.SetEquipLockStateBatchRsp;
 import emu.grasscutter.net.proto.SetReliquaryDefaultSchemeReqOuterClass.SetReliquaryDefaultSchemeReq;
@@ -64,6 +66,7 @@ public final class ReliquarySystem {
     public static final int[] REQUESTS = {
         PacketOpcodes.GetReliquaryTransferReq,
         PacketOpcodes.GetReliquaryLockGeneralOptionReq,
+        PacketOpcodes.SetAutoLockReliquaryReq,
         PacketOpcodes.SetReliquaryLockGeneralOptionReq,
         PacketOpcodes.SetReliquaryDefaultSchemeReq,
         PacketOpcodes.SaveReliquarySetSchemeReq,
@@ -128,6 +131,8 @@ public final class ReliquarySystem {
                 }
                 case PacketOpcodes.SetReliquaryLockGeneralOptionReq ->
                         option(SetReliquaryLockGeneralOptionReq.parseFrom(data));
+                case PacketOpcodes.SetAutoLockReliquaryReq ->
+                        autoLock(SetAutoLockReliquaryReq.parseFrom(data));
                 case PacketOpcodes.SetReliquaryDefaultSchemeReq ->
                         defaultScheme(SetReliquaryDefaultSchemeReq.parseFrom(data));
                 case PacketOpcodes.SaveReliquarySetSchemeReq ->
@@ -175,6 +180,8 @@ public final class ReliquarySystem {
                             SetReliquaryDefaultSchemeRsp.newBuilder();
                     case PacketOpcodes.SetReliquaryLockGeneralOptionReq ->
                             SetReliquaryLockGeneralOptionRsp.newBuilder();
+                    case PacketOpcodes.SetAutoLockReliquaryReq ->
+                            SetAutoLockReliquaryRsp.newBuilder().setIsLocked(ReliquaryAutoLock.isEnabled(player));
                     case PacketOpcodes.SaveReliquarySetSchemeReq ->
                             SaveReliquarySetSchemeRsp.newBuilder();
                     case PacketOpcodes.GetReliquarySetSchemeReq ->
@@ -216,6 +223,7 @@ public final class ReliquarySystem {
                             PacketOpcodes.SetReliquaryDefaultSchemeRsp;
                     case PacketOpcodes.SetReliquaryLockGeneralOptionReq ->
                             PacketOpcodes.SetReliquaryLockGeneralOptionRsp;
+                    case PacketOpcodes.SetAutoLockReliquaryReq -> PacketOpcodes.SetAutoLockReliquaryRsp;
                     case PacketOpcodes.SaveReliquarySetSchemeReq ->
                             PacketOpcodes.SaveReliquarySetSchemeRsp;
                     case PacketOpcodes.GetReliquarySetSchemeReq ->
@@ -497,8 +505,18 @@ public final class ReliquarySystem {
         send(PacketOpcodes.GetReliquaryLockGeneralOptionRsp, rsp.build());
     }
 
+    private void autoLock(SetAutoLockReliquaryReq req) {
+        if (req.getIsLocked()) ReliquaryConfig.get();
+        require(player.setProperty(
+                PlayerProperty.PROP_IS_AUTO_UNLOCK_SPECIFIC_EQUIP,
+                req.getIsLocked()));
+        save();
+        send(PacketOpcodes.SetAutoLockReliquaryRsp,
+                SetAutoLockReliquaryRsp.newBuilder().setIsLocked(ReliquaryAutoLock.isEnabled(player)).build());
+    }
+
     private void option(SetReliquaryLockGeneralOptionReq req) {
-        require(ReliquaryConfig.get().options.contains(req.getOptionId()));
+        require(ReliquaryConfig.get().options.containsKey(req.getOptionId()));
         if (req.getIsOpen()) state().enabledOptions.add(req.getOptionId());
         else state().enabledOptions.remove(req.getOptionId());
         save();

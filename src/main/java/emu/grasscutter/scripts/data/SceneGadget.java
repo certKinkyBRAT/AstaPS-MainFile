@@ -19,6 +19,8 @@ public class SceneGadget extends SceneObject {
     public boolean showcutscene;
     /** Identifies the source Lua reward marker for CreateBlossomChestByGroupId. */
     public boolean is_blossom_chest;
+    public transient int blossomRefreshId;
+    public transient int blossomRefreshType;
     boolean persistence;
     public int state;
 

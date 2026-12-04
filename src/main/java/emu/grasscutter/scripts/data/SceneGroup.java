@@ -3,6 +3,7 @@ package emu.grasscutter.scripts.data;
 import emu.grasscutter.Grasscutter;
 import emu.grasscutter.game.world.Position;
 import emu.grasscutter.scripts.ScriptLoader;
+import emu.grasscutter.game.managers.blossom.ImportedBlossomEncounter;
 import java.io.*;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -108,6 +109,7 @@ public final class SceneGroup {
         // Eval script
         try {
             ScriptLoader.eval(cs, this.bindings);
+            ImportedBlossomEncounter.complete(id, this.bindings);
 
             // Set
             this.monsters =

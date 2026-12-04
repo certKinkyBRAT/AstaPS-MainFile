@@ -95,6 +95,8 @@ final class GadgetChestBossClaimTest {
 
         var generated = new SceneGadget();
         generated.is_blossom_chest = true;
+        generated.blossomRefreshId = 49;
+        generated.blossomRefreshType = 3;
         generated.config_id = 374006;
         generated.boss_chest = new SceneBossChest();
         generated.boss_chest.resin = 20;
@@ -102,8 +104,13 @@ final class GadgetChestBossClaimTest {
         assertTrue(GadgetChest.keepSpawnedChestMeta(generated));
 
         flower.setMetaGadget(generated);
-        var info = info();
+        var builder = SceneGadgetInfo.newBuilder();
+        chest.onBuildProto(builder);
+        assertTrue(builder.hasBlossomChest());
+        var info = builder.getBlossomChest();
         assertEquals(20, info.getResin());
+        assertEquals(49, info.getRefreshId());
+        assertEquals(3, info.getBlossomRefreshType());
         assertTrue(info.getQualifyUidListList().contains(a.getUid()));
     }
 

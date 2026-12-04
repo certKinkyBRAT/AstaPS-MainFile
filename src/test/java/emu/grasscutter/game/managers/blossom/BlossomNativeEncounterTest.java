@@ -3,7 +3,14 @@ package emu.grasscutter.game.managers.blossom;
 import static org.junit.jupiter.api.Assertions.*;
 import emu.grasscutter.game.managers.blossom.BlossomGraph.*;
 import emu.grasscutter.game.managers.blossom.BlossomManager.*;
+import emu.grasscutter.net.proto.GadgetInteractReqOuterClass.GadgetInteractReq;
+import emu.grasscutter.net.proto.InterOpTypeOuterClass.InterOpType;
+import emu.grasscutter.net.proto.ResinCostTypeOuterClass.ResinCostType;
+import emu.grasscutter.scripts.ScriptLoader;
+import emu.grasscutter.scripts.constants.EventType;
 import emu.grasscutter.scripts.data.SceneGadget;
+import emu.grasscutter.scripts.data.SceneSuite;
+import emu.grasscutter.scripts.data.SceneTrigger;
 import emu.grasscutter.scripts.serializer.LuaSerializer;
 import java.util.List;
 import java.util.Set;
@@ -50,5 +57,47 @@ class BlossomNativeEncounterTest {
         assertFalse(activity.completeFromLua(reward(false)));
         assertEquals(2, activity.scheduleState());
         assertFalse(activity.rewardReady());
+    }
+
+    @Test
+    void importedCampKeepsItsRosterOutOfTheInitialSuite() throws Exception {
+        ScriptLoader.init();
+        var bindings = ScriptLoader.getEngine().createBindings();
+        ScriptLoader.evalSource("imported camp fixture", """
+                monsters = {}
+                for i = 1, 9 do monsters[i] = { config_id = i, monster_id = 25503201 } end
+                gadgets = { { config_id = 343007, gadget_id = 70360056,
+                              pos = {x = 1, y = 2, z = 3}, rot = {x = 0, y = 0, z = 0} } }
+                """, bindings);
+        ImportedBlossomEncounter.complete(133520343, bindings);
+        var serializer = ScriptLoader.getSerializer();
+        var suites = serializer.toList(SceneSuite.class, bindings.get("suites"));
+        assertEquals(List.of(343007), suites.getFirst().gadgets);
+        assertTrue(suites.getFirst().monsters.isEmpty());
+        assertEquals(List.of(1, 2, 3, 4, 5, 6, 7, 8, 9), suites.get(1).monsters);
+        var triggers = serializer.toList(SceneTrigger.class, bindings.get("triggers"));
+        assertEquals(List.of(EventType.EVENT_SELECT_OPTION, EventType.EVENT_ANY_MONSTER_DIE,
+                EventType.EVENT_BLOSSOM_PROGRESS_FINISH),
+                triggers.stream().map(SceneTrigger::getEvent).toList());
+        var gadgets = serializer.toList(SceneGadget.class, bindings.get("gadgets"));
+        assertEquals(343009, gadgets.get(1).config_id);
+        assertTrue(gadgets.get(1).is_blossom_chest);
+    }
+
+    @Test
+    void flowerInteractionRequiresAConfirmedPaymentChoice() {
+        var request = GadgetInteractReq.newBuilder().setGadgetEntityId(10);
+        assertFalse(BlossomManager.isClaimFinish(request.build()));
+        request.setResinCostType(ResinCostType.ResinCostType_FRAGILE);
+        assertFalse(BlossomManager.isClaimFinish(
+                request.setOpType(InterOpType.InterOpType_INTER_OP_START).build()));
+        assertTrue(BlossomManager.isClaimFinish(
+                request.setOpType(InterOpType.InterOpType_INTER_OP_FINISH).build()));
+        assertTrue(BlossomManager.isClaimFinish(request.setResinCostType(
+                ResinCostType.ResinCostType_HCOIN).build()));
+        assertEquals(new ClaimCost(3, 107009, 1),
+                BlossomManager.claimCost(ResinCostType.ResinCostType_MATERIAL, 0, 1));
+        assertEquals(new ClaimCost(3, 201, 50),
+                BlossomManager.claimCost(ResinCostType.ResinCostType_HCOIN, 0, 1));
     }
 }

@@ -904,9 +904,14 @@ public final class MissingDomainFallbackManager {
         int sceneId = dungeon.getSceneId();
         if (ArtifactDomainFallback.supports(dungeon) && sceneId >= 40828 && sceneId <= 40831) {
             int groupBase = (200000 + sceneId) * 1000;
+            int[][] waves = switch (sceneId) {
+                case 40829 -> new int[][] {{1001, 1002, 1003}, {1004, 1005}};
+                case 40830 -> new int[][] {{1001, 1002}, {1003}};
+                default -> new int[][] {{1001, 1002}, {1003, 1004}};
+            };
             return FallbackDomainConfig.exactDungeonIds(
                     sceneId, Set.of(4703 + sceneId - 40828), groupBase + 1, groupBase + 4,
-                    STARTER_KEY_CONFIG_ID, 300, new int[][] {{1001, 1002, 1003}, {1004, 1005}});
+                    STARTER_KEY_CONFIG_ID, 300, waves);
         }
         return CONFIGS_BY_SCENE.get(sceneId);
     }

@@ -215,7 +215,7 @@ final class DomainDropSafetyTest {
 
     @ParameterizedTest
     @ValueSource(ints = {
-        4480, 4484, 4665, 4683, 4687, 5018, 5022, 5050, 5060, 5064,
+        4480, 4484, 4665, 4683, 4687, 5018, 5019, 5020, 5021, 5022, 5050, 5060, 5064,
         5000, 5001, 5002, 5008, 5100, 5101
     })
     void repairedArtifactPoolsProduceArtifactRewards(int dungeonId) throws IOException {

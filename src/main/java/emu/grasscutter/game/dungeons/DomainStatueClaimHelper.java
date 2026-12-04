@@ -63,13 +63,18 @@ public final class DomainStatueClaimHelper {
         if (req == null) {
             return true;
         }
+        int cost = safeCostValue(req);
+        if (cost == COST_NORMAL || cost == COST_CONDENSE || cost == COST_MATERIAL
+                || cost == COST_FRAGILE || cost == COST_HCOIN) {
+            return false;
+        }
         try {
             if (req.getOpType() == InterOpType.InterOpType_INTER_OP_START) {
                 return true;
             }
         } catch (Throwable ignored) {
         }
-        return safeCostValue(req) == COST_NONE && !hasClaimHints(req);
+        return cost == COST_NONE && !hasClaimHints(req);
     }
 
     public static ClaimMode resolve(GadgetInteractReq req) {

@@ -52,6 +52,32 @@ final class ArtifactDomainFallbackTest {
     }
 
     @Test
+    void theSanctumUsesTheFireStatueWithoutChangingTheOtherNatlanDomain() {
+        for (int scene = 40792; scene <= 40795; scene++) {
+            assertEquals(70340012, ArtifactDomainFallback.rewardStatueId(scene));
+        }
+        assertEquals(70340014, ArtifactDomainFallback.rewardStatueId(40799));
+    }
+
+    @Test
+    void nodKraiAndSnezhnayaUseDungeonSpecificEnemies() {
+        assertArrayEquals(new int[] {22130101, 22130201}, lineup(4667));
+        assertArrayEquals(new int[] {22131001}, lineup(4668));
+        assertArrayEquals(new int[] {23074101, 23074101, 23080301, 23080301, 23079101, 23080501, 23080501},
+                lineup(4685));
+        assertArrayEquals(new int[] {22140101, 22140101, 22140101, 22140101, 22140101, 22140101}, lineup(4686));
+        assertArrayEquals(new int[] {25131301, 25131301, 25131301, 25131301}, lineup(4703));
+        assertArrayEquals(new int[] {25135001, 25135001, 25135001, 26310301, 26310301}, lineup(4704));
+        assertArrayEquals(new int[] {26310201, 26310301, 26310401}, lineup(4705));
+        assertArrayEquals(new int[] {25135001, 25135101, 26310401, 26310101}, lineup(4706));
+    }
+
+    private static int[] lineup(int dungeonId) {
+        var dungeon = JsonUtils.decode("{id:%d}".formatted(dungeonId), DungeonData.class);
+        return ArtifactDomainFallback.monsterOrder(dungeon);
+    }
+
+    @Test
     void aMissingNatlanGroupStillProvidesOneStartKeyAndSpawnsTheChallenge() {
         int sceneId = 40799;
         int combatGroupId = 240799001;

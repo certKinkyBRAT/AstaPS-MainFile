@@ -20,7 +20,7 @@ import java.util.List;
 final class ArtifactDomainFallback {
     private static final int STARTER_GADGET_ID = 70360010;
     private static final int REWARD_STATUE_GADGET_ID = 70340014;
-    private static final int CUBIC_REWARD_STATUE_GADGET_ID = 70340012;
+    private static final int FIRE_REWARD_STATUE_GADGET_ID = 70340012;
     private static final int REWARD_STATUE_CONFIG_ID = 4001;
     private static final int DUNGEON_QUIT_POINT_ID = 1;
 
@@ -36,10 +36,12 @@ final class ArtifactDomainFallback {
             Scene scene, DungeonData dungeon, int combatGroupId, int rewardGroupId,
             int keyConfigId, int startOption, int[][] waves) {
         Position entrance = dungeon.getStartPosition();
-        int[] monsters = Arrays.stream(monsterPool(dungeon))
-                .filter(GameData.getMonsterDataMap()::containsKey)
-                .toArray();
-        if (entrance == null || monsters.length == 0) {
+        int[] monsters = monsterOrder(dungeon);
+        if (!DomainDungeonHelper.usesRemappedArtifactArena(dungeon)) {
+            monsters = Arrays.stream(monsters).filter(GameData.getMonsterDataMap()::containsKey).toArray();
+        }
+        if (entrance == null || monsters.length == 0
+                || Arrays.stream(monsters).anyMatch(id -> !GameData.getMonsterDataMap().containsKey(id))) {
             Grasscutter.getLogger().warn("Missing arena or monsters for artifact dungeon {}", dungeon.getId());
             return false;
         }
@@ -69,9 +71,8 @@ final class ArtifactDomainFallback {
         var key = createGadget(scene, group, keyConfigId, STARTER_GADGET_ID, keyPosition);
         var rewardGroup = SceneGroup.of(rewardGroupId);
         rewardGroup.block_id = group.block_id;
-        int statueId = arenaId == 40506 ? CUBIC_REWARD_STATUE_GADGET_ID : REWARD_STATUE_GADGET_ID;
         var tree = createGadget(scene, rewardGroup, REWARD_STATUE_CONFIG_ID,
-                statueId, rewardPosition(arenaId));
+                rewardStatueId(arenaId), rewardPosition(arenaId));
         if (key == null || !(key.getContent() instanceof GadgetWorktop worktop) || tree == null) {
             Grasscutter.getLogger().warn("Missing challenge gadgets for artifact dungeon {}", dungeon.getId());
             return false;
@@ -128,7 +129,38 @@ final class ArtifactDomainFallback {
         return new Position(0, 8.780f, -46.300f);
     }
 
-    private static int[] monsterPool(DungeonData dungeon) {
+    static int rewardStatueId(int arenaId) {
+        return arenaId == 40506 || arenaId >= 40792 && arenaId <= 40795
+                ? FIRE_REWARD_STATUE_GADGET_ID : REWARD_STATUE_GADGET_ID;
+    }
+
+    static int[] monsterOrder(DungeonData dungeon) {
+        // This order follows the wave sizes in MissingDomainFallbackManager.
+        // Region-specific previews are absent from some resource packs.
+        switch (dungeon.getId()) {
+            case 4665, 4666:
+                // Bombardiers and Medics, then Grenadiers and an elite Landcruiser.
+                return new int[] {23078101, 23078101, 23076101, 23076101, 23073101, 23073101, 23085201};
+            case 4667:
+                return new int[] {22130101, 22130201}; // Wilderness Exiles
+            case 4668:
+                return new int[] {22131001}; // Wilderness Hunter
+            case 4683, 4684, 4685:
+                // Vanguards and Storm Landcruisers, then a Fireblade and Ground Effect Landcruisers.
+                return new int[] {23074101, 23074101, 23080301, 23080301, 23079101, 23080501, 23080501};
+            case 4686:
+                return new int[] {22140101, 22140101, 22140101, 22140101, 22140101, 22140101};
+            case 4703:
+                return new int[] {25131301, 25131301, 25131301, 25131301}; // Geo Volkodlak Bashers
+            case 4704:
+                return new int[] {25135001, 25135001, 25135001, 26310301, 26310301};
+            case 4705:
+                return new int[] {26310201, 26310301, 26310401};
+            case 4706:
+                return new int[] {25135001, 25135101, 26310401, 26310101};
+            default:
+                break;
+        }
         int[] preview = dungeon.getPreviewMonsterList();
         if (preview != null && preview.length > 0) {
             return preview;
@@ -137,15 +169,6 @@ final class ArtifactDomainFallback {
         if (sceneId <= 40795) {
             return new int[] {26270101, 26270201, 26270301};
         }
-        if (sceneId <= 40799) {
-            return new int[] {24010101, 24060101, 24061201};
-        }
-        if (sceneId <= 40813) {
-            return new int[] {24060101, 24061201, 24080101};
-        }
-        if (sceneId <= 40823) {
-            return new int[] {22130101, 22130201, 23079101};
-        }
-        return new int[] {23079101, 23079201, 22080101};
+        return new int[] {24010101, 24060101, 24061201};
     }
 }

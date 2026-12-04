@@ -134,19 +134,22 @@ class BlossomNativeEncounterTest {
     }
 
     @Test
-    void thirdErinnyesCampUsesTheMappedClearingAndIndividualGroundSpawns() throws Exception {
+    void thirdErinnyesCampKeepsWorktopRewardAndCrabsInTheReachableClearing() throws Exception {
         ScriptLoader.init();
         var group = SceneGroup.of(133412178).load(3);
         var worktop = group.gadgets.get(178008);
-        assertEquals(3603.0, worktop.pos.getX(), 0.01);
-        assertEquals(3076.6, worktop.pos.getZ(), 0.01);
-        assertEquals(490.87, worktop.pos.getY(), 0.01);
+        assertEquals(3568.0, worktop.pos.getX(), 0.01);
+        assertEquals(3113.0, worktop.pos.getZ(), 0.01);
+        assertEquals(484.1, worktop.pos.getY(), 0.01);
+        var reward = group.gadgets.get(178009);
+        assertTrue(reward.is_blossom_chest);
+        assertEquals(0, reward.pos.computeDistance(worktop.pos), 0.01);
         var firstWave = group.getSuiteByIndex(2).sceneMonsters;
         assertEquals(5, firstWave.size());
-        assertTrue(firstWave.stream().allMatch(monster -> monster.pos.getZ() < worktop.pos.getZ()));
+        assertTrue(firstWave.stream().allMatch(monster -> monster.pos.computeDistance(worktop.pos) <= 5.1));
         var lastCrab = group.monsters.get(178014);
-        assertEquals(3596.0, lastCrab.pos.getX(), 0.01);
-        assertEquals(490.67, lastCrab.pos.getY(), 0.01);
-        assertEquals(3066.6, lastCrab.pos.getZ(), 0.01);
+        assertEquals(3568.0, lastCrab.pos.getX(), 0.01);
+        assertEquals(484.3, lastCrab.pos.getY(), 0.01);
+        assertEquals(3114.5, lastCrab.pos.getZ(), 0.01);
     }
 }

@@ -103,10 +103,12 @@ final class RecoveredBlossomCamps {
                     List.of(new Anchor(3598.58, 482.04, 3017.02), new Anchor(3601.58, 482.49, 3020.02)),
                     new int[] {177010, 177011, 177012, 177013},
                     new int[] {20051101, 20051101}, new int[] {20051101, 20051101}),
-            onTerrain(133412178, 178009, new Anchor(3603.00, 490.87, 3076.60),
-                    List.of(new Anchor(3601.00, 490.49, 3071.60), new Anchor(3598.00, 490.74, 3069.60),
-                            new Anchor(3594.00, 491.47, 3069.60), new Anchor(3603.00, 489.69, 3068.60),
-                            new Anchor(3596.00, 490.67, 3066.60)),
+            // Keep the clearing reached in-game. The map-derived position lands below the
+            // playable surface. The fifth crab starts between the four reachable spawns.
+            onTerrain(133412178, 178009, new Anchor(3568.00, 484.10, 3113.00),
+                    List.of(new Anchor(3573.00, 484.30, 3113.00), new Anchor(3569.55, 484.30, 3117.76),
+                            new Anchor(3563.95, 484.30, 3115.94), new Anchor(3563.95, 484.30, 3110.06),
+                            new Anchor(3568.00, 484.30, 3114.50)),
                     new int[] {178010, 178011, 178012, 178013, 178014, 178015, 178016},
                     new int[] {26152102, 26152102, 26152102, 26152102, 26152102},
                     new int[] {26160102, 26160102}),

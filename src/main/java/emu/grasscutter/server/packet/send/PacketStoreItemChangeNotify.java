@@ -24,10 +24,17 @@ public class PacketStoreItemChangeNotify extends BasePacket {
     }
 
     public PacketStoreItemChangeNotify(Collection<GameItem> items) {
+        this(items, StoreItemChangeNotify._ChangeReason._ChangeReason_OTHERS);
+    }
+
+    public PacketStoreItemChangeNotify(
+            Collection<GameItem> items, StoreItemChangeNotify._ChangeReason reason) {
         this();
 
         StoreItemChangeNotify.Builder proto =
-                StoreItemChangeNotify.newBuilder().setStoreType(StoreType.StoreType_STORE_PACK);
+                StoreItemChangeNotify.newBuilder()
+                        .setStoreType(StoreType.StoreType_STORE_PACK)
+                        .setReason(reason);
 
         items.forEach(item -> proto.addItemList(item.toProto()));
 

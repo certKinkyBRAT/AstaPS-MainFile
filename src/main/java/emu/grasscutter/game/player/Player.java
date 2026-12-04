@@ -118,13 +118,8 @@ public class Player implements PlayerHook, FieldFetch {
     @Getter @Setter private List<Integer> showAvatarList;
     @Getter @Setter private List<Integer> showNameCardList;
     @Getter private Map<Integer, Integer> properties;
-    private ReliquaryState reliquaryState;
+    @Getter private ReliquaryState reliquaryState = new ReliquaryState();
     @Getter @Setter private ArtifactTransmuterSystem.PlayerState transmuterState;
-
-    public synchronized ReliquaryState getReliquaryState() {
-        if (reliquaryState == null) reliquaryState = new ReliquaryState();
-        return reliquaryState;
-    }
 
     @Getter @Setter private int currentRealmId;
     @Getter @Setter private transient boolean isInEditMode;
@@ -1629,6 +1624,7 @@ public class Player implements PlayerHook, FieldFetch {
 
     @PostLoad
     private void onLoad() {
+        if (this.reliquaryState == null) this.reliquaryState = new ReliquaryState();
         this.getCodex().setPlayer(this);
         this.getProgressManager().setPlayer(this);
         this.getTeamManager().setPlayer(this);

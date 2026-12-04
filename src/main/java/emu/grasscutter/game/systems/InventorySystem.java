@@ -27,6 +27,7 @@ import lombok.val;
 import java.util.*;
 
 public class InventorySystem extends BaseGameSystem {
+    private static final int MAX_LOW_RARITY_WEAPONS_PER_DESTRUCTION = 1000;
     private static final Int2IntMap weaponRefundMaterials = new Int2IntArrayMap();
 
     {
@@ -866,6 +867,19 @@ public class InventorySystem extends BaseGameSystem {
             int selected = selections.getOrDefault(item, 0);
             int additional = Math.min(info.getCount(), item.getCount() - selected);
             if (additional > 0) selections.put(item, selected + additional);
+        }
+
+        long lowRarityWeaponCount = 0;
+        for (var selection : selections.entrySet()) {
+            var item = selection.getKey();
+            int rank = item.getItemData().getRankLevel();
+            if (item.getItemType() == ItemType.ITEM_WEAPON && rank >= 1 && rank <= 3) {
+                lowRarityWeaponCount += selection.getValue();
+            }
+        }
+        if (lowRarityWeaponCount > MAX_LOW_RARITY_WEAPONS_PER_DESTRUCTION) {
+            player.sendPacket(new PacketDestroyMaterialRsp(Retcode.RET_ITEM_INVALID_DROP_COUNT));
+            return;
         }
 
         var returnMaterialMap = new Int2IntLinkedOpenHashMap();

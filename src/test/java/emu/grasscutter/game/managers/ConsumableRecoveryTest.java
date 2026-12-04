@@ -134,6 +134,34 @@ class ConsumableRecoveryTest {
         }
     }
 
+    @Test
+    void weaponDestructionAcceptsOneThousandAcrossLowRaritiesAndRejectsLargerBatches()
+            throws Exception {
+        var player = new TestPlayer();
+        var system = new InventorySystem(null);
+        var requests = new ArrayList<MaterilaInfo>();
+        var weapons = List.of(
+                GSON.fromJson("{\"id\":11101,\"itemType\":\"ITEM_WEAPON\",\"rankLevel\":1}", ItemData.class),
+                GSON.fromJson("{\"id\":11201,\"itemType\":\"ITEM_WEAPON\",\"rankLevel\":2}", ItemData.class),
+                GSON.fromJson("{\"id\":11301,\"itemType\":\"ITEM_WEAPON\",\"rankLevel\":3}", ItemData.class));
+        for (long guid = 1; guid <= 1001; guid++) {
+            player.inventory.items.put(guid, new GameItem(weapons.get((int) (guid % 3))));
+            requests.add(selection(guid));
+        }
+
+        system.destroyMaterial(player, requests);
+        var denied = DestroyMaterialRsp.parseFrom(player.last(PacketOpcodes.DestroyMaterialRsp).getData());
+        assertEquals(Retcode.RET_ITEM_INVALID_DROP_COUNT_VALUE, denied.getRetcode());
+        assertEquals(1001, player.inventory.items.size());
+
+        var withinLimit = new ArrayList<>(requests.subList(0, 1000));
+        withinLimit.add(selection(1));
+        system.destroyMaterial(player, withinLimit);
+        var accepted = DestroyMaterialRsp.parseFrom(player.last(PacketOpcodes.DestroyMaterialRsp).getData());
+        assertEquals(Retcode.RET_SUCC_VALUE, accepted.getRetcode());
+        assertEquals(Set.of(1001L), player.inventory.items.keySet());
+    }
+
     private static MaterilaInfo selection(long guid) {
         return MaterilaInfo.newBuilder().setGuid(guid).setCount(1).build();
     }

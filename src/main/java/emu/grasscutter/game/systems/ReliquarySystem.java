@@ -11,6 +11,8 @@ import emu.grasscutter.game.systems.ReliquaryState.*;
 import emu.grasscutter.net.packet.*;
 import emu.grasscutter.net.proto.BDIEPNMGNIBOuterClass.BDIEPNMGNIB;
 import emu.grasscutter.net.proto.BMPEMFOICKAOuterClass.BMPEMFOICKA;
+import emu.grasscutter.net.proto.DeleteReliquarySetSchemeReqOuterClass.DeleteReliquarySetSchemeReq;
+import emu.grasscutter.net.proto.DeleteReliquarySetSchemeRspOuterClass.DeleteReliquarySetSchemeRsp;
 import emu.grasscutter.net.proto.DeleteReliquaryWearCustomDataReqOuterClass.DeleteReliquaryWearCustomDataReq;
 import emu.grasscutter.net.proto.GKEDIBFPBOPOuterClass.GKEDIBFPBOP;
 import emu.grasscutter.net.proto.GetGameplayRecommendationReqOuterClass.GetGameplayRecommendationReq;
@@ -53,9 +55,9 @@ import emu.grasscutter.net.proto.SetAutoLockReliquaryRspOuterClass.SetAutoLockRe
 import emu.grasscutter.net.proto.SetEquipLockStateBatchReqOuterClass.SetEquipLockStateBatchReq;
 import emu.grasscutter.net.proto.SetEquipLockStateBatchRspOuterClass.SetEquipLockStateBatchRsp;
 import emu.grasscutter.net.proto.SetReliquaryDefaultSchemeReqOuterClass.SetReliquaryDefaultSchemeReq;
-import emu.grasscutter.net.proto.SetReliquaryDefaultSchemeRspOuterClass.SetReliquaryDefaultSchemeRsp;
 import emu.grasscutter.net.proto.SetReliquaryLockGeneralOptionReqOuterClass.SetReliquaryLockGeneralOptionReq;
 import emu.grasscutter.net.proto.SetReliquaryLockGeneralOptionRspOuterClass.SetReliquaryLockGeneralOptionRsp;
+import emu.grasscutter.net.proto.StoreItemChangeNotifyOuterClass.StoreItemChangeNotify._ChangeReason;
 import emu.grasscutter.net.proto.Uint32PairOuterClass.Uint32Pair;
 import emu.grasscutter.server.packet.send.*;
 
@@ -70,6 +72,7 @@ public final class ReliquarySystem {
         PacketOpcodes.SetReliquaryLockGeneralOptionReq,
         PacketOpcodes.SetReliquaryDefaultSchemeReq,
         PacketOpcodes.SaveReliquarySetSchemeReq,
+        PacketOpcodes.DeleteReliquarySetSchemeReq,
         PacketOpcodes.GetReliquarySetSchemeReq,
         PacketOpcodes.SetEquipLockStateBatchReq,
         PacketOpcodes.SetEquipBatchReq,
@@ -137,6 +140,8 @@ public final class ReliquarySystem {
                         defaultScheme(SetReliquaryDefaultSchemeReq.parseFrom(data));
                 case PacketOpcodes.SaveReliquarySetSchemeReq ->
                         saveScheme(SaveReliquarySetSchemeReq.parseFrom(data));
+                case PacketOpcodes.DeleteReliquarySetSchemeReq ->
+                        deleteSchemes(DeleteReliquarySetSchemeReq.parseFrom(data));
                 case PacketOpcodes.GetReliquarySetSchemeReq ->
                         schemes(GetReliquarySetSchemeReq.parseFrom(data));
                 case PacketOpcodes.SetEquipLockStateBatchReq ->
@@ -176,8 +181,8 @@ public final class ReliquarySystem {
                             GetReliquaryTransferRsp.newBuilder();
                     case PacketOpcodes.GetReliquaryLockGeneralOptionReq ->
                             GetReliquaryLockGeneralOptionRsp.newBuilder();
-                    case PacketOpcodes.SetReliquaryDefaultSchemeReq ->
-                            SetReliquaryDefaultSchemeRsp.newBuilder();
+                    case PacketOpcodes.DeleteReliquarySetSchemeReq ->
+                            DeleteReliquarySetSchemeRsp.newBuilder();
                     case PacketOpcodes.SetReliquaryLockGeneralOptionReq ->
                             SetReliquaryLockGeneralOptionRsp.newBuilder();
                     case PacketOpcodes.SetAutoLockReliquaryReq ->
@@ -219,8 +224,8 @@ public final class ReliquarySystem {
                             PacketOpcodes.GetReliquaryTransferRsp;
                     case PacketOpcodes.GetReliquaryLockGeneralOptionReq ->
                             PacketOpcodes.GetReliquaryLockGeneralOptionRsp;
-                    case PacketOpcodes.SetReliquaryDefaultSchemeReq ->
-                            PacketOpcodes.SetReliquaryDefaultSchemeRsp;
+                    case PacketOpcodes.DeleteReliquarySetSchemeReq ->
+                            PacketOpcodes.DeleteReliquarySetSchemeRsp;
                     case PacketOpcodes.SetReliquaryLockGeneralOptionReq ->
                             PacketOpcodes.SetReliquaryLockGeneralOptionRsp;
                     case PacketOpcodes.SetAutoLockReliquaryReq -> PacketOpcodes.SetAutoLockReliquaryRsp;
@@ -530,15 +535,17 @@ public final class ReliquarySystem {
         if (req.getIsOpen()) state().disabledSets.remove(req.getReliquarySetId());
         else state().disabledSets.add(req.getReliquarySetId());
         save();
-        send(
-                PacketOpcodes.SetReliquaryDefaultSchemeRsp,
-                SetReliquaryDefaultSchemeRsp.getDefaultInstance());
     }
 
     private void schemes(GetReliquarySetSchemeReq req) {
         require(req.getReliquarySetIdListCount() <= 1024);
+        send(PacketOpcodes.GetReliquarySetSchemeRsp,
+                schemeSnapshot(new LinkedHashSet<>(req.getReliquarySetIdListList())));
+    }
+
+    private GetReliquarySetSchemeRsp schemeSnapshot(Set<Integer> setIds) {
         var rsp = GetReliquarySetSchemeRsp.newBuilder();
-        for (int id : new LinkedHashSet<>(req.getReliquarySetIdListList())) {
+        for (int id : setIds) {
             require(GameData.getReliquarySetDataMap().containsKey(id));
             var row = ReliquarySetSchemeData.newBuilder().setReliquarySetId(id);
             for (var scheme : ReliquaryConfig.get().defaults.getOrDefault(id, List.of()))
@@ -547,7 +554,7 @@ public final class ReliquarySystem {
                 row.addCustomSchemeList(scheme.proto(false));
             rsp.addSetSchemeList(row);
         }
-        send(PacketOpcodes.GetReliquarySetSchemeRsp, rsp.build());
+        return rsp.build();
     }
 
     private void saveScheme(SaveReliquarySetSchemeReq req) {
@@ -597,6 +604,32 @@ public final class ReliquarySystem {
                 SaveReliquarySetSchemeRsp.getDefaultInstance());
     }
 
+    private void deleteSchemes(DeleteReliquarySetSchemeReq req) {
+        require(req.getSelectionListCount() <= 1024);
+        var affectedSets = new LinkedHashSet<Integer>();
+        for (var selection : req.getSelectionListList()) {
+            require(GameData.getReliquarySetDataMap().containsKey(selection.getReliquarySetId()));
+            affectedSets.add(selection.getReliquarySetId());
+        }
+
+        var customSchemes = state().schemes;
+        boolean changed = false;
+        for (var selection : req.getSelectionListList()) {
+            int setId = selection.getReliquarySetId();
+            var plans = customSchemes.get(setId);
+            if (plans == null || !plans.removeIf(plan -> plan.schemeId == selection.getSchemeId())) continue;
+            if (plans.isEmpty()) customSchemes.remove(setId);
+            changed = true;
+        }
+        if (changed) save();
+        send(PacketOpcodes.DeleteReliquarySetSchemeRsp, DeleteReliquarySetSchemeRsp.getDefaultInstance());
+        if (!affectedSets.isEmpty()) {
+            var refresh = new BasePacket(PacketOpcodes.GetReliquarySetSchemeRsp);
+            refresh.setData(schemeSnapshot(affectedSets));
+            player.sendPacket(refresh);
+        }
+    }
+
     private static void validateProps(List<Integer> values, Set<Integer> allowed) {
         require(
                 values.size() <= allowed.size()
@@ -623,7 +656,8 @@ public final class ReliquarySystem {
             item.setLocked(req.getIsLocked());
             item.save();
         }
-        player.sendPacket(new PacketStoreItemChangeNotify(new ArrayList<>(items.values())));
+        player.sendPacket(new PacketStoreItemChangeNotify(
+                items.values(), _ChangeReason._ChangeReason_LOCK_OR_STAR));
         send(
                 PacketOpcodes.SetEquipLockStateBatchRsp,
                 SetEquipLockStateBatchRsp.newBuilder().setIsLocked(req.getIsLocked()).build());

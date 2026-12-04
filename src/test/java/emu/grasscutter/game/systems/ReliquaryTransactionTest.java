@@ -17,6 +17,8 @@ import emu.grasscutter.game.props.ActionReason;
 import emu.grasscutter.game.props.PlayerProperty;
 import emu.grasscutter.net.packet.BasePacket;
 import emu.grasscutter.net.packet.PacketOpcodes;
+import emu.grasscutter.net.proto.DeleteReliquarySetSchemeReqOuterClass.DeleteReliquarySetSchemeReq;
+import emu.grasscutter.net.proto.GetReliquarySetSchemeRspOuterClass.GetReliquarySetSchemeRsp;
 import emu.grasscutter.net.proto.GetReliquaryDustReqOuterClass.GetReliquaryDustReq;
 import emu.grasscutter.net.proto.GetReliquaryDustSelectReqOuterClass.GetReliquaryDustSelectReq;
 import emu.grasscutter.net.proto.GetReliquaryOfferingReqOuterClass.GetReliquaryOfferingReq;
@@ -31,6 +33,7 @@ import emu.grasscutter.net.proto.SetEquipLockStateBatchReqOuterClass.SetEquipLoc
 import emu.grasscutter.net.proto.SetReliquaryDefaultSchemeReqOuterClass.SetReliquaryDefaultSchemeReq;
 import emu.grasscutter.net.proto.SetReliquaryLockGeneralOptionReqOuterClass.SetReliquaryLockGeneralOptionReq;
 import emu.grasscutter.net.proto.SetReliquaryLockGeneralOptionRspOuterClass.SetReliquaryLockGeneralOptionRsp;
+import emu.grasscutter.net.proto.StoreItemChangeNotifyOuterClass.StoreItemChangeNotify;
 import emu.grasscutter.net.proto.Uint32PairOuterClass.Uint32Pair;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
@@ -237,6 +240,10 @@ final class ReliquaryTransactionTest {
             system.handle(PacketOpcodes.SetEquipLockStateBatchReq, quickLock.build().toByteArray());
             assertFalse(circlet.isLocked());
             assertTrue(other.isLocked());
+            var update = StoreItemChangeNotify.parseFrom(player.sent.get(player.sent.size() - 2).getData());
+            assertEquals(StoreItemChangeNotify._ChangeReason._ChangeReason_LOCK_OR_STAR, update.getReason());
+            assertFalse(update.getItemList(0).getEquip().getIsLocked());
+            assertTrue(update.getItemList(1).getEquip().getIsLocked());
 
             circlet.setLocked(true);
             system.handle(PacketOpcodes.SetEquipLockStateBatchReq,
@@ -280,7 +287,7 @@ final class ReliquaryTransactionTest {
     }
 
     @Test
-    void defaultSchemeWriteAcknowledgesBeforeTheClientRefreshesSettings() throws Exception {
+    void defaultSchemeWritePersistsBeforeTheClientRefreshesSettings() throws Exception {
         var sets = GameData.getReliquarySetDataMap();
         var previous = sets.put(15041, new ReliquarySetData());
         try {
@@ -292,21 +299,65 @@ final class ReliquaryTransactionTest {
                     .build();
             system.handle(PacketOpcodes.SetReliquaryDefaultSchemeReq, request.toByteArray());
 
-            assertEquals(1, player.sent.size());
-            var packet = player.sent.getFirst();
-            assertEquals(25669, packet.getOpcode());
-            assertEquals(42, PacketHead.parseFrom(packet.getHeader()).getClientSequenceId());
-            assertArrayEquals(new byte[0], packet.getData());
+            assertTrue(player.sent.isEmpty());
+            assertEquals(1, player.saves);
             assertTrue(player.state.disabledSets.isEmpty());
 
             system.handle(PacketOpcodes.GetReliquaryLockGeneralOptionReq, new byte[0]);
-            packet = player.sent.getLast();
+            var packet = player.sent.getLast();
             assertEquals(24123, packet.getOpcode());
             assertEquals(0, GetReliquaryLockGeneralOptionRsp.parseFrom(packet.getData())
                     .getDisabledReliquarySetIdListCount());
         } finally {
             if (previous == null) sets.remove(15041);
             else sets.put(15041, previous);
+        }
+    }
+
+    @Test
+    void deleteSchemesRemovesOnlyTheSelectedCustomPlanAndRefreshesTheSet() throws Exception {
+        int setId = 15041;
+        var sets = GameData.getReliquarySetDataMap();
+        var previous = sets.put(setId, new ReliquarySetData());
+        var removed = new ReliquaryState.LockScheme();
+        removed.schemeId = 1;
+        var retained = new ReliquaryState.LockScheme();
+        retained.schemeId = 3;
+        player.state.schemes.put(setId, new ArrayList<>(List.of(removed, retained)));
+        ReliquaryConfig.get().defaults.put(setId, List.of(removed));
+
+        try {
+            var system = new ReliquarySystem(player, 43);
+            var selection = DeleteReliquarySetSchemeReq.Selection.newBuilder()
+                    .setReliquarySetId(setId).setSchemeId(removed.schemeId);
+            var invalid = DeleteReliquarySetSchemeReq.newBuilder().addSelectionList(selection)
+                    .addSelectionList(selection.clone().setReliquarySetId(0)).build();
+            assertThrows(IllegalArgumentException.class,
+                    () -> system.handle(20354, invalid.toByteArray()));
+            assertEquals(List.of(removed, retained), player.state.schemes.get(setId));
+            assertEquals(0, player.saves);
+
+            // Native 20354 request: repeated selection field 4, set ID field 8, plan ID field 15.
+            byte[] delete = {0x22, 5, 0x40, (byte) 0xc1, 0x75, 0x78, 1};
+            system.handle(20354, delete);
+            assertEquals(List.of(retained), player.state.schemes.get(setId));
+            assertEquals(1, player.saves);
+            assertEquals(25669, player.sent.getFirst().getOpcode());
+            assertEquals(43, PacketHead.parseFrom(player.sent.getFirst().getHeader()).getClientSequenceId());
+            assertEquals(27096, player.sent.getLast().getOpcode());
+            var refresh = GetReliquarySetSchemeRsp.parseFrom(player.sent.getLast().getData());
+            var row = refresh.getSetSchemeList(0);
+            assertEquals(setId, row.getReliquarySetId());
+            assertEquals(1, row.getCustomSchemeListCount());
+            assertEquals(3, row.getCustomSchemeList(0).getSchemeId());
+            assertEquals(1, row.getDefaultSchemeListCount());
+
+            system.handle(20354, delete);
+            assertEquals(1, player.saves);
+            assertEquals(27096, player.sent.getLast().getOpcode());
+        } finally {
+            if (previous == null) sets.remove(setId);
+            else sets.put(setId, previous);
         }
     }
 

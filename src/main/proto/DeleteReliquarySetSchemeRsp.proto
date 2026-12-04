@@ -2,6 +2,6 @@ syntax = "proto3";
 
 option java_package = "emu.grasscutter.net.proto";
 
-message SetReliquaryDefaultSchemeRsp {
+message DeleteReliquarySetSchemeRsp {
   int32 retcode = 6;
 }

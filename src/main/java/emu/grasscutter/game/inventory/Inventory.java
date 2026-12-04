@@ -12,6 +12,7 @@ import emu.grasscutter.game.player.*;
 import emu.grasscutter.game.props.*;
 import emu.grasscutter.game.props.ItemUseAction.UseItemParams;
 import emu.grasscutter.game.quest.enums.QuestContent;
+import emu.grasscutter.game.systems.ArtifactTransmuterSystem;
 import emu.grasscutter.game.systems.ReliquaryAutoLock;
 import emu.grasscutter.game.tps.TpsWeaponSystem;
 import emu.grasscutter.net.proto.ItemParamOuterClass.ItemParam;
@@ -949,6 +950,9 @@ public class Inventory extends BasePlayerManager implements Iterable<GameItem> {
 
             item.setItemData(itemData);
 
+            if (ArtifactTransmuterSystem.repairStartingSubstats(item)) {
+                item.save();
+            }
             InventoryTab tab = null;
             if (item.getItemData() != null) {
                 tab = getInventoryTab(item.getItemData().getItemType());

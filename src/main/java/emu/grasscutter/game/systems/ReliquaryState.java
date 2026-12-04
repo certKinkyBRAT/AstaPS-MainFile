@@ -51,8 +51,8 @@ public final class ReliquaryState {
 
     @Entity(useDiscriminator = false)
     public static class Transmuter {
-        /** Stable protocol identifier for the permanent transmuter schedule. */
-        public static final int SCHEDULE_ID = 1785528000;
+        /** Keep the December 2026 schedule ID already recorded in the client's tutorial state. */
+        public static final int SCHEDULE_ID = 1796414400;
         public double progress;
     }
 

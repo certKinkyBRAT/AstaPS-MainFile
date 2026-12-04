@@ -467,18 +467,20 @@ final class ReliquaryTransactionTest {
         config.constants.put("CONST_VALUE_PURCHASE_RELIQUARY_PARAM", List.of("1"));
         var purchase = new ReliquaryConfig.Purchase();
         purchase.offerSetId = 9999;
-        purchase.flowerIds = List.of(98884);
-        purchase.weights = List.of(1);
+        purchase.flowerIds = List.of(98883, 98884);
+        purchase.weights = List.of(6600, 3400);
         config.purchases.put(1, purchase);
         var gson = new Gson();
         var pieces = GameData.getItemDataMap();
         var mainProps = GameData.getReliquaryMainPropDataMap();
         var affixes = GameData.getReliquaryAffixDataMap();
-        var piece = gson.fromJson(
-                """
-                {"id":98884,"itemType":"ITEM_RELIQUARY","equipType":"EQUIP_BRACER",
-                 "setId":9999,"mainPropDepotId":9999,"appendPropDepotId":9999,"appendPropNum":4}
-                """, ItemData.class);
+        var template = """
+                {"id":%d,"itemType":"ITEM_RELIQUARY","equipType":"EQUIP_BRACER","rankLevel":5,
+                 "setId":9999,"mainPropDepotId":9999,"appendPropDepotId":9999,"appendPropNum":%d}
+                """;
+        var threeLinePiece = gson.fromJson(template.formatted(98883, 3), ItemData.class);
+        var previousThreeLinePiece = pieces.put(threeLinePiece.getId(), threeLinePiece);
+        var piece = gson.fromJson(template.formatted(98884, 4), ItemData.class);
         var previousPiece = pieces.put(piece.getId(), piece);
         var main = gson.fromJson(
                 """
@@ -516,6 +518,7 @@ final class ReliquaryTransactionTest {
             assertEquals(0, player.inventory.getItemCountById(105005));
             assertEquals(3, player.inventory.grants.size());
             for (var item : player.inventory.grants) {
+                assertEquals(piece.getId(), item.getItemId());
                 assertEquals(main.getId(), item.getMainPropId());
                 assertEquals(4, item.getAppendPropIdList().size());
                 var properties = EnumSet.of(main.getFightProp());
@@ -533,7 +536,25 @@ final class ReliquaryTransactionTest {
                         item.getAppendPropIdList().subList(0, 2), item.getPurchasedAppendPropIdList());
                 assertEquals(item.getPurchasedAppendPropIdList(), item.getDefiniteAppendPropIdList());
             }
+
+            var legacy = player.inventory.grants.getFirst().copyForGrant();
+            legacy.setItemId(threeLinePiece.getId());
+            legacy.setItemData(threeLinePiece);
+            legacy.getAppendPropIdList().removeLast();
+            var oldRolls = List.copyOf(legacy.getAppendPropIdList());
+            var oldChosen = List.copyOf(legacy.getPurchasedAppendPropIdList());
+            assertTrue(ArtifactTransmuterSystem.repairStartingSubstats(legacy));
+            assertEquals(piece.getId(), legacy.getItemId());
+            assertEquals(oldRolls, legacy.getAppendPropIdList().subList(0, 3));
+            assertEquals(oldChosen, legacy.getPurchasedAppendPropIdList());
+            assertEquals(oldChosen, legacy.getDefiniteAppendPropIdList());
+            int fourth = legacy.getAppendPropIdList().getLast();
+            assertFalse(oldRolls.contains(fourth));
+            assertEquals(2.0f, affixes.get(fourth).getPropValue());
+            assertFalse(ArtifactTransmuterSystem.repairStartingSubstats(legacy));
         } finally {
+            if (previousThreeLinePiece == null) pieces.remove(threeLinePiece.getId());
+            else pieces.put(threeLinePiece.getId(), previousThreeLinePiece);
             if (previousPiece == null) pieces.remove(piece.getId());
             else pieces.put(piece.getId(), previousPiece);
             if (previousMain == null) mainProps.remove(main.getId());

@@ -22,7 +22,6 @@ import emu.grasscutter.utils.objects.WeightedList;
 import java.nio.file.Files;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ThreadLocalRandom;
 
 /** 7.2 圣言自明机，制作与萃取共用玩家存档。 */
 public final class ArtifactTransmuterSystem {
@@ -211,27 +210,17 @@ public final class ArtifactTransmuterSystem {
                 ReliquarySystem.require(inv.getItemCountById(c.value(PURCHASE, 0)) > 0);
                 var ids = row.items(req.getReliquaryType());
                 ReliquarySystem.require(!ids.isEmpty() && ids.size() == row.weights.size());
-                long sum = 0;
-                for (int weight : row.weights) {
-                    ReliquarySystem.require(weight >= 0);
-                    sum = Math.addExact(sum, weight);
-                }
-                ReliquarySystem.require(sum > 0);
-                long pick = ThreadLocalRandom.current().nextLong(sum);
-                int selected = 0;
+                var templates = new WeightedList<ItemData>();
                 for (int i = 0; i < ids.size(); i++) {
-                    pick -= row.weights.get(i);
-                    if (pick < 0) {
-                        selected = ids.get(i);
-                        break;
+                    int weight = row.weights.get(i);
+                    ReliquarySystem.require(weight >= 0);
+                    var candidate = GameData.getItemDataMap().get(ids.get(i).intValue());
+                    if (isFourLinePiece(candidate, row.offerSetId, req.getReliquaryType())) {
+                        templates.add(weight, candidate);
                     }
                 }
-                var itemData = GameData.getItemDataMap().get(selected);
-                ReliquarySystem.require(
-                        itemData != null
-                                && itemData.getItemType() == ItemType.ITEM_RELIQUARY
-                                && itemData.getSetId() == row.offerSetId
-                                && itemData.getEquipType().getValue() == req.getReliquaryType());
+                ReliquarySystem.require(templates.size() > 0);
+                var itemData = templates.next();
                 var relic =
                         createDefinedReliquary(
                                 itemData, req.getMainPropType(), req.getAppendPropTypeListList());
@@ -313,14 +302,7 @@ public final class ArtifactTransmuterSystem {
             append.add(affix.getId());
         }
         var chosenAffixIds = List.copyOf(append);
-        int target = Math.min(4, Math.max(3, effectiveAppendPropNum(piece)));
-        while (append.size() < target) {
-            var affix = pickRandomMaxRoll(affixes, used);
-            if (affix == null && appendDepot != 501) affix = pickRandomMaxRoll(standardAffixes, used);
-            if (affix == null) return null;
-            append.add(affix.getId());
-            used.add(affix.getFightProp());
-        }
+        if (!fillStartingSubstats(append, used, affixes, standardAffixes)) return null;
         GameItem item = new GameItem(piece);
         item.setLocked(true);
         item.setMainPropId(main.getId());
@@ -342,6 +324,68 @@ public final class ArtifactTransmuterSystem {
                         piece.getAppendPropNum(),
                         effectiveAppendPropNum(piece));
         return item;
+    }
+
+    /** Repair three-line definitions before they enter the inventory or update equipped stats. */
+    public static boolean repairStartingSubstats(GameItem item) {
+        var current = item.getItemData();
+        var append = item.getAppendPropIdList();
+        var chosen = item.getPurchasedAppendPropIdList();
+        if (current == null || current.getItemType() != ItemType.ITEM_RELIQUARY
+                || chosen == null || chosen.isEmpty()
+                || item.getLevel() < 1 || item.getLevel() > 4
+                || append == null || append.size() != 3
+                || effectiveAppendPropNum(current) != 3
+                || current.getEquipType() == null) {
+            return false;
+        }
+        var replacement = GameData.getItemDataMap().get(current.getId() + 1);
+        if (!isFourLinePiece(replacement, current.getSetId(), current.getEquipType().getValue())
+                || replacement.getRankLevel() != current.getRankLevel()
+                || replacement.getMainPropDepotId() != current.getMainPropDepotId()
+                || replacement.getAppendPropDepotId() != current.getAppendPropDepotId()) {
+            return false;
+        }
+
+        var main = GameData.getReliquaryMainPropDataMap().get(item.getMainPropId());
+        if (main == null || main.getFightProp() == null) return false;
+        var used = EnumSet.of(main.getFightProp());
+        for (int id : append) {
+            var affix = GameData.getReliquaryAffixDataMap().get(id);
+            if (affix == null || affix.getFightProp() == null || !used.add(affix.getFightProp()))
+                return false;
+        }
+        int depot = normalizeAppendDepot(replacement.getAppendPropDepotId());
+        var standardAffixes = rollableAffixes(501);
+        var affixes = depot == 501 ? standardAffixes : rollableAffixes(depot);
+        if (!fillStartingSubstats(append, used, affixes, standardAffixes)) return false;
+        item.setItemId(replacement.getId());
+        item.setItemData(replacement);
+        return true;
+    }
+
+    private static boolean isFourLinePiece(ItemData piece, int setId, int slot) {
+        return piece != null
+                && piece.getItemType() == ItemType.ITEM_RELIQUARY
+                && piece.getRankLevel() == 5
+                && piece.getSetId() == setId
+                && piece.getEquipType() != null
+                && piece.getEquipType().getValue() == slot
+                && effectiveAppendPropNum(piece) == 4;
+    }
+
+    private static boolean fillStartingSubstats(
+            List<Integer> append, Set<FightProperty> used, List<ReliquaryAffixData> affixes,
+            List<ReliquaryAffixData> standardAffixes) {
+        while (append.size() < 4) {
+            var affix = pickRandomMaxRoll(affixes, used);
+            if (affix == null && affixes != standardAffixes)
+                affix = pickRandomMaxRoll(standardAffixes, used);
+            if (affix == null) return false;
+            append.add(affix.getId());
+            used.add(affix.getFightProp());
+        }
+        return true;
     }
 
     /**

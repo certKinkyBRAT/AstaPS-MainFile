@@ -78,7 +78,7 @@ final class ReliquaryProtocolTest {
         assertEquals(Float.floatToRawIntBits(0.5f), fields.get(4).intValue());
         assertFalse(fields.containsKey(5));
         assertFalse(fields.containsKey(6));
-        assertEquals(ReliquaryState.Transmuter.SCHEDULE_ID, fields.get(14).intValue());
+        assertEquals(1796414400, fields.get(14).intValue());
         var decoded = GetReliquaryOfferPurchaseInfoNotify.parseFrom(packet.getData());
         assertEquals(0, decoded.getPurchaseRecordListCount());
     }

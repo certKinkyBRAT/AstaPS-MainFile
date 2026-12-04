@@ -96,20 +96,20 @@ final class RecoveredBlossomCamps {
                     List.of(new Anchor(2381.89, 478.58, 4688.20), new Anchor(2383.89, 478.78, 4696.20)),
                     new int[] {315001, 315002, 315005, 315006},
                     new int[] {24060801, 24060101}, new int[] {24061001, 24060101}),
-            // Erinnyes Forest. Preserve the authored opening camp. Use the surface positions
-            // from the HoYoLAB route (pins 64608, 64609 and 64610) for the next three camps.
+            // Erinnyes Forest. The two middle anchors were measured while standing on the
+            // surface above their map pins. The map mesh underestimates the heights there.
             onTerrain(133412176, 176009, new Anchor(3585.502, 462.072, 2932.922),
                     List.of(new Anchor(3582.50, 462.40, 2934.92), new Anchor(3589.50, 462.30, 2932.92)),
                     new int[] {176010, 176011, 176012, 176013},
                     new int[] {20051001, 20051001}, new int[] {20051001, 20051001}),
-            onTerrain(133412177, 177009, new Anchor(3612.75, 480.00, 3012.70),
-                    List.of(new Anchor(3617.75, 479.50, 3012.70), new Anchor(3609.75, 481.30, 3014.70)),
+            onTerrain(133412177, 177009, new Anchor(3612.201, 483.126, 3011.763),
+                    List.of(new Anchor(3615.70, 482.79, 3011.76), new Anchor(3609.20, 484.30, 3013.26)),
                     new int[] {177010, 177011, 177012, 177013},
                     new int[] {20051101, 20051101}, new int[] {20051101, 20051101}),
-            onTerrain(133412178, 178009, new Anchor(3612.15, 494.30, 3074.17),
-                    List.of(new Anchor(3607.15, 493.60, 3075.17), new Anchor(3611.15, 495.10, 3078.17),
-                            new Anchor(3616.15, 495.60, 3076.17), new Anchor(3617.15, 494.90, 3072.67),
-                            new Anchor(3610.15, 493.70, 3073.17)),
+            onTerrain(133412178, 178009, new Anchor(3607.154, 499.915, 3077.438),
+                    List.of(new Anchor(3610.15, 500.70, 3077.44), new Anchor(3608.65, 501.25, 3080.94),
+                            new Anchor(3604.15, 500.13, 3079.94), new Anchor(3604.15, 499.03, 3075.44),
+                            new Anchor(3608.65, 499.57, 3073.94)),
                     new int[] {178010, 178011, 178012, 178013, 178014, 178015, 178016},
                     new int[] {26152102, 26152102, 26152102, 26152102, 26152102},
                     new int[] {26160102, 26160102}),

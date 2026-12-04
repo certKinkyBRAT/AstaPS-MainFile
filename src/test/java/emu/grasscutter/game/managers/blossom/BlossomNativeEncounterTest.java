@@ -138,8 +138,8 @@ class BlossomNativeEncounterTest {
     void erinnyesSuccessorsUseTheSurfaceRouteForOutcropsRewardsAndWaves() throws Exception {
         ScriptLoader.init();
         var camps = List.of(
-                new Position(3612.75f, 480.00f, 3012.70f),
-                new Position(3612.15f, 494.30f, 3074.17f),
+                new Position(3612.2007f, 483.12573f, 3011.7634f),
+                new Position(3607.1543f, 499.9146f, 3077.438f),
                 new Position(3667.30f, 504.90f, 3088.41f));
         for (int i = 0; i < camps.size(); i++) {
             var group = SceneGroup.of(133412177 + i).load(3);

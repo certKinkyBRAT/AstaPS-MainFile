@@ -170,6 +170,16 @@ public class ScriptLoader {
         return result;
     }
 
+    /** Evaluate bundled Lua using the same isolated globals as a scene script. */
+    public static void evalSource(String name, String source, Bindings bindings) throws ScriptException {
+        try {
+            var prototype = baseGlobals.compilePrototype(new StringReader(source), name);
+            new IsolatedCompiledScript(prototype).eval(bindings);
+        } catch (IOException exception) {
+            throw new ScriptException(exception);
+        }
+    }
+
     static final class RequireFunction extends OneArgFunction {
         @Override
         public LuaValue call(LuaValue arg) {

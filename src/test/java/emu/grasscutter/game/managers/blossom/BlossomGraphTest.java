@@ -32,8 +32,8 @@ class BlossomGraphTest {
                 camp(103, 1, 10, 100),
                 camp(200, 2, 20, 201)), Set.of(1, 3));
         assertEquals(List.of(100), graph.initialCamps.stream().map(n -> n.campId).toList());
-        assertEquals(List.of(101, 102, 103, 100),
-                graph.findNextCamps(graph.nodes.get(100).next).stream()
+        assertEquals(List.of(101, 102, 103),
+                graph.findNextCamps(graph.nodes.get(100)).stream()
                         .map(n -> n.campId).toList());
         assertFalse(graph.nodes.containsKey(200));
     }

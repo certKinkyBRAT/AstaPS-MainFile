@@ -21,6 +21,7 @@ import emu.grasscutter.game.world.NodKraiExploreSpawnHelper;
 import emu.grasscutter.game.world.WorldBossSpawnHelper;
 import emu.grasscutter.net.packet.BasePacket;
 import emu.grasscutter.net.proto.BossChestInfoOuterClass;
+import emu.grasscutter.net.proto.BlossomChestInfoOuterClass;
 import emu.grasscutter.net.proto.GadgetInteractReqOuterClass;
 import emu.grasscutter.net.proto.InterOpTypeOuterClass;
 import emu.grasscutter.net.proto.InteractTypeOuterClass;
@@ -75,7 +76,7 @@ public class GadgetChest extends GadgetContent {
                     || finishIfAbandoned(player, meta) || !canClaimBossFlower(player)) {
                 return false;
             }
-            if (req.getOpType() == InterOpTypeOuterClass.InterOpType.InterOpType_INTER_OP_START) {
+            if (!emu.grasscutter.game.managers.blossom.BlossomManager.isClaimFinish(req)) {
                 player.sendPacket(
                         new PacketGadgetInteractRsp(
                                 getGadget(),
@@ -83,14 +84,14 @@ public class GadgetChest extends GadgetContent {
                                 InterOpTypeOuterClass.InterOpType.InterOpType_INTER_OP_START));
                 return false;
             }
-            if (!emu.grasscutter.game.managers.blossom.BlossomManager.isClaimFinish(req)) {
-                return false;
-            }
             var rewards = blossomManager.claimReward(player, getGadget(),
                     req, () -> claimedBossUids.add(player.getUid()));
             if (rewards != null) {
+                // Publish the card before finishing the interaction can remove the flower.
+                if (!rewards.isEmpty()) {
+                    player.sendPacket(new PacketGadgetAutoPickDropInfoNotify(rewards));
+                }
                 finishBossClaim(player, meta);
-                player.sendPacket(new PacketGadgetAutoPickDropInfoNotify(rewards));
             }
             return false;
         }
@@ -514,13 +515,22 @@ public class GadgetChest extends GadgetContent {
         SceneBossChest bossChest = sceneGadget.boss_chest;
         if (bossChest != null) {
             List<Integer> uids = captureBossClaimants();
+            var remaining = uids.stream().filter(uid -> !claimedBossUids.contains(uid)).toList();
+            if (sceneGadget.is_blossom_chest && sceneGadget.blossomRefreshId > 0) {
+                builder.setBlossomChest(BlossomChestInfoOuterClass.BlossomChestInfo.newBuilder()
+                        .setResin(bossChest.resin)
+                        .setRefreshId(sceneGadget.blossomRefreshId)
+                        .setBlossomRefreshType(sceneGadget.blossomRefreshType)
+                        .addAllQualifyUidList(uids)
+                        .addAllRemainUidList(remaining));
+                return;
+            }
             builder.setBossChest(
                     BossChestInfoOuterClass.BossChestInfo.newBuilder()
                             .setMonsterConfigId(bossChest.monster_config_id)
                             .setResin(bossChest.resin)
                             .addAllQualifyUidList(uids)
-                            .addAllRemainUidList(
-                                    uids.stream().filter(uid -> !claimedBossUids.contains(uid)).toList())
+                            .addAllRemainUidList(remaining)
                             .build());
         }
     }

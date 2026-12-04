@@ -1,6 +1,7 @@
 package emu.grasscutter.game.managers.blossom;
 
 import static org.junit.jupiter.api.Assertions.*;
+import emu.grasscutter.ServerResourceFixture;
 import emu.grasscutter.game.managers.blossom.BlossomGraph.*;
 import emu.grasscutter.game.managers.blossom.BlossomManager.*;
 import emu.grasscutter.net.proto.GadgetInteractReqOuterClass.GadgetInteractReq;
@@ -9,14 +10,17 @@ import emu.grasscutter.net.proto.ResinCostTypeOuterClass.ResinCostType;
 import emu.grasscutter.scripts.ScriptLoader;
 import emu.grasscutter.scripts.constants.EventType;
 import emu.grasscutter.scripts.data.SceneGadget;
+import emu.grasscutter.scripts.data.SceneGroup;
 import emu.grasscutter.scripts.data.SceneSuite;
 import emu.grasscutter.scripts.data.SceneTrigger;
 import emu.grasscutter.scripts.serializer.LuaSerializer;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.luaj.vm2.*;
 
+@ExtendWith(ServerResourceFixture.class)
 class BlossomNativeEncounterTest {
     private static BlossomActivity encounter() {
         var graph = new CityGraph(1, List.of(), Set.of(1, 3));
@@ -69,7 +73,7 @@ class BlossomNativeEncounterTest {
                 gadgets = { { config_id = 343007, gadget_id = 70360056,
                               pos = {x = 1, y = 2, z = 3}, rot = {x = 0, y = 0, z = 0} } }
                 """, bindings);
-        ImportedBlossomEncounter.complete(133520343, bindings);
+        ImportedBlossomEncounter.complete(3, 133520343, bindings);
         var serializer = ScriptLoader.getSerializer();
         var suites = serializer.toList(SceneSuite.class, bindings.get("suites"));
         assertEquals(List.of(343007), suites.getFirst().gadgets);
@@ -99,5 +103,20 @@ class BlossomNativeEncounterTest {
                 BlossomManager.claimCost(ResinCostType.ResinCostType_MATERIAL, 0, 1));
         assertEquals(new ClaimCost(3, 201, 50),
                 BlossomManager.claimCost(ResinCostType.ResinCostType_HCOIN, 0, 1));
+    }
+
+    @Test
+    void missingSnezhnayaScriptLoadsBothFlowerTypesAndTwoAuthoredWaveRosters() throws Exception {
+        ScriptLoader.init();
+        var group = SceneGroup.of(133708036).load(3);
+        assertTrue(BlossomManager.hasEncounter(group));
+        assertEquals(List.of(36007, 36008), group.getSuiteByIndex(1).gadgets);
+        assertTrue(group.getSuiteByIndex(1).monsters.isEmpty());
+        assertEquals(List.of(25131001, 25131401, 25131601),
+                group.getSuiteByIndex(2).sceneMonsters.stream().map(m -> m.monster_id).toList());
+        assertEquals(List.of(25131201, 25131201, 25131601),
+                group.getSuiteByIndex(3).sceneMonsters.stream().map(m -> m.monster_id).toList());
+        assertTrue(group.gadgets.get(36009).is_blossom_chest);
+        assertEquals(7683.596, group.gadgets.get(36007).pos.getX(), 0.001);
     }
 }

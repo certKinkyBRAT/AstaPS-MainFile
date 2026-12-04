@@ -100,7 +100,7 @@ public final class SceneGroup {
                             "Scene/%s/scene%s_group%s.lua".formatted(sceneId, sceneId, this.id));
         }
 
-        if (cs == null) {
+        if (cs == null && !ImportedBlossomEncounter.hasStandaloneCamp(sceneId, id)) {
             return this;
         }
 
@@ -108,8 +108,8 @@ public final class SceneGroup {
 
         // Eval script
         try {
-            ScriptLoader.eval(cs, this.bindings);
-            ImportedBlossomEncounter.complete(id, this.bindings);
+            if (cs != null) ScriptLoader.eval(cs, this.bindings);
+            ImportedBlossomEncounter.complete(sceneId, id, this.bindings);
 
             // Set
             this.monsters =

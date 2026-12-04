@@ -8,8 +8,10 @@ import emu.grasscutter.data.excels.codex.PushTipsConfigData;
 import emu.grasscutter.game.props.WatcherTriggerType;
 import emu.grasscutter.net.packet.BasePacket;
 import emu.grasscutter.net.packet.PacketOpcodes;
+import emu.grasscutter.net.proto.PushTipsAllDataNotifyOuterClass.PushTipsAllDataNotify;
 import emu.grasscutter.net.proto.PushTipsReadFinishRspOuterClass.PushTipsReadFinishRsp;
 import emu.grasscutter.net.proto.RetcodeOuterClass.Retcode;
+import emu.grasscutter.server.packet.send.PacketPushTipsAllDataNotify;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -132,6 +134,28 @@ final class PushTipsManagerTest {
         assertTrue(codex.getPushTipsState().isEmpty());
         assertTrue(manager.states().isEmpty());
         assertTrue(manager.unlockedCodexIds().isEmpty());
+        assertTrue(sent.isEmpty());
+    }
+
+    @Test
+    void reshapeTutorialIsFinishedBeforeTheLoginSnapshot() throws Exception {
+        catalog.addTip(
+                "{\"pushTipsId\":11069,\"codexType\":\"CODEX_SYSTEM\",\"watcherId\":5003,\"rewardId\":300001}",
+                60400042);
+        codex.getPushTipsState().put(11069, PushTipsManager.STATE_START);
+        codex.getPushTipsState().put(1144, PushTipsManager.STATE_START);
+
+        manager.suppressArtifactReshapingTutorial();
+        manager.suppressArtifactReshapingTutorial();
+
+        var packet = new PacketPushTipsAllDataNotify(manager.states());
+        var snapshot = PushTipsAllDataNotify.parseFrom(packet.getData());
+        assertEquals(PushTipsManager.STATE_FINISH, snapshot.getPushTipsListList().stream()
+                .filter(tip -> tip.getPushTipsId() == 11069).findFirst().orElseThrow().getState());
+        assertEquals(PushTipsManager.STATE_START, manager.states().get(1144));
+        assertFalse(manager.unlock(11069, "client watcher"));
+        assertEquals(1, saves);
+        assertTrue(granted.isEmpty());
         assertTrue(sent.isEmpty());
     }
 

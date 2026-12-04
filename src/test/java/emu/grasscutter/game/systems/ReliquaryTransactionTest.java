@@ -200,59 +200,76 @@ final class ReliquaryTransactionTest {
     }
 
     @Test
-    void turningOffCritRateCircletsOverridesSetPlansAndQuickLock() throws Exception {
-        var props = GameData.getReliquaryMainPropDataMap();
+    void doubleCritRequiresBothMinorAffixesForAutoLockAndQuickLock() throws Exception {
+        var mainProps = GameData.getReliquaryMainPropDataMap();
+        var affixes = GameData.getReliquaryAffixDataMap();
         var gson = new Gson();
-        var previous = props.put(990004, gson.fromJson(
+        int mainCritRate = 990004;
+        int minorCritRate = 990005;
+        int minorCritDamage = 990006;
+        var previousMain = mainProps.put(mainCritRate, gson.fromJson(
                 "{\"propType\":\"FIGHT_PROP_CRITICAL\"}", ReliquaryMainPropData.class));
+        var previousRate = affixes.put(minorCritRate, gson.fromJson(
+                "{\"propType\":\"FIGHT_PROP_CRITICAL\"}", ReliquaryAffixData.class));
+        var previousDamage = affixes.put(minorCritDamage, gson.fromJson(
+                "{\"propType\":\"FIGHT_PROP_CRITICAL_HURT\"}", ReliquaryAffixData.class));
         try {
             var circlet = new GameItem(gson.fromJson("""
-                    {"id":990005,"itemType":"ITEM_RELIQUARY","rankLevel":5,"equipType":"EQUIP_DRESS","setId":15041}
+                    {"id":990007,"itemType":"ITEM_RELIQUARY","rankLevel":5,"equipType":"EQUIP_DRESS","setId":15041}
                     """, ItemData.class)) {
                 @Override public void save() {}
             };
-            circlet.setMainPropId(990004);
+            circlet.setMainPropId(mainCritRate);
+            circlet.getAppendPropIdList().add(minorCritDamage);
             player.inventory.relics.put(10L, circlet);
-            var other = new GameItem(gson.fromJson("""
-                    {"id":990006,"itemType":"ITEM_RELIQUARY","rankLevel":5,"equipType":"EQUIP_RING","setId":15041}
+
+            var doubleCrit = new GameItem(gson.fromJson("""
+                    {"id":990008,"itemType":"ITEM_RELIQUARY","rankLevel":5,"equipType":"EQUIP_RING","setId":15041}
                     """, ItemData.class)) {
                 @Override public void save() {}
             };
-            player.inventory.relics.put(11L, other);
-            var main = new ReliquaryState.MainFilter();
-            main.equipType = EquipType.EQUIP_DRESS.getValue();
-            main.props.add(20);
-            var plan = new ReliquaryState.LockScheme();
-            plan.main.add(main);
-            var config = ReliquaryConfig.get();
-            config.defaults.put(15041, List.of(plan));
-            config.options.put(2, new ReliquaryConfig.LockOption("GENERAL_LOCK", EquipType.EQUIP_DRESS, List.of(20)));
+            doubleCrit.getAppendPropIdList().addAll(List.of(minorCritRate, minorCritDamage));
+            player.inventory.relics.put(11L, doubleCrit);
 
             var system = new ReliquarySystem(player, 41);
-            var option = SetReliquaryLockGeneralOptionReq.newBuilder().setOptionId(2);
-            system.handle(PacketOpcodes.SetReliquaryLockGeneralOptionReq, option.setIsOpen(true).build().toByteArray());
-            assertFalse(ReliquaryAutoLock.excludesCritRateCirclet(circlet, 20, player.state));
+            player.state.enabledOptions.add(5);
+            system.handle(21223, new byte[] {0x28, 1});
+            ReliquaryAutoLock.applyOnGain(player, circlet);
+            assertFalse(circlet.isLocked());
+            ReliquaryAutoLock.applyOnGain(player, doubleCrit);
+            assertTrue(doubleCrit.isLocked());
+            doubleCrit.setLocked(false);
 
-            system.handle(PacketOpcodes.SetReliquaryLockGeneralOptionReq, option.setIsOpen(false).build().toByteArray());
-            assertFalse(ReliquaryAutoLock.matches(circlet, player.state, config));
             var quickLock = SetEquipLockStateBatchReq.newBuilder()
                     .setIsLocked(true).addEquipGuidList(10).addEquipGuidList(11);
             system.handle(PacketOpcodes.SetEquipLockStateBatchReq, quickLock.build().toByteArray());
             assertFalse(circlet.isLocked());
-            assertTrue(other.isLocked());
+            assertTrue(doubleCrit.isLocked());
             var update = StoreItemChangeNotify.parseFrom(player.sent.get(player.sent.size() - 2).getData());
             assertEquals(StoreItemChangeNotify._ChangeReason._ChangeReason_LOCK_OR_STAR, update.getReason());
             assertFalse(update.getItemList(0).getEquip().getIsLocked());
             assertTrue(update.getItemList(1).getEquip().getIsLocked());
 
-            circlet.setLocked(true);
-            system.handle(PacketOpcodes.SetEquipLockStateBatchReq,
-                    quickLock.setIsLocked(false).build().toByteArray());
+            // Malformed or edited item data must not count the main stat again.
+            circlet.getAppendPropIdList().add(minorCritRate);
+            assertFalse(ReliquaryAutoLock.matches(circlet, player.state, ReliquaryConfig.get()));
+
+            var config = ReliquaryConfig.get();
+            config.options.put(2, new ReliquaryConfig.LockOption("GENERAL_LOCK", EquipType.EQUIP_DRESS, List.of(20)));
+            player.state.enabledOptions.add(2);
+            system.handle(PacketOpcodes.SetEquipLockStateBatchReq, quickLock.build().toByteArray());
+            assertTrue(circlet.isLocked());
+
+            system.handle(PacketOpcodes.SetEquipLockStateBatchReq, quickLock.setIsLocked(false).build().toByteArray());
             assertFalse(circlet.isLocked());
-            assertFalse(other.isLocked());
+            assertFalse(doubleCrit.isLocked());
         } finally {
-            if (previous == null) props.remove(990004);
-            else props.put(990004, previous);
+            if (previousMain == null) mainProps.remove(mainCritRate);
+            else mainProps.put(mainCritRate, previousMain);
+            if (previousRate == null) affixes.remove(minorCritRate);
+            else affixes.put(minorCritRate, previousRate);
+            if (previousDamage == null) affixes.remove(minorCritDamage);
+            else affixes.put(minorCritDamage, previousDamage);
         }
     }
 

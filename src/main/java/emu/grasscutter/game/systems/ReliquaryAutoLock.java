@@ -6,15 +6,12 @@ import emu.grasscutter.data.GameData;
 import emu.grasscutter.game.inventory.EquipType;
 import emu.grasscutter.game.inventory.GameItem;
 import emu.grasscutter.game.player.Player;
-import emu.grasscutter.game.props.FightProperty;
 
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
 public final class ReliquaryAutoLock {
-    private static final int CRIT_RATE_CIRCLET_OPTION = 2;
-
     private ReliquaryAutoLock() {}
 
     static boolean isEnabled(Player player) {
@@ -34,13 +31,13 @@ public final class ReliquaryAutoLock {
         if (slot == null) return false;
 
         int mainProp = mainProperty(item);
-        if (excludesCritRateCirclet(item, mainProp, state)) return false;
-
         Set<Integer> substats = new HashSet<>();
         for (int id : item.getAppendPropIdList()) {
             var affix = GameData.getReliquaryAffixDataMap().get(id);
             if (affix != null && affix.getFightProp() != null) substats.add(affix.getFightProp().getId());
         }
+        // A main stat cannot fulfill a minor-affix condition, even on an edited artifact.
+        substats.remove(mainProp);
 
         boolean allowThreeLineRolls = false;
         boolean disableRecommended = false;
@@ -68,13 +65,7 @@ public final class ReliquaryAutoLock {
                                 substats, relaxOptional));
     }
 
-    static boolean excludesCritRateCirclet(GameItem item, int mainProp, ReliquaryState state) {
-        return item.getItemData().getEquipType() == EquipType.EQUIP_DRESS
-                && mainProp == FightProperty.FIGHT_PROP_CRITICAL.getId()
-                && !state.enabledOptions.contains(CRIT_RATE_CIRCLET_OPTION);
-    }
-
-    static int mainProperty(GameItem item) {
+    private static int mainProperty(GameItem item) {
         var main = GameData.getReliquaryMainPropDataMap().get(item.getMainPropId());
         return main == null || main.getFightProp() == null ? 0 : main.getFightProp().getId();
     }

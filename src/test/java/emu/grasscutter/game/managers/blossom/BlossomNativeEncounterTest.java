@@ -119,4 +119,17 @@ class BlossomNativeEncounterTest {
         assertTrue(group.gadgets.get(36009).is_blossom_chest);
         assertEquals(7683.596, group.gadgets.get(36007).pos.getX(), 0.001);
     }
+
+    @Test
+    void bothFontaineRoutesHavePlayableFirstSuccessors() throws Exception {
+        ScriptLoader.init();
+        for (int groupId : List.of(133403313, 133412177)) {
+            var group = SceneGroup.of(groupId).load(3);
+            assertTrue(BlossomManager.hasEncounter(group));
+            assertEquals(List.of(70360056, 70360057), group.getSuiteByIndex(1).sceneGadgets.stream()
+                    .map(gadget -> gadget.gadget_id).toList());
+            assertEquals(2, group.getSuiteByIndex(2).sceneMonsters.size());
+            assertEquals(2, group.getSuiteByIndex(3).sceneMonsters.size());
+        }
+    }
 }

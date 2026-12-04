@@ -52,11 +52,37 @@ final class RecoveredBlossomCamps {
     // wave breaks follow the observed encounters in Ley Line Outcrop, revision 2213442.
     // Supplemental anchors pair recorded th.gl positions with numbered in-game map captures.
     private static final Map<Integer, Camp> CAMPS = Map.ofEntries(
-            // Elynas and Erinnyes Forest.
+            // Elynas. Successor positions use AppSample 65056–65060 and nearby surface Lua heights.
             imported(133403311, 311009, new int[] {311001, 311002, 311004, 311005, 311006},
                     new int[] {21020201, 21010101, 21010101}, new int[] {21040101, 21030601}),
+            anchored(133403313, 313009, 2520.39, 449.0, 4646.72,
+                    new int[] {313001, 313002, 313005, 313006},
+                    new int[] {24060401, 24060401}, new int[] {24061201, 24060701}),
+            anchored(133403314, 314009, 2423.60, 444.0, 4567.18,
+                    new int[] {314001, 314002, 314003, 314004, 314005, 314006},
+                    new int[] {26160102, 26152102, 26152102, 26152102}, new int[] {26160102, 26160102}),
+            anchored(133403317, 317009, 2345.23, 454.8, 4549.81,
+                    new int[] {317001, 317002, 317005, 317006},
+                    new int[] {20051001, 20051001}, new int[] {20051001, 20051001}),
+            anchored(133403316, 316009, 2305.69, 470.0, 4604.97,
+                    new int[] {316001, 316002, 316003, 316004, 316005, 316006},
+                    new int[] {25010201, 25010201, 25010501, 25030301}, new int[] {25030301, 25030201}),
+            anchored(133403315, 315009, 2382.89, 479.0, 4692.20,
+                    new int[] {315001, 315002, 315005, 315006},
+                    new int[] {24060801, 24060101}, new int[] {24061001, 24060101}),
+            // Erinnyes Forest. Use the surface near AppSample 65209–65211, above overlapping caves.
             imported(133412176, 176009, new int[] {176010, 176011, 176012, 176013},
                     new int[] {20051001, 20051001}, new int[] {20051001, 20051001}),
+            anchored(133412177, 177009, 3634.0, 483.3, 2990.0,
+                    new int[] {177010, 177011, 177012, 177013},
+                    new int[] {20051101, 20051101}, new int[] {20051101, 20051101}),
+            anchored(133412178, 178009, 3568.0, 484.1, 3113.0,
+                    new int[] {178010, 178011, 178012, 178013, 178014, 178015, 178016},
+                    new int[] {26152102, 26152102, 26152102, 26152102, 26152102},
+                    new int[] {26160102, 26160102}),
+            anchored(133412179, 179009, 3682.0, 507.7, 3048.0,
+                    new int[] {179010, 179011, 179012, 179013},
+                    new int[] {26160202, 26160202}, new int[] {26160202, 26160202}),
             // Toyac Springs Northwest and Basin of Unnumbered Flames South.
             imported(133502486, 486009, new int[] {486001, 486002, 486003, 486006, 486011, 486012, 486013},
                     new int[] {25500101, 25500101, 26210101, 26210101, 26210101},

@@ -223,7 +223,7 @@ public class BlossomManager {
         int refreshId = refreshId(source);
         var blossom = source.blossom;
         source.blossom = null;
-        var chosen = graph.findNextCamps(source.next).stream()
+        var chosen = graph.findNextCamps(source).stream()
                 .filter(node -> canUseCamp(node, blossom.type))
                 .findFirst().orElse(null);
         if (chosen == null) {

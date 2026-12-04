@@ -51,10 +51,11 @@ final class BlossomGraph {
             initialCamps = List.copyOf(sections.values());
         }
 
-        /** Collect reachable successor candidates in breadth-first order. */
-        List<CampNode> findNextCamps(Collection<CampNode> starts) {
-            var queue = new ArrayDeque<>(starts);
+        /** Collect reachable successors in breadth-first order, excluding the cleared camp. */
+        List<CampNode> findNextCamps(CampNode cleared) {
+            var queue = new ArrayDeque<>(cleared.next);
             var visited = new HashSet<CampNode>();
+            visited.add(cleared);
             var candidates = new ArrayList<CampNode>();
             while (!queue.isEmpty()) {
                 var node = queue.removeFirst();

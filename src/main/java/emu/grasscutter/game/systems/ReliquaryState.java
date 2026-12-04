@@ -51,20 +51,9 @@ public final class ReliquaryState {
 
     @Entity(useDiscriminator = false)
     public static class Transmuter {
+        /** Keep the December 2026 schedule ID already recorded in the client's tutorial state. */
+        public static final int SCHEDULE_ID = 1796414400;
         public double progress;
-        public int extractedThisCycle, cycleEndUnix, scheduleId;
-        public Map<Integer, Integer> definedSuites = new HashMap<>();
-        private static final long ANCHOR = 1785528000L, PERIOD = 42L * 24 * 3600;
-
-        public void ensureCycle(long now) {
-            int begin = Math.toIntExact(ANCHOR + Math.floorDiv(now - ANCHOR, PERIOD) * PERIOD);
-            if (scheduleId != begin) {
-                scheduleId = begin;
-                cycleEndUnix = Math.toIntExact(begin + PERIOD);
-                extractedThisCycle = 0;
-                definedSuites.clear();
-            }
-        }
     }
 
     @Entity(useDiscriminator = false)

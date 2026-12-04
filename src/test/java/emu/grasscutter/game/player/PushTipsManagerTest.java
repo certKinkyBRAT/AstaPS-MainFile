@@ -138,22 +138,28 @@ final class PushTipsManagerTest {
     }
 
     @Test
-    void reshapeTutorialIsFinishedBeforeTheLoginSnapshot() throws Exception {
+    void artifactTutorialsAreFinishedBeforeTheLoginSnapshot() throws Exception {
         catalog.addTip(
                 "{\"pushTipsId\":11069,\"codexType\":\"CODEX_SYSTEM\",\"watcherId\":5003,\"rewardId\":300001}",
                 60400042);
+        catalog.addTip(
+                "{\"pushTipsId\":7013,\"codexType\":\"CODEX_SYSTEM\",\"watcherId\":7013,\"rewardId\":300001}",
+                60400043);
         codex.getPushTipsState().put(11069, PushTipsManager.STATE_START);
         codex.getPushTipsState().put(1144, PushTipsManager.STATE_START);
 
-        manager.suppressArtifactReshapingTutorial();
-        manager.suppressArtifactReshapingTutorial();
+        manager.suppressArtifactTutorials();
+        manager.suppressArtifactTutorials();
 
         var packet = new PacketPushTipsAllDataNotify(manager.states());
         var snapshot = PushTipsAllDataNotify.parseFrom(packet.getData());
         assertEquals(PushTipsManager.STATE_FINISH, snapshot.getPushTipsListList().stream()
                 .filter(tip -> tip.getPushTipsId() == 11069).findFirst().orElseThrow().getState());
+        assertEquals(PushTipsManager.STATE_FINISH, snapshot.getPushTipsListList().stream()
+                .filter(tip -> tip.getPushTipsId() == 7013).findFirst().orElseThrow().getState());
         assertEquals(PushTipsManager.STATE_START, manager.states().get(1144));
         assertFalse(manager.unlock(11069, "client watcher"));
+        assertFalse(manager.unlock(7013, "client watcher"));
         assertEquals(1, saves);
         assertTrue(granted.isEmpty());
         assertTrue(sent.isEmpty());

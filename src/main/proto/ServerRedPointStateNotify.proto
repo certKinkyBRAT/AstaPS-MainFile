@@ -1,0 +1,9 @@
+syntax = "proto3";
+
+option java_package = "emu.grasscutter.net.proto";
+
+// 7.2 client DCMKMNHADML, opcode 26356. Each word contains 32 completed flags.
+message ServerRedPointStateNotify {
+  repeated uint32 completed_words = 3;
+  string client_version = 14;
+}

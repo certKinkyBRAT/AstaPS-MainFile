@@ -486,8 +486,6 @@ public final class ReliquarySystem {
         if (req.getIsUseNew()) {
             value.getAppendPropIdList().clear();
             value.getAppendPropIdList().addAll(state().pending.newAppend);
-            if (value.getDefiniteAppendPropIdList() != null)
-                value.getDefiniteAppendPropIdList().clear();
             value.save();
             player.sendPacket(new PacketStoreItemChangeNotify(value));
             if (value.getEquipCharacter() != 0) {

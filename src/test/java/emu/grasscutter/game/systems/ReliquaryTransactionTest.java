@@ -45,6 +45,8 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import sun.misc.Unsafe;
 
@@ -633,8 +635,9 @@ final class ReliquaryTransactionTest {
                         .getReliquaryFilterStateMapList());
     }
 
-    @Test
-    void fourLineDomainArtifactCanReshapeOnceItReachesPlusTwenty() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void fourLineArtifactCanReshapeAnyPairAtPlusTwenty(boolean elixirDefined) throws Exception {
         ReliquaryConfig.get().constants.put("CONST_VALUE_RELIQUARY_DUST_PARAM_1",
                 List.of("2", "21;5;3", "105006", "1,1", "1,1", "1,2"));
         ReliquaryConfig.get().constants.put("CONST_VALUE_RELIQUARY_DUST_PARAM_2", List.of("6,2"));
@@ -656,6 +659,8 @@ final class ReliquaryTransactionTest {
         player.inventory.materials.put(105006, 1);
         var rolls = List.of(9901, 9902, 9903, 9904, 9904, 9904, 9904, 9904, 9904);
         relic.getAppendPropIdList().addAll(rolls);
+        var originalChoices = List.of(9903, 9904);
+        if (elixirDefined) relic.markAsDefinedReliquary(originalChoices);
         var props = List.of("CRITICAL", "CRITICAL_HURT", "ATTACK_PERCENT", "CHARGE_EFFICIENCY");
         var affixes = GameData.getReliquaryAffixDataMap();
         var previous = new HashMap<Integer, ReliquaryAffixData>();
@@ -693,12 +698,14 @@ final class ReliquaryTransactionTest {
             system.handle(PacketOpcodes.GetReliquaryDustReq, request.toByteArray());
             var snapshot = ReliquaryReforgeDataNotify.parseFrom(player.sent.getFirst().getData());
             var candidate = snapshot.getReforgeRecordList(0).getAppendPropIdListList();
+            assertEquals(chosenStats, snapshot.getReforgeRecordList(0).getAppendPropTypeListList());
             assertEquals(rolls.size(), candidate.size());
             assertEquals(rolls, relic.getAppendPropIdList());
             assertEquals(0, player.inventory.getItemCountById(105006));
             var confirm = GetReliquaryDustSelectReq.newBuilder().setGuid(guid).setIsUseNew(true).build();
             system.handle(PacketOpcodes.GetReliquaryDustSelectReq, confirm.toByteArray());
             assertEquals(candidate, relic.getAppendPropIdList());
+            if (elixirDefined) assertEquals(originalChoices, relic.getPurchasedAppendPropIdList());
             assertNull(player.state.pending);
         } finally {
             previous.forEach((id, affix) -> {

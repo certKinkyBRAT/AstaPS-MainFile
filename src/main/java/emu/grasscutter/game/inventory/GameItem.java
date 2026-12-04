@@ -9,6 +9,7 @@ import emu.grasscutter.database.DatabaseHelper;
 import emu.grasscutter.game.entity.EntityWeapon;
 import emu.grasscutter.game.player.Player;
 import emu.grasscutter.game.props.FightProperty;
+import emu.grasscutter.game.systems.ArtifactTransmuterSystem;
 import emu.grasscutter.game.tps.TpsWeaponSystem;
 import emu.grasscutter.net.proto.AbilitySyncStateInfoOuterClass.AbilitySyncStateInfo;
 import emu.grasscutter.net.proto.EquipOuterClass.Equip;
@@ -270,7 +271,7 @@ public class GameItem {
     /** Favor CRIT during selection, then use the top roll tier for the selected stat. */
     public void addMaxEnhancementRolls(int quantity) {
         if (quantity <= 0) return;
-        var affixes = GameDepot.getRelicAffixList(itemData.getAppendPropDepotId());
+        var affixes = getEnhancementAffixes();
         if (affixes == null) return;
 
         int before = appendPropIdList.size();
@@ -320,8 +321,7 @@ public class GameItem {
     }
 
     private void addNewAppendProp(ArtifactRollBias bias) {
-        List<ReliquaryAffixData> affixList =
-                GameDepot.getRelicAffixList(this.itemData.getAppendPropDepotId());
+        var affixList = getEnhancementAffixes();
 
         if (affixList == null) {
             return;
@@ -353,8 +353,7 @@ public class GameItem {
     }
 
     private void upgradeRandomAppendProp(ArtifactRollBias bias) {
-        List<ReliquaryAffixData> affixList =
-                GameDepot.getRelicAffixList(this.itemData.getAppendPropDepotId());
+        var affixList = getEnhancementAffixes();
 
         if (affixList == null) {
             return;
@@ -363,12 +362,11 @@ public class GameItem {
         // Build whitelist of fight props already on the relic
         Set<FightProperty> whitelist = this.getAppendFightProperties();
 
-        // Defined artifacts: the chosen substats must gain at least 2 upgrades in total before max level,
-        // split evenly when several are chosen.
-        Set<FightProperty> guarantee = this.getDefiniteFightPropsNeedingGuarantee();
-        if (!guarantee.isEmpty()) {
-            Set<FightProperty> forced = new HashSet<>(whitelist);
-            forced.retainAll(guarantee);
+        // The two defined lines share a minimum of two enhancement hits.
+        var defined = resolveDefinedFightProps();
+        if (!defined.isEmpty() && getDefinedEnhancementRolls(defined).size() < 2) {
+            var forced = new HashSet<>(whitelist);
+            forced.retainAll(defined);
             if (!forced.isEmpty()) {
                 whitelist = forced;
             }
@@ -391,33 +389,33 @@ public class GameItem {
         this.appendPropIdList.add(affixData.getId());
     }
 
-    /** Fight props from definite append ids that still need guaranteed upgrade hits. */
-    private Set<FightProperty> getDefiniteFightPropsNeedingGuarantee() {
-        Set<FightProperty> defs = this.resolveDefiniteFightProps();
-        if (defs.isEmpty()) {
-            return Set.of();
-        }
-        int hits = 0;
-        for (int appendPropId : this.appendPropIdList) {
-            ReliquaryAffixData affixData = GameData.getReliquaryAffixDataMap().get(appendPropId);
-            if (affixData != null && defs.contains(affixData.getFightProp())) {
-                hits++;
-            }
-        }
-        // Initial define rolls already occupy one slot each; only count extra upgrades.
-        int upgradeHits = Math.max(0, hits - defs.size());
-        if (upgradeHits >= 2) {
-            return Set.of();
-        }
-        return defs;
+    private List<ReliquaryAffixData> getEnhancementAffixes() {
+        int depot = itemData.getAppendPropDepotId();
+        if (isDefinedReliquary()) depot = ArtifactTransmuterSystem.normalizeAppendDepot(depot);
+        return GameDepot.getRelicAffixList(depot);
     }
 
-    private Set<FightProperty> resolveDefiniteFightProps() {
-        Set<FightProperty> out = new HashSet<>();
-        if (this.definiteAppendPropIdList == null) {
-            return out;
+    private boolean isDefinedReliquary() {
+        return purchasedAppendPropIdList != null && !purchasedAppendPropIdList.isEmpty();
+    }
+
+    private List<Integer> getDefinedEnhancementRolls(Set<FightProperty> defined) {
+        if (defined.isEmpty()) return List.of();
+        var hits = new ArrayList<Integer>();
+        // The first four entries introduce the four distinct substats, including a +4 unlock.
+        for (int i = 4; i < appendPropIdList.size(); i++) {
+            int id = appendPropIdList.get(i);
+            var affix = GameData.getReliquaryAffixDataMap().get(id);
+            if (affix != null && defined.contains(affix.getFightProp())) hits.add(id);
         }
-        for (int id : this.definiteAppendPropIdList) {
+        return hits;
+    }
+
+    private Set<FightProperty> resolveDefinedFightProps() {
+        var out = EnumSet.noneOf(FightProperty.class);
+        var ids = isDefinedReliquary() ? purchasedAppendPropIdList : definiteAppendPropIdList;
+        if (ids == null) return out;
+        for (int id : ids) {
             ReliquaryAffixData affix = GameData.getReliquaryAffixDataMap().get(id);
             if (affix != null && affix.getFightProp() != null) {
                 out.add(affix.getFightProp());
@@ -536,11 +534,16 @@ public class GameItem {
                         .addAllAppendPropIdList(this.getAppendPropIdList());
         // Defined relics: purple guarantee = purchased/definite. Do NOT wire _is_relic_starred
         // for them - that bit opens a broken StarUp enhance UI on current clients.
-        boolean defined =
-                this.purchasedAppendPropIdList != null && !this.purchasedAppendPropIdList.isEmpty();
+        boolean defined = isDefinedReliquary();
         ReliquaryProtoCompat.applyStarred(relic, !defined && this.isRelicStarred());
+        if (defined && getLevel() >= itemData.getMaxLevel()) {
+            // The stock Reshape picker locks artifacts carrying definition metadata to that pair.
+            // Keep the definition on the server and send the ordinary picker data at max level.
+            return relic.build();
+        }
         return ReliquaryProtoCompat.finish(
-                relic, this.purchasedAppendPropIdList, this.definiteAppendPropIdList);
+                relic, this.purchasedAppendPropIdList,
+                getDefinedEnhancementRolls(resolveDefinedFightProps()));
     }
 
     public Item toProto() {

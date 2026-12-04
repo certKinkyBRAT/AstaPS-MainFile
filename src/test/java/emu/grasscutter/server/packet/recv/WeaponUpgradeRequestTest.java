@@ -22,6 +22,7 @@ import emu.grasscutter.game.inventory.Inventory;
 import emu.grasscutter.game.player.Player;
 import emu.grasscutter.game.props.ItemUseAction.ItemUseAddWeaponExp;
 import emu.grasscutter.game.systems.InventorySystem;
+import emu.grasscutter.game.systems.ReliquaryState;
 import emu.grasscutter.net.packet.BasePacket;
 import emu.grasscutter.net.packet.PacketHandler;
 import emu.grasscutter.net.packet.PacketOpcodes;
@@ -129,6 +130,7 @@ final class WeaponUpgradeRequestTest {
         GameData.getWeaponPromoteDataMap().put(promote.getId(), promote);
 
         player = allocate(RecordingPlayer.class);
+        field(Player.class, "reliquaryState").set(player, new ReliquaryState());
         player.packets = new ArrayList<>();
         inventory = allocate(RecordingInventory.class);
         inventory.items = new HashMap<>();
@@ -301,6 +303,65 @@ final class WeaponUpgradeRequestTest {
         var values = new ArrayList<Integer>();
         while (!input.isAtEnd()) values.add(input.readUInt32());
         return values;
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void definedArtifactUsesStandardRollsAndSendsOnlyEarnedGuaranteeHits() throws Exception {
+        var data = GSON.fromJson("""
+                {"id":991501,"itemType":"ITEM_RELIQUARY","rankLevel":5,"maxLevel":21,
+                 "appendPropDepotId":961,"addPropLevels":[5,9,13,17,21]}
+                """, ItemData.class);
+        var relic = new GameItem(data);
+        var affixes = GameData.getReliquaryAffixDataMap();
+        var depots = (Int2ObjectMap<List<ReliquaryAffixData>>)
+                field(GameDepot.class, "relicAffixDepot").get(null);
+        var props = List.of("CRITICAL", "CRITICAL_HURT", "ATTACK_PERCENT", "CHARGE_EFFICIENCY");
+        var pool = new ArrayList<ReliquaryAffixData>();
+        var original = new HashMap<Integer, ReliquaryAffixData>();
+        for (int i = 0; i < props.size(); i++) {
+            for (int tier = 0; tier < 2; tier++) {
+                int id = 9916000 + i * 2 + tier;
+                var affix = GSON.fromJson("""
+                        {"id":%d,"depotId":501,"propType":"FIGHT_PROP_%s",
+                         "propValue":%d,"weight":1,"upgradeWeight":%d}
+                        """.formatted(id, props.get(i), tier + 1, i < 2 ? 1 : 10000),
+                        ReliquaryAffixData.class);
+                original.put(id, affixes.put(id, affix));
+                pool.add(affix);
+            }
+        }
+        var oldPool = depots.put(501, pool);
+        try {
+            var choices = List.of(9916000, 9916002);
+            var maxChoiceIds = List.of(9916001, 9916003);
+            relic.getAppendPropIdList().addAll(List.of(9916000, 9916002, 9916004, 9916006));
+            relic.markAsDefinedReliquary(choices);
+            // Legacy items can have purchased choices without a definite list.
+            relic.getDefiniteAppendPropIdList().clear();
+            assertEquals(choices, relic.toReliquaryProto().getPurchasedAppendPropIdListList());
+            assertTrue(relic.toReliquaryProto().getDefiniteAppendPropIdListList().isEmpty());
+
+            relic.addMaxEnhancementRolls(2);
+            var rolls = relic.getAppendPropIdList().subList(4, 6);
+            assertTrue(rolls.stream().allMatch(maxChoiceIds::contains));
+            assertEquals(rolls, relic.toReliquaryProto().getDefiniteAppendPropIdListList());
+
+            relic.addMaxEnhancementRolls(3);
+            relic.setLevel(21);
+            var maxLevel = relic.toReliquaryProto();
+            assertEquals(9, maxLevel.getAppendPropIdListCount());
+            assertTrue(maxLevel.getPurchasedAppendPropIdListList().isEmpty());
+            assertTrue(maxLevel.getDefiniteAppendPropIdListList().isEmpty());
+            assertEquals(choices, relic.getPurchasedAppendPropIdList());
+        } finally {
+            if (oldPool == null) depots.remove(501);
+            else depots.put(501, oldPool);
+            original.forEach((id, affix) -> {
+                if (affix == null) affixes.remove(id.intValue());
+                else affixes.put(id.intValue(), affix);
+            });
+        }
     }
 
     @Test

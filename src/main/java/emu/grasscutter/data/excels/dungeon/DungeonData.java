@@ -89,7 +89,7 @@ public class DungeonData extends GameResource {
     }
 
     private SceneConfig getEntrySceneConfig() {
-        int entrySceneId = DomainDungeonHelper.usesRemappedArtifactArena(this)
+        int entrySceneId = DomainDungeonHelper.usesRemappedDomainArena(this)
                 ? DomainDungeonHelper.resolveClientSceneId(sceneId) : sceneId;
         var meta = SceneMeta.of(entrySceneId);
         return meta != null ? meta.config : null;

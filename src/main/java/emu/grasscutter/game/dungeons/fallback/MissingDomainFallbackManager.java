@@ -1,7 +1,9 @@
 package emu.grasscutter.game.dungeons.fallback;
 
 import emu.grasscutter.Grasscutter;
+import emu.grasscutter.data.GameData;
 import emu.grasscutter.data.excels.dungeon.DungeonData;
+import emu.grasscutter.game.dungeons.DomainDungeonHelper;
 import emu.grasscutter.game.dungeons.DungeonManager;
 import emu.grasscutter.game.dungeons.challenge.WorldChallenge;
 import emu.grasscutter.game.dungeons.challenge.trigger.InTimeTrigger;
@@ -10,11 +12,16 @@ import emu.grasscutter.game.entity.EntityGadget;
 import emu.grasscutter.game.entity.EntityMonster;
 import emu.grasscutter.game.entity.GameEntity;
 import emu.grasscutter.game.entity.gadget.GadgetWorktop;
+import emu.grasscutter.game.world.Position;
 import emu.grasscutter.game.world.Scene;
 import emu.grasscutter.net.proto.VisionTypeOuterClass.VisionType;
+import emu.grasscutter.scripts.data.SceneGadget;
 import emu.grasscutter.scripts.data.SceneGroup;
+import emu.grasscutter.scripts.data.SceneMonster;
+import emu.grasscutter.server.packet.send.PacketServerGlobalValueChangeNotify;
 import emu.grasscutter.server.packet.send.PacketWorktopOptionNotify;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -33,118 +40,7 @@ public final class MissingDomainFallbackManager {
     private static final int STARTER_KEY_CONFIG_ID = 9001;
 
     private static final Map<Integer, FallbackDomainConfig> CONFIGS_BY_SCENE = Map.ofEntries(
-			// Ancient Watchtower / Scrying Shadows / Estimation / rotating Forgery variants I
-			// Domain of Forgery reward IDs rotate by weekday, so this scene accepts any dungeon id.
-			Map.entry(
-					40774,
-					FallbackDomainConfig.acceptAnyDungeonId(
-							40774,
-							240774001,
-							240774004,
-							STARTER_KEY_CONFIG_ID,
-							300,
-							new int[][] {
-									{1001, 1002, 1003, 1004},
-									{1005, 1006, 1007}
-							})),
 
-			// Ancient Watchtower II
-			Map.entry(
-					40775,
-					FallbackDomainConfig.acceptAnyDungeonId(
-							40775,
-							240775001,
-							240775004,
-							STARTER_KEY_CONFIG_ID,
-							300,
-							new int[][] {
-									{1001, 1002, 1003, 1004},
-									{1005, 1006, 1007}
-							})),
-
-			// Ancient Watchtower III
-			Map.entry(
-					40776,
-					FallbackDomainConfig.acceptAnyDungeonId(
-							40776,
-							240776001,
-							240776004,
-							STARTER_KEY_CONFIG_ID,
-							300,
-							new int[][] {
-									{1001, 1002, 1003},
-									{1004, 1005, 1006}
-							})),
-
-			// Ancient Watchtower IV
-			Map.entry(
-					40777,
-					FallbackDomainConfig.acceptAnyDungeonId(
-							40777,
-							240777001,
-							240777004,
-							STARTER_KEY_CONFIG_ID,
-							300,
-							new int[][] {
-									{1001}
-							})),
-							
-			// Blazing Ruins / Domain of Mastery rotating variants I
-			// Rotating talent-book domain, so this scene accepts any dungeon id.
-			Map.entry(
-					40764,
-					FallbackDomainConfig.acceptAnyDungeonId(
-							40764,
-							240764001,
-							240764004,
-							STARTER_KEY_CONFIG_ID,
-							300,
-							new int[][] {
-									{1001, 1002, 1003, 1004},
-									{1005, 1006, 1007}
-							})),
-
-			// Blazing Ruins II
-			Map.entry(
-					40765,
-					FallbackDomainConfig.acceptAnyDungeonId(
-							40765,
-							240765001,
-							240765004,
-							STARTER_KEY_CONFIG_ID,
-							300,
-							new int[][] {
-									{1001, 1002, 1003, 1004},
-									{1005, 1006, 1007}
-							})),
-
-			// Blazing Ruins III
-			Map.entry(
-					40766,
-					FallbackDomainConfig.acceptAnyDungeonId(
-							40766,
-							240766001,
-							240766004,
-							STARTER_KEY_CONFIG_ID,
-							300,
-							new int[][] {
-									{1001, 1002, 1003},
-									{1004, 1005, 1006}
-							})),
-			
-			// Blazing Ruins IV
-			Map.entry(
-					40767,
-					FallbackDomainConfig.acceptAnyDungeonId(
-							40767,
-							240767001,
-							240767004,
-							STARTER_KEY_CONFIG_ID,
-							300,
-							new int[][] {
-									{1001, 1002}
-							})),
-			
 			// Sanctum of Rainbow Spirits / The Burning Gauntlet I
 			Map.entry(
 					40792,
@@ -434,117 +330,7 @@ public final class MissingDomainFallbackManager {
 									{1001, 1002, 1003, 1004},
 									{1005, 1006}
 							})),
-							
-			// Pale Forgotten Glory / Domain of Mastery: Rhyming Rhythm I
-			Map.entry(
-					40760,
-					FallbackDomainConfig.acceptAnyDungeonId(
-							40760,
-							240760001,
-							240760004,
-							STARTER_KEY_CONFIG_ID,
-							300,
-							new int[][] {
-									{1001, 1002},
-									{1003}
-							})),
 
-			// Pale Forgotten Glory / Domain of Mastery: Rhyming Rhythm II
-			Map.entry(
-					40761,
-					FallbackDomainConfig.acceptAnyDungeonId(
-							40761,
-							240761001,
-							240761004,
-							STARTER_KEY_CONFIG_ID,
-							300,
-							new int[][] {
-									{1001, 1002, 1003},
-									{1004}
-							})),
-
-			// Pale Forgotten Glory / Domain of Mastery: Rhyming Rhythm III
-			Map.entry(
-					40762,
-					FallbackDomainConfig.acceptAnyDungeonId(
-							40762,
-							240762001,
-							240762004,
-							STARTER_KEY_CONFIG_ID,
-							300,
-							new int[][] {
-									{1001, 1002}
-							})),
-
-			// Pale Forgotten Glory / Domain of Mastery: Rhyming Rhythm IV
-			Map.entry(
-					40763,
-					FallbackDomainConfig.acceptAnyDungeonId(
-							40763,
-							240763001,
-							240763004,
-							STARTER_KEY_CONFIG_ID,
-							300,
-							new int[][] {
-									{1001, 1002}
-							})),
-			
-			// Echoes of the Deep Tides I / Domain of Forgery I
-			Map.entry(
-					40770,
-					FallbackDomainConfig.acceptAnyDungeonId(
-							40770,
-							240770001,
-							240770004,
-							STARTER_KEY_CONFIG_ID,
-							300,
-							new int[][] {
-											{1001, 1002, 1003},
-											{1004, 1005, 1006}
-							})),
-
-			// Echoes of the Deep Tides II / Domain of Forgery II
-			Map.entry(
-					40771,
-					FallbackDomainConfig.acceptAnyDungeonId(
-							40771,
-							240771001,
-							240771004,
-							STARTER_KEY_CONFIG_ID,
-							300,
-							new int[][] {
-											{1001, 1002, 1003, 1004},
-											{1005, 1006, 1007}
-							})),
-
-			// Echoes of the Deep Tides III / Domain of Forgery III
-			Map.entry(
-					40772,
-					FallbackDomainConfig.acceptAnyDungeonId(
-							40772,
-							240772001,
-							240772004,
-							STARTER_KEY_CONFIG_ID,
-							300,
-							new int[][] {
-											{1001, 1002, 1003},
-											{1004, 1005}
-							})),
-
-			// Echoes of the Deep Tides IV / Domain of Forgery IV
-			Map.entry(
-					40773,
-					FallbackDomainConfig.acceptAnyDungeonId(
-							40773,
-							240773001,
-							240773004,
-							STARTER_KEY_CONFIG_ID,
-							300,
-							new int[][] {
-											{1001, 1002, 1003},
-											{1004, 1005}
-							})),
-			
 			// Molten Iron Fortress / Domain of Blessing: Forsaken Rampart I
 			Map.entry(
 					40664,
@@ -777,131 +563,19 @@ public final class MissingDomainFallbackManager {
                             300,
                             new int[][] {
                                     {1001, 1002}
-                            })),
-							
-            // Lightless Capital / Shared difficulty I; weekday rotations use the same scene.
-            Map.entry(
-                    40704,
-                    FallbackDomainConfig.exactDungeonIds(
-                            40704,
-                            Set.of(4651, 4655, 4659),
-                            240704001,
-                            240704004,
-                            STARTER_KEY_CONFIG_ID,
-                            300,
-                            new int[][] {
-                                    {1001, 1002, 1003, 1004},
-                                    {1005, 1006, 1007}
-                            })),
+                            })));
 
-            // Lightless Capital / Shared difficulty II; weekday rotations use the same scene.
-            Map.entry(
-                    40705,
-                    FallbackDomainConfig.exactDungeonIds(
-                            40705,
-                            Set.of(4652, 4656, 4660),
-                            240705001,
-                            240705004,
-                            STARTER_KEY_CONFIG_ID,
-                            300,
-                            new int[][] {
-                                    {1001, 1002, 1003, 1004},
-                                    {1005, 1006, 1007}
-                            })),
-
-            // Lightless Capital / Shared difficulty III; weekday rotations use the same scene.
-            Map.entry(
-                    40706,
-                    FallbackDomainConfig.exactDungeonIds(
-                            40706,
-                            Set.of(4653, 4657, 4661),
-                            240706001,
-                            240706004,
-                            STARTER_KEY_CONFIG_ID,
-                            300,
-                            new int[][] {
-                                    {1001, 1002, 1003, 1004},
-                                    {1005, 1006, 1007}
-                            })),
-
-            // Lightless Capital / Shared difficulty IV; weekday rotations use the same scene.
-            Map.entry(
-                    40707,
-                    FallbackDomainConfig.exactDungeonIds(
-                            40707,
-                            Set.of(4654, 4658, 4662),
-                            240707001,
-                            240707004,
-                            STARTER_KEY_CONFIG_ID,
-                            300,
-                            new int[][] {
-                                    {1001, 1002, 1003}
-                            })),
-
-            // Lost Mooncourt / Shared difficulty I; weekday rotations use the same scene.
-            Map.entry(
-                    40816,
-                    FallbackDomainConfig.exactDungeonIds(
-                            40816,
-                            Set.of(4671, 4675, 4679),
-                            240816001,
-                            240816004,
-                            STARTER_KEY_CONFIG_ID,
-                            300,
-                            new int[][] {
-                                    {1001, 1002, 1003, 1004},
-                                    {1005, 1006, 1007}
-                            })),
-
-            // Lost Mooncourt / Shared difficulty II; weekday rotations use the same scene.
-            Map.entry(
-                    40817,
-                    FallbackDomainConfig.exactDungeonIds(
-                            40817,
-                            Set.of(4672, 4676, 4680),
-                            240817001,
-                            240817004,
-                            STARTER_KEY_CONFIG_ID,
-                            300,
-                            new int[][] {
-                                    {1001, 1002, 1003, 1004},
-                                    {1005, 1006, 1007}
-                            })),
-
-            // Lost Mooncourt / Shared difficulty III; weekday rotations use the same scene.
-            Map.entry(
-                    40818,
-                    FallbackDomainConfig.exactDungeonIds(
-                            40818,
-                            Set.of(4673, 4677, 4681),
-                            240818001,
-                            240818004,
-                            STARTER_KEY_CONFIG_ID,
-                            300,
-                            new int[][] {
-                                    {1001, 1002, 1003, 1004},
-                                    {1005, 1006, 1007}
-                            })),
-
-            // Lost Mooncourt  Shared difficulty IV; weekday rotations use the same scene.
-            Map.entry(
-                    40819,
-                    FallbackDomainConfig.exactDungeonIds(
-                            40819,
-                            Set.of(4674, 4678, 4682),
-                            240819001,
-                            240819004,
-                            STARTER_KEY_CONFIG_ID,
-                            300,
-                            new int[][] {
-                                    {1001, 1002}
-                            }))
-	);
 
     private MissingDomainFallbackManager() {}
 
     private static FallbackDomainConfig configFor(DungeonData dungeon) {
         int sceneId = dungeon.getSceneId();
+        var material = MaterialDomainFallback.encounterFor(dungeon);
+        if (material != null) {
+            int groupBase = (200000 + sceneId) * 1000;
+            return FallbackDomainConfig.acceptAnyDungeonId(sceneId, groupBase + 1, groupBase + 4,
+                    STARTER_KEY_CONFIG_ID, 300, material.spawnConfigIds());
+        }
         if (ArtifactDomainFallback.supports(dungeon) && sceneId >= 40828 && sceneId <= 40831) {
             int groupBase = (200000 + sceneId) * 1000;
             int[][] waves = switch (sceneId) {
@@ -987,12 +661,15 @@ public final class MissingDomainFallbackManager {
             var meta = gadget.getMetaGadget();
             var group = meta != null ? meta.group : null;
             // The fallback key carries its temporary combat group as gadget metadata.
-            boolean temporaryGroup = ArtifactDomainFallback.supports(dungeon.getDungeonData())
+            var material = MaterialDomainFallback.encounterFor(dungeon.getDungeonData());
+            boolean temporaryGroup = (material != null || ArtifactDomainFallback.supports(dungeon.getDungeonData()))
                     && group != null && !group.isLoaded();
+            if (material != null && !temporaryGroup) return true;
             if (!temporaryGroup) {
                 group = scene.getScriptManager().getGroupById(config.combatGroupId);
             }
-            if (group != null && startFallback(scene, config, group, temporaryGroup)) {
+            int replacementStride = material != null && material.replaceEachKill() ? config.waves[0].length : 0;
+            if (group != null && startFallback(scene, config, group, temporaryGroup, replacementStride)) {
                 scene.removeEntity(gadget, VisionType.VisionType_VISION_REMOVE);
             }
             return true;
@@ -1000,7 +677,7 @@ public final class MissingDomainFallbackManager {
     }
 
     private static void scheduleForRun(Scene scene, DungeonManager dungeon, Runnable task) {
-        var server = Grasscutter.getGameServer();
+        var server = scene.getWorld().getServer();
         if (server == null) return;
         server.getScheduler().scheduleDelayedTask(() -> {
             // Scene removal and script destruction take the same monitor.
@@ -1014,6 +691,11 @@ public final class MissingDomainFallbackManager {
 
     private static void prepareFallbackDomain(Scene scene, DungeonManager dungeon, FallbackDomainConfig config) {
         var data = dungeon.getDungeonData();
+        var material = MaterialDomainFallback.encounterFor(data);
+        if (material != null) {
+            prepareMaterialDomain(scene, data, material, config);
+            return;
+        }
         if (ArtifactDomainFallback.supports(data)) {
             var scripts = scene.getScriptManager();
             var combat = scripts.getGroupById(config.combatGroupId);
@@ -1029,6 +711,91 @@ public final class MissingDomainFallbackManager {
         loadGroup(scene, config.rewardGroupId);
 
         scheduleForRun(scene, dungeon, () -> setupStarterKey(scene, config));
+    }
+
+    private static void prepareMaterialDomain(
+            Scene scene, DungeonData data, MaterialDomainFallback.Encounter material, FallbackDomainConfig config) {
+        Position entrance = data.getStartPosition();
+        if (entrance == null) return;
+        retireScriptGroup(scene, config.combatGroupId);
+        retireScriptGroup(scene, config.rewardGroupId);
+        int[] monsters = Arrays.stream(material.monsters()).flatMapToInt(Arrays::stream).toArray();
+        prepareEncounter(scene, data, config.combatGroupId, config.rewardGroupId,
+                config.starterKeyConfigId, START_OPTION_ID, config.waves, monsters,
+                MaterialDomainFallback.keyPosition(config.sceneId, entrance),
+                MaterialDomainFallback.rewardStatueId(config.sceneId),
+                MaterialDomainFallback.rewardPosition(config.sceneId));
+    }
+
+    static boolean prepareEncounter(
+            Scene scene, DungeonData dungeon, int combatGroupId, int rewardGroupId,
+            int keyConfigId, int startOption, int[][] waves, int[] monsters, Position keyPosition,
+            int rewardGadgetId, Position rewardPosition) {
+        if (monsters.length == 0
+                || Arrays.stream(monsters).anyMatch(id -> !GameData.getMonsterDataMap().containsKey(id))) {
+            Grasscutter.getLogger().warn("Missing monsters for dungeon {}", dungeon.getId());
+            return false;
+        }
+        SceneGroup group = SceneGroup.of(combatGroupId);
+        group.block_id = scene.getId();
+        group.monsters = new HashMap<>();
+        int monsterIndex = 0;
+        for (int[] wave : waves) {
+            for (int slot = 0; slot < wave.length; slot++) {
+                var monster = new SceneMonster();
+                monster.config_id = wave[slot];
+                monster.monster_id = monsters[monsterIndex++ % monsters.length];
+                monster.pos = new Position(
+                        keyPosition.getX() + (slot - (wave.length - 1) / 2f) * 4,
+                        keyPosition.getY() + 0.3f,
+                        keyPosition.getZ() - 6);
+                monster.rot = new Position();
+                monster.level = dungeon.getShowLevel();
+                monster.affix = List.of();
+                monster.group = group;
+                group.monsters.put(monster.config_id, monster);
+            }
+        }
+
+        var key = createGadget(scene, group, keyConfigId, 70360010, keyPosition);
+        var rewardGroup = SceneGroup.of(rewardGroupId);
+        rewardGroup.block_id = group.block_id;
+        var tree = createGadget(scene, rewardGroup, 4001, rewardGadgetId, rewardPosition);
+        if (key == null || !(key.getContent() instanceof GadgetWorktop worktop) || tree == null) {
+            Grasscutter.getLogger().warn("Missing challenge gadgets for dungeon {}", dungeon.getId());
+            return false;
+        }
+        worktop.addWorktopOptions(new int[] {startOption});
+        tree.setInteractEnabled(false);
+        scene.addEntity(tree);
+        scene.addEntity(key);
+        Grasscutter.getLogger().info("Prepared fallback dungeon {} in arena {}",
+                dungeon.getId(), DomainDungeonHelper.resolveClientSceneId(scene.getId()));
+        return true;
+    }
+
+    private static EntityGadget createGadget(
+            Scene scene, SceneGroup group, int configId, int gadgetId, Position position) {
+        var gadget = new SceneGadget();
+        gadget.config_id = configId;
+        gadget.gadget_id = gadgetId;
+        gadget.pos = position;
+        gadget.rot = new Position();
+        gadget.level = 1;
+        gadget.group = group;
+        return scene.getScriptManager().createGadget(group.id, group.block_id, gadget);
+    }
+
+    private static void retireScriptGroup(Scene scene, int groupId) {
+        // Some packs contain old compatibility groups with placeholder enemies and a second tree.
+        for (var block : scene.getScriptManager().getBlocks().values()) {
+            scene.loadBlock(block);
+            var group = block.groups != null ? block.groups.get(groupId) : null;
+            if (group == null) continue;
+            group.dynamic_load = true;
+            if (scene.getLoadedGroups().contains(group)) scene.unloadGroup(block, groupId);
+            return;
+        }
     }
 
     private static void setupStarterKey(Scene scene, FallbackDomainConfig config) {
@@ -1087,7 +854,8 @@ public final class MissingDomainFallbackManager {
     }
 
     private static boolean startFallback(
-            Scene scene, FallbackDomainConfig config, SceneGroup combatGroup, boolean temporaryGroup) {
+            Scene scene, FallbackDomainConfig config, SceneGroup combatGroup,
+            boolean temporaryGroup, int replacementStride) {
         int totalMonsterCount = config.totalMonsterCount();
 
         WorldChallenge challenge =
@@ -1099,7 +867,8 @@ public final class MissingDomainFallbackManager {
                         config.timeLimitSeconds,
                         totalMonsterCount,
                         config,
-                        temporaryGroup ? scene.getDungeonManager() : null);
+                        temporaryGroup ? scene.getDungeonManager() : null,
+                        replacementStride);
 
         Grasscutter.getLogger()
                 .info(
@@ -1192,12 +961,18 @@ public final class MissingDomainFallbackManager {
             return;
         }
 
+        int element = MaterialDomainFallback.volkodlakElement(scene.getId(), monster.getMonsterData().getId());
+        if (element >= 0) monster.getGlobalAbilityValues().put("GV_Vulkodlak_ElementType", (float) element);
         scene.addEntity(monster);
+        if (element >= 0) {
+            scene.broadcastPacket(new PacketServerGlobalValueChangeNotify(monster, "GV_Vulkodlak_ElementType", element));
+        }
     }
 
     private static final class FallbackWaveChallenge extends WorldChallenge {
         private final FallbackDomainConfig config;
         private final DungeonManager temporaryGroupDungeon;
+        private final int replacementStride;
         private int currentWaveIndex;
         private int currentWaveKillCount;
 
@@ -1209,7 +984,8 @@ public final class MissingDomainFallbackManager {
                 int timeLimitSeconds,
                 int totalMonsterCount,
                 FallbackDomainConfig config,
-                DungeonManager temporaryGroupDungeon) {
+                DungeonManager temporaryGroupDungeon,
+                int replacementStride) {
             super(
                     scene,
                     group,
@@ -1222,6 +998,7 @@ public final class MissingDomainFallbackManager {
 
             this.config = config;
             this.temporaryGroupDungeon = temporaryGroupDungeon;
+            this.replacementStride = replacementStride;
             this.currentWaveIndex = 0;
             this.currentWaveKillCount = 0;
         }
@@ -1252,6 +1029,13 @@ public final class MissingDomainFallbackManager {
                 return;
             }
 
+            if (replacementStride > 0) {
+                int nextConfigId = monster.getConfigId() + replacementStride;
+                if (getGroup().monsters.containsKey(nextConfigId)) {
+                    scheduleSpawn(() -> spawnMonster(getScene(), getGroup(), nextConfigId));
+                }
+                return;
+            }
             this.currentWaveKillCount++;
 
             if (this.currentWaveIndex >= this.config.waves.length) {
@@ -1272,17 +1056,18 @@ public final class MissingDomainFallbackManager {
 
             int nextWaveIndex = this.currentWaveIndex;
 
-            Grasscutter.getGameServer()
-                    .getScheduler()
-                    .scheduleDelayedTask(
-                            () -> {
-                                if (getScene() == null || getScene().getChallenge() != this || !inProgress()) {
-                                    return;
-                                }
+            scheduleSpawn(() -> spawnWave(getScene(), getGroup(), this.config, nextWaveIndex));
+        }
 
-                                spawnWave(getScene(), getGroup(), this.config, nextWaveIndex);
-                            },
-                            1);
+        private void scheduleSpawn(Runnable spawn) {
+            getScene().getWorld().getServer().getScheduler().scheduleDelayedTask(() -> {
+                synchronized (getScene()) {
+                    if (getScene().getChallenge() == this && inProgress()
+                            && !getScene().getScriptManager().isDestroyed()) {
+                        spawn.run();
+                    }
+                }
+            }, 1);
         }
     }
 

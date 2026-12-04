@@ -179,6 +179,14 @@ public final class DomainDungeonHelper {
                 || sceneId >= 40820 && sceneId <= 40831;
     }
 
+    public static boolean usesRemappedDomainArena(DungeonData dungeon) {
+        if (usesRemappedArtifactArena(dungeon)) return true;
+        if (dungeon == null) return false;
+        var type = dungeon.getSubType();
+        return (type == DungeonSubType.DUNGEON_SUB_TALENT || type == DungeonSubType.DUNGEON_SUB_WEAPON)
+                && resolveClientSceneId(dungeon.getSceneId()) != dungeon.getSceneId();
+    }
+
     public static boolean isDomainScene(Scene scene) {
         DungeonSubType dungeonSubType;
         if (scene == null) {
@@ -307,7 +315,7 @@ public final class DomainDungeonHelper {
             return;
         }
         DungeonManager dungeonManager = scene.getDungeonManager();
-        if (dungeonManager != null && usesRemappedArtifactArena(dungeonManager.getDungeonData())) {
+        if (dungeonManager != null && usesRemappedDomainArena(dungeonManager.getDungeonData())) {
             // The transfer already placed the player at the client arena entrance.
             return;
         }

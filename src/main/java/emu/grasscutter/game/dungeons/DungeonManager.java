@@ -210,7 +210,7 @@ public final class DungeonManager {
     }
 
     private int getCheckpointSceneId() {
-        return DomainDungeonHelper.usesRemappedArtifactArena(dungeonData)
+        return DomainDungeonHelper.usesRemappedDomainArena(dungeonData)
                 ? DomainDungeonHelper.resolveClientSceneId(scene.getId()) : scene.getId();
     }
 

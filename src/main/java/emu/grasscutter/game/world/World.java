@@ -442,7 +442,7 @@ public class World implements Iterable<Player> {
         if (sceneData == null) return false;
         if (dungeonData != null) {
             var startPosition = dungeonData.getStartPosition();
-            if (startPosition == null && DomainDungeonHelper.usesRemappedArtifactArena(dungeonData)) {
+            if (startPosition == null && DomainDungeonHelper.usesRemappedDomainArena(dungeonData)) {
                 return false;
             }
             teleportProps

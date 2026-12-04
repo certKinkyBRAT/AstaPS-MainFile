@@ -96,13 +96,12 @@ final class RecoveredBlossomCamps {
                     List.of(new Anchor(2381.89, 478.58, 4688.20), new Anchor(2383.89, 478.78, 4696.20)),
                     new int[] {315001, 315002, 315005, 315006},
                     new int[] {24060801, 24060101}, new int[] {24061001, 24060101}),
-            // Erinnyes Forest. The two middle anchors were measured while standing on the
-            // surface above their map pins. The map mesh underestimates the heights there.
+            // Erinnyes Forest. The three successor anchors were measured on the playable surface.
             onTerrain(133412176, 176009, new Anchor(3585.502, 462.072, 2932.922),
                     List.of(new Anchor(3582.50, 462.40, 2934.92), new Anchor(3589.50, 462.30, 2932.92)),
                     new int[] {176010, 176011, 176012, 176013},
                     new int[] {20051001, 20051001}, new int[] {20051001, 20051001}),
-            onTerrain(133412177, 177009, new Anchor(3612.201, 483.126, 3011.763),
+            onTerrain(133412177, 177009, new Anchor(3612.2007, 483.12573, 3011.7634),
                     List.of(new Anchor(3615.70, 482.79, 3011.76), new Anchor(3609.20, 484.30, 3013.26)),
                     new int[] {177010, 177011, 177012, 177013},
                     new int[] {20051101, 20051101}, new int[] {20051101, 20051101}),
@@ -113,7 +112,7 @@ final class RecoveredBlossomCamps {
                     new int[] {178010, 178011, 178012, 178013, 178014, 178015, 178016},
                     new int[] {26152102, 26152102, 26152102, 26152102, 26152102},
                     new int[] {26160102, 26160102}),
-            onTerrain(133412179, 179009, new Anchor(3667.30, 504.90, 3088.41),
+            onTerrain(133412179, 179009, new Anchor(3667.607, 502.90576, 3088.6006),
                     List.of(new Anchor(3663.30, 504.80, 3087.41), new Anchor(3671.30, 505.00, 3089.41)),
                     new int[] {179010, 179011, 179012, 179013},
                     new int[] {26160202, 26160202}, new int[] {26160202, 26160202}),

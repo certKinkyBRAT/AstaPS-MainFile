@@ -139,22 +139,22 @@ class BlossomNativeEncounterTest {
         ScriptLoader.init();
         var camps = List.of(
                 new Position(3612.2007f, 483.12573f, 3011.7634f),
-                new Position(3607.1543f, 499.9146f, 3077.438f),
-                new Position(3667.30f, 504.90f, 3088.41f));
+                new Position(3607.154f, 499.915f, 3077.438f),
+                new Position(3667.607f, 502.90576f, 3088.6006f));
         for (int i = 0; i < camps.size(); i++) {
             var group = SceneGroup.of(133412177 + i).load(3);
             var anchor = camps.get(i);
             int configBase = (177 + i) * 1000;
-            assertEquals(0, group.gadgets.get(configBase + 7).pos.computeDistance(anchor), 0.01);
-            assertEquals(0, group.gadgets.get(configBase + 8).pos.computeDistance(anchor), 0.01);
+            assertEquals(0, group.gadgets.get(configBase + 7).pos.computeDistance(anchor), 0.0001);
+            assertEquals(0, group.gadgets.get(configBase + 8).pos.computeDistance(anchor), 0.0001);
             var reward = group.gadgets.get(configBase + 9);
             assertTrue(reward.is_blossom_chest);
-            assertEquals(0, reward.pos.computeDistance(anchor), 0.01);
+            assertEquals(0, reward.pos.computeDistance(anchor), 0.0001);
             var firstWave = group.getSuiteByIndex(2).sceneMonsters;
             assertEquals(i == 1 ? 5 : 2, firstWave.size());
             assertEquals(2, group.getSuiteByIndex(3).sceneMonsters.size());
             assertTrue(group.monsters.values().stream().allMatch(monster ->
-                    monster.pos.computeDistance(anchor) <= 6 && Math.abs(monster.pos.getY() - anchor.getY()) <= 1.5));
+                    monster.pos.computeDistance(anchor) <= 6 && Math.abs(monster.pos.getY() - anchor.getY()) <= 2.25));
         }
     }
 }

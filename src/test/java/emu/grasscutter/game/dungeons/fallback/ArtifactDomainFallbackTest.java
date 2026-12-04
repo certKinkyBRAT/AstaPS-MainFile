@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import emu.grasscutter.ServerResourceFixture;
 import emu.grasscutter.data.GameData;
+import emu.grasscutter.data.binout.ScenePointEntry;
+import emu.grasscutter.data.common.PointData;
 import emu.grasscutter.data.excels.GadgetData;
 import emu.grasscutter.data.excels.dungeon.DungeonData;
 import emu.grasscutter.data.excels.monster.MonsterData;
@@ -42,6 +44,14 @@ final class ArtifactDomainFallbackTest {
     }
 
     @Test
+    void fontaineUsesThePetrifiedTreePlatformBehindTheArena() {
+        var position = ArtifactDomainFallback.rewardPosition(40783);
+        assertEquals(0, position.getX());
+        assertEquals(8.780f, position.getY());
+        assertEquals(-46.300f, position.getZ());
+    }
+
+    @Test
     void aMissingNatlanGroupStillProvidesOneStartKeyAndSpawnsTheChallenge() {
         int sceneId = 40799;
         int combatGroupId = 240799001;
@@ -61,6 +71,11 @@ final class ArtifactDomainFallbackTest {
         var oldTree = gadgets.put(70340014, JsonUtils.decode("{id:70340014,type:'RewardStatue'}", GadgetData.class));
         var oldMonster = monsters.put(24010101, JsonUtils.decode(
                 "{id:24010101,hpBase:100,affix:[],propGrowCurves:[]}", MonsterData.class));
+        var points = GameData.getScenePointEntryMap();
+        int exitKey = (sceneId << 16) + 1;
+        var exit = JsonUtils.decode("{id:1,$type:'DungeonQuitPoint',pos:{x:500,y:52.744,z:445.922}}",
+                PointData.class);
+        var oldExit = points.put(exitKey, new ScenePointEntry(sceneId, exit));
         var world = TestWorld.create(new TestWorld.TestPlayer());
         var scene = new TestWorld.TestScene(world, sceneId, SceneType.SCENE_DUNGEON);
         scene.setDungeonManager(new DungeonManager(scene, dungeonData));
@@ -72,6 +87,8 @@ final class ArtifactDomainFallbackTest {
             assertTrue(assertInstanceOf(GadgetWorktop.class, key.getContent()).getWorktopOptions().contains(7));
             assertEquals(500, key.getPosition().getX());
             assertEquals(500, key.getPosition().getZ());
+            assertEquals(49.644f, tree.getPosition().getY(), 0.001f);
+            assertEquals(455.922f, tree.getPosition().getZ(), 0.001f);
             assertFalse(tree.isInteractEnabled());
             assertTrue(MissingDomainFallbackManager.handleSelectWorktopOption(scene, key, 7));
             assertTrue(scene.getChallenge().inProgress());
@@ -92,6 +109,8 @@ final class ArtifactDomainFallbackTest {
             else gadgets.put(70340014, oldTree);
             if (oldMonster == null) monsters.remove(24010101);
             else monsters.put(24010101, oldMonster);
+            if (oldExit == null) points.remove(exitKey);
+            else points.put(exitKey, oldExit);
             GameData.setConfigGlobalCombat(oldCombat);
         }
     }

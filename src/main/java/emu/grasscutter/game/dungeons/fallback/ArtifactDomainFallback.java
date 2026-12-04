@@ -22,6 +22,7 @@ final class ArtifactDomainFallback {
     private static final int REWARD_STATUE_GADGET_ID = 70340014;
     private static final int CUBIC_REWARD_STATUE_GADGET_ID = 70340012;
     private static final int REWARD_STATUE_CONFIG_ID = 4001;
+    private static final int DUNGEON_QUIT_POINT_ID = 1;
 
     private ArtifactDomainFallback() {}
 
@@ -70,7 +71,7 @@ final class ArtifactDomainFallback {
         rewardGroup.block_id = group.block_id;
         int statueId = arenaId == 40506 ? CUBIC_REWARD_STATUE_GADGET_ID : REWARD_STATUE_GADGET_ID;
         var tree = createGadget(scene, rewardGroup, REWARD_STATUE_CONFIG_ID,
-                statueId, rewardPosition(arenaId, keyPosition));
+                statueId, rewardPosition(arenaId));
         if (key == null || !(key.getContent() instanceof GadgetWorktop worktop) || tree == null) {
             Grasscutter.getLogger().warn("Missing challenge gadgets for artifact dungeon {}", dungeon.getId());
             return false;
@@ -104,16 +105,27 @@ final class ArtifactDomainFallback {
         return new Position(0, entrance.getY(), 0);
     }
 
-    private static Position rewardPosition(int arenaId, Position key) {
-        // These positions put the statue on the combat floor or, for reused arenas,
-        // at the statue location already defined by the reference arena's scripts.
+    static Position rewardPosition(int arenaId) {
         if (arenaId == 40506) {
             return new Position(0.270f, 0.130f, -69.680f);
         }
-        if (arenaId >= 40754 && arenaId <= 40757) {
-            return new Position(0, 8.780f, -46.300f);
+        if (arenaId >= 40792 && arenaId <= 40799) {
+            var exit = GameData.getScenePointEntryById(arenaId, DUNGEON_QUIT_POINT_ID);
+            if (exit != null && "DungeonQuitPoint".equals(exit.getPointData().getType())) {
+                var position = exit.getPointData().getPos();
+                if (position != null) {
+                    // Reference domains 40707 and 40813 place the statue about 10 m
+                    // before the exit portal and 3.1 m below its center.
+                    return new Position(position.getX(), position.getY() - 3.1f, position.getZ() + 10);
+                }
+            }
+            // Use the corresponding tier's layout when the scene-point file is missing.
+            return arenaId <= 40795
+                    ? new Position(500, 69.09f, 453.73f)
+                    : new Position(500, 49.65f, 455.97f);
         }
-        return new Position(key.getX(), key.getY(), key.getZ() - 15);
+        // Fontaine shares its rear platform layout with reference scenes 40754–40757.
+        return new Position(0, 8.780f, -46.300f);
     }
 
     private static int[] monsterPool(DungeonData dungeon) {

@@ -1,0 +1,107 @@
+package emu.grasscutter.game.dungeons.fallback;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import emu.grasscutter.ServerResourceFixture;
+import emu.grasscutter.data.GameData;
+import emu.grasscutter.data.excels.GadgetData;
+import emu.grasscutter.data.excels.dungeon.DungeonData;
+import emu.grasscutter.data.excels.monster.MonsterData;
+import emu.grasscutter.game.dungeons.DomainDungeonHelper;
+import emu.grasscutter.game.dungeons.DungeonManager;
+import emu.grasscutter.game.dungeons.enums.DungeonSubType;
+import emu.grasscutter.game.entity.EntityGadget;
+import emu.grasscutter.game.entity.EntityMonster;
+import emu.grasscutter.game.entity.gadget.GadgetWorktop;
+import emu.grasscutter.game.props.SceneType;
+import emu.grasscutter.game.world.Position;
+import emu.grasscutter.game.world.TestWorld;
+import emu.grasscutter.scripts.ScriptLoader;
+import emu.grasscutter.utils.JsonUtils;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+
+@ExtendWith(ServerResourceFixture.class)
+final class ArtifactDomainFallbackTest {
+    @BeforeAll
+    static void initializeLua() throws Exception {
+        ScriptLoader.init();
+    }
+
+    @Test
+    void usesTheAdvertisedArenaForNodKraiAndSnezhnayaArtifacts() {
+        for (int tier = 0; tier < 4; tier++) {
+            assertArena(40810 + tier, 40506);
+            assertArena(40820 + tier, 40754 + tier);
+            assertArena(40828 + tier, 40754 + tier);
+            assertFalse(DomainDungeonHelper.usesRemappedArtifactArena(dungeon(40792 + tier)));
+        }
+        assertFalse(DomainDungeonHelper.usesRemappedArtifactArena(
+                JsonUtils.decode("{sceneId:40828,subType:'DUNGEON_SUB_WEAPON'}", DungeonData.class)));
+    }
+
+    @Test
+    void aMissingNatlanGroupStillProvidesOneStartKeyAndSpawnsTheChallenge() {
+        int sceneId = 40799;
+        int combatGroupId = 240799001;
+        int rewardGroupId = 240799004;
+        int keyConfigId = 9001;
+        var dungeonData = new DungeonData() {
+            @Override public int getId() { return 5025; }
+            @Override public int getSceneId() { return sceneId; }
+            @Override public DungeonSubType getSubType() { return DungeonSubType.DUNGEON_SUB_RELIQUARY; }
+            @Override public Position getStartPosition() { return new Position(500, 50.113f, 510); }
+            @Override public int getShowLevel() { return 90; }
+        };
+        var gadgets = GameData.getGadgetDataMap();
+        var monsters = GameData.getMonsterDataMap();
+        var oldCombat = GameData.getConfigGlobalCombat();
+        var oldKey = gadgets.put(70360010, JsonUtils.decode("{id:70360010,type:'Worktop'}", GadgetData.class));
+        var oldTree = gadgets.put(70340014, JsonUtils.decode("{id:70340014,type:'RewardStatue'}", GadgetData.class));
+        var oldMonster = monsters.put(24010101, JsonUtils.decode(
+                "{id:24010101,hpBase:100,affix:[],propGrowCurves:[]}", MonsterData.class));
+        var world = TestWorld.create(new TestWorld.TestPlayer());
+        var scene = new TestWorld.TestScene(world, sceneId, SceneType.SCENE_DUNGEON);
+        scene.setDungeonManager(new DungeonManager(scene, dungeonData));
+        try {
+            assertTrue(ArtifactDomainFallback.prepare(
+                    scene, dungeonData, combatGroupId, rewardGroupId, keyConfigId, 7, new int[][] {{1001}}));
+            var key = assertInstanceOf(EntityGadget.class, scene.getEntityByConfigId(keyConfigId, combatGroupId));
+            var tree = assertInstanceOf(EntityGadget.class, scene.getEntityByConfigId(4001, rewardGroupId));
+            assertTrue(assertInstanceOf(GadgetWorktop.class, key.getContent()).getWorktopOptions().contains(7));
+            assertEquals(500, key.getPosition().getX());
+            assertEquals(500, key.getPosition().getZ());
+            assertFalse(tree.isInteractEnabled());
+            assertTrue(MissingDomainFallbackManager.handleSelectWorktopOption(scene, key, 7));
+            assertTrue(scene.getChallenge().inProgress());
+            assertEquals(1, scene.getChallenge().getGoal());
+            assertNull(scene.getEntityById(key.getId()));
+            var monster = assertInstanceOf(EntityMonster.class, scene.getEntityByConfigId(1001, combatGroupId));
+            assertEquals(90, monster.getLevel());
+            assertTrue(MissingDomainFallbackManager.handleSelectWorktopOption(scene, key, 7));
+            assertSame(monster, scene.getEntityByConfigId(1001, combatGroupId));
+            scene.getChallenge().onMonsterDeath(monster);
+            assertTrue(scene.getChallenge().isSuccess());
+            assertTrue(tree.isInteractEnabled());
+            assertEquals(401, tree.getState());
+        } finally {
+            if (oldKey == null) gadgets.remove(70360010);
+            else gadgets.put(70360010, oldKey);
+            if (oldTree == null) gadgets.remove(70340014);
+            else gadgets.put(70340014, oldTree);
+            if (oldMonster == null) monsters.remove(24010101);
+            else monsters.put(24010101, oldMonster);
+            GameData.setConfigGlobalCombat(oldCombat);
+        }
+    }
+
+    private static void assertArena(int dungeonScene, int clientScene) {
+        assertTrue(DomainDungeonHelper.usesRemappedArtifactArena(dungeon(dungeonScene)));
+        assertEquals(clientScene, DomainDungeonHelper.resolveClientSceneId(dungeonScene));
+    }
+
+    private static DungeonData dungeon(int sceneId) {
+        return JsonUtils.decode("{sceneId:%d,subType:'DUNGEON_SUB_RELIQUARY'}".formatted(sceneId), DungeonData.class);
+    }
+}

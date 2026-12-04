@@ -1,0 +1,139 @@
+package emu.grasscutter.game.dungeons.fallback;
+
+import emu.grasscutter.Grasscutter;
+import emu.grasscutter.data.GameData;
+import emu.grasscutter.data.excels.dungeon.DungeonData;
+import emu.grasscutter.game.dungeons.DomainDungeonHelper;
+import emu.grasscutter.game.dungeons.enums.DungeonSubType;
+import emu.grasscutter.game.entity.EntityGadget;
+import emu.grasscutter.game.entity.gadget.GadgetWorktop;
+import emu.grasscutter.game.world.Position;
+import emu.grasscutter.game.world.Scene;
+import emu.grasscutter.scripts.data.SceneGadget;
+import emu.grasscutter.scripts.data.SceneGroup;
+import emu.grasscutter.scripts.data.SceneMonster;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+
+/** Supplies combat for artifact scenes that ship an arena but no usable group scripts. */
+final class ArtifactDomainFallback {
+    private static final int STARTER_GADGET_ID = 70360010;
+    private static final int REWARD_STATUE_GADGET_ID = 70340014;
+    private static final int CUBIC_REWARD_STATUE_GADGET_ID = 70340012;
+    private static final int REWARD_STATUE_CONFIG_ID = 4001;
+
+    private ArtifactDomainFallback() {}
+
+    static boolean supports(DungeonData dungeon) {
+        return dungeon.getSubType() == DungeonSubType.DUNGEON_SUB_RELIQUARY
+                && (dungeon.getSceneId() >= 40780 && dungeon.getSceneId() <= 40799
+                        || DomainDungeonHelper.usesRemappedArtifactArena(dungeon));
+    }
+
+    static boolean prepare(
+            Scene scene, DungeonData dungeon, int combatGroupId, int rewardGroupId,
+            int keyConfigId, int startOption, int[][] waves) {
+        Position entrance = dungeon.getStartPosition();
+        int[] monsters = Arrays.stream(monsterPool(dungeon))
+                .filter(GameData.getMonsterDataMap()::containsKey)
+                .toArray();
+        if (entrance == null || monsters.length == 0) {
+            Grasscutter.getLogger().warn("Missing arena or monsters for artifact dungeon {}", dungeon.getId());
+            return false;
+        }
+        int arenaId = DomainDungeonHelper.resolveClientSceneId(dungeon.getSceneId());
+        Position keyPosition = keyPosition(arenaId, entrance);
+        SceneGroup group = SceneGroup.of(combatGroupId);
+        group.block_id = scene.getId();
+        group.monsters = new HashMap<>();
+        int monsterIndex = 0;
+        for (int[] wave : waves) {
+            for (int slot = 0; slot < wave.length; slot++) {
+                var monster = new SceneMonster();
+                monster.config_id = wave[slot];
+                monster.monster_id = monsters[monsterIndex++ % monsters.length];
+                monster.pos = new Position(
+                        keyPosition.getX() + (slot - (wave.length - 1) / 2f) * 4,
+                        keyPosition.getY() + 0.3f,
+                        keyPosition.getZ() - 6);
+                monster.rot = new Position();
+                monster.level = dungeon.getShowLevel();
+                monster.affix = List.of();
+                monster.group = group;
+                group.monsters.put(monster.config_id, monster);
+            }
+        }
+
+        var key = createGadget(scene, group, keyConfigId, STARTER_GADGET_ID, keyPosition);
+        var rewardGroup = SceneGroup.of(rewardGroupId);
+        rewardGroup.block_id = group.block_id;
+        int statueId = arenaId == 40506 ? CUBIC_REWARD_STATUE_GADGET_ID : REWARD_STATUE_GADGET_ID;
+        var tree = createGadget(scene, rewardGroup, REWARD_STATUE_CONFIG_ID,
+                statueId, rewardPosition(arenaId, keyPosition));
+        if (key == null || !(key.getContent() instanceof GadgetWorktop worktop) || tree == null) {
+            Grasscutter.getLogger().warn("Missing challenge gadgets for artifact dungeon {}", dungeon.getId());
+            return false;
+        }
+        worktop.addWorktopOptions(new int[] {startOption});
+        tree.setInteractEnabled(false);
+        scene.addEntity(tree);
+        scene.addEntity(key);
+        Grasscutter.getLogger().info("Prepared fallback artifact dungeon {} in arena {}", dungeon.getId(), arenaId);
+        return true;
+    }
+
+    private static EntityGadget createGadget(
+            Scene scene, SceneGroup group, int configId, int gadgetId, Position position) {
+        var gadget = new SceneGadget();
+        gadget.config_id = configId;
+        gadget.gadget_id = gadgetId;
+        gadget.pos = position;
+        gadget.rot = new Position();
+        gadget.level = 1;
+        gadget.group = group;
+        return scene.getScriptManager().createGadget(group.id, group.block_id, gadget);
+    }
+
+    private static Position keyPosition(int arenaId, Position entrance) {
+        // The Natlan layouts center the combat floor at (500, 500) in X/Z.
+        if (arenaId >= 40792 && arenaId <= 40799) {
+            return new Position(500, entrance.getY(), 500);
+        }
+        // The reused arenas and Fontaine use a combat floor centered at (0, 0).
+        return new Position(0, entrance.getY(), 0);
+    }
+
+    private static Position rewardPosition(int arenaId, Position key) {
+        // These positions put the statue on the combat floor or, for reused arenas,
+        // at the statue location already defined by the reference arena's scripts.
+        if (arenaId == 40506) {
+            return new Position(0.270f, 0.130f, -69.680f);
+        }
+        if (arenaId >= 40754 && arenaId <= 40757) {
+            return new Position(0, 8.780f, -46.300f);
+        }
+        return new Position(key.getX(), key.getY(), key.getZ() - 15);
+    }
+
+    private static int[] monsterPool(DungeonData dungeon) {
+        int[] preview = dungeon.getPreviewMonsterList();
+        if (preview != null && preview.length > 0) {
+            return preview;
+        }
+        int sceneId = dungeon.getSceneId();
+        if (sceneId <= 40795) {
+            return new int[] {26270101, 26270201, 26270301};
+        }
+        if (sceneId <= 40799) {
+            return new int[] {24010101, 24060101, 24061201};
+        }
+        if (sceneId <= 40813) {
+            return new int[] {24060101, 24061201, 24080101};
+        }
+        if (sceneId <= 40823) {
+            return new int[] {22130101, 22130201, 23079101};
+        }
+        return new int[] {23079101, 23079201, 22080101};
+    }
+}

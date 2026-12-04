@@ -16,6 +16,7 @@ import emu.grasscutter.game.ability.ArlecchinoBoLUtil;
 import emu.grasscutter.game.ability.ArlecchinoBurstBoL;
 import emu.grasscutter.game.ability.PartyReviveHelper;
 import emu.grasscutter.game.avatar.Avatar;
+import emu.grasscutter.game.dungeons.DomainDungeonHelper;
 import emu.grasscutter.game.dungeons.DungeonManager;
 import emu.grasscutter.game.dungeons.DungeonSettleListener;
 import emu.grasscutter.game.dungeons.challenge.WorldChallenge;
@@ -961,12 +962,22 @@ public class Scene {
     }
 
     public Position getDefaultLocation(Player player) {
+        var data = dungeonManager != null ? dungeonManager.getDungeonData() : null;
+        if (DomainDungeonHelper.usesRemappedArtifactArena(data)) {
+            var entry = data.getStartPosition();
+            return entry != null ? entry : player.getPosition();
+        }
         var config = getScriptManager().getConfig();
         val defaultPosition = config != null ? config.resolveBornPos() : null;
         return defaultPosition != null ? defaultPosition : player.getPosition();
     }
 
     public Position getDefaultRotation(Player player) {
+        var data = dungeonManager != null ? dungeonManager.getDungeonData() : null;
+        if (DomainDungeonHelper.usesRemappedArtifactArena(data)) {
+            var entry = data.getStartRotation();
+            return entry != null ? entry : player.getRotation();
+        }
         var config = this.getScriptManager().getConfig();
         var defaultRotation = config != null ? config.resolveBornRot() : null;
         return defaultRotation != null ? defaultRotation : player.getRotation();

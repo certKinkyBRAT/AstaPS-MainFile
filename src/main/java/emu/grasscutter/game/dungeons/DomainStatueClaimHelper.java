@@ -60,21 +60,12 @@ public final class DomainStatueClaimHelper {
     private DomainStatueClaimHelper() {}
 
     public static boolean shouldOpenUiOnly(GadgetInteractReq req) {
-        if (req == null) {
+        // The client can include a default resin type when it first opens the menu.
+        // A start packet never confirms that the player selected that payment.
+        if (req == null || req.getOpTypeValue() == InterOpType.InterOpType_INTER_OP_START_VALUE) {
             return true;
         }
-        int cost = safeCostValue(req);
-        if (cost == COST_NORMAL || cost == COST_CONDENSE || cost == COST_MATERIAL
-                || cost == COST_FRAGILE || cost == COST_HCOIN) {
-            return false;
-        }
-        try {
-            if (req.getOpType() == InterOpType.InterOpType_INTER_OP_START) {
-                return true;
-            }
-        } catch (Throwable ignored) {
-        }
-        return cost == COST_NONE && !hasClaimHints(req);
+        return safeCostValue(req) == COST_NONE && !hasClaimHints(req);
     }
 
     public static ClaimMode resolve(GadgetInteractReq req) {

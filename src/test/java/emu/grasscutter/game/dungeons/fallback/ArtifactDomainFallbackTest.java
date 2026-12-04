@@ -14,6 +14,7 @@ import emu.grasscutter.game.dungeons.DungeonManager;
 import emu.grasscutter.game.dungeons.enums.DungeonSubType;
 import emu.grasscutter.game.entity.EntityGadget;
 import emu.grasscutter.game.entity.EntityMonster;
+import emu.grasscutter.game.entity.gadget.GadgetRewardStatue;
 import emu.grasscutter.game.entity.gadget.GadgetWorktop;
 import emu.grasscutter.game.props.SceneType;
 import emu.grasscutter.game.world.Position;
@@ -23,6 +24,8 @@ import emu.grasscutter.utils.JsonUtils;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 @ExtendWith(ServerResourceFixture.class)
 final class ArtifactDomainFallbackTest {
@@ -77,62 +80,87 @@ final class ArtifactDomainFallbackTest {
         return ArtifactDomainFallback.monsterOrder(dungeon);
     }
 
-    @Test
-    void aMissingNatlanGroupStillProvidesOneStartKeyAndSpawnsTheChallenge() {
-        int sceneId = 40799;
-        int combatGroupId = 240799001;
-        int rewardGroupId = 240799004;
+    @ParameterizedTest
+    @CsvSource({"40795,5021,70340012,72.208,443.705,3", "40799,5025,70340014,52.744,445.922,1"})
+    void aMissingNatlanGroupProvidesTheStartKeyAndActivatesTheReward(
+            int sceneId, int dungeonId, int treeId, float exitY, float exitZ, int monsterCount) {
+        int combatGroupId = (200000 + sceneId) * 1000 + 1;
+        int rewardGroupId = combatGroupId + 3;
         int keyConfigId = 9001;
         var dungeonData = new DungeonData() {
-            @Override public int getId() { return 5025; }
+            @Override public int getId() { return dungeonId; }
             @Override public int getSceneId() { return sceneId; }
             @Override public DungeonSubType getSubType() { return DungeonSubType.DUNGEON_SUB_RELIQUARY; }
             @Override public Position getStartPosition() { return new Position(500, 50.113f, 510); }
             @Override public int getShowLevel() { return 90; }
+            @Override public int[] getPreviewMonsterList() { return new int[] {24010101}; }
         };
         var gadgets = GameData.getGadgetDataMap();
         var monsters = GameData.getMonsterDataMap();
         var oldCombat = GameData.getConfigGlobalCombat();
         var oldKey = gadgets.put(70360010, JsonUtils.decode("{id:70360010,type:'Worktop'}", GadgetData.class));
-        var oldTree = gadgets.put(70340014, JsonUtils.decode("{id:70340014,type:'RewardStatue'}", GadgetData.class));
+        var oldTree = gadgets.put(treeId, JsonUtils.decode("{id:%d,type:'RewardStatue'}".formatted(treeId),
+                GadgetData.class));
+        var oldRewardPoint = gadgets.put(70350008,
+                JsonUtils.decode("{id:70350008,type:'RewardPoint'}", GadgetData.class));
         var oldMonster = monsters.put(24010101, JsonUtils.decode(
                 "{id:24010101,hpBase:100,affix:[],propGrowCurves:[]}", MonsterData.class));
         var points = GameData.getScenePointEntryMap();
         int exitKey = (sceneId << 16) + 1;
-        var exit = JsonUtils.decode("{id:1,$type:'DungeonQuitPoint',pos:{x:500,y:52.744,z:445.922}}",
-                PointData.class);
+        var exit = JsonUtils.decode("{id:1,$type:'DungeonQuitPoint',pos:{x:500,y:%s,z:%s}}"
+                .formatted(exitY, exitZ), PointData.class);
         var oldExit = points.put(exitKey, new ScenePointEntry(sceneId, exit));
         var world = TestWorld.create(new TestWorld.TestPlayer());
         var scene = new TestWorld.TestScene(world, sceneId, SceneType.SCENE_DUNGEON);
         scene.setDungeonManager(new DungeonManager(scene, dungeonData));
         try {
+            int[] wave = java.util.stream.IntStream.range(1001, 1001 + monsterCount).toArray();
             assertTrue(ArtifactDomainFallback.prepare(
-                    scene, dungeonData, combatGroupId, rewardGroupId, keyConfigId, 7, new int[][] {{1001}}));
+                    scene, dungeonData, combatGroupId, rewardGroupId, keyConfigId, 7, new int[][] {wave}));
             var key = assertInstanceOf(EntityGadget.class, scene.getEntityByConfigId(keyConfigId, combatGroupId));
             var tree = assertInstanceOf(EntityGadget.class, scene.getEntityByConfigId(4001, rewardGroupId));
             assertTrue(assertInstanceOf(GadgetWorktop.class, key.getContent()).getWorktopOptions().contains(7));
             assertEquals(500, key.getPosition().getX());
             assertEquals(500, key.getPosition().getZ());
-            assertEquals(49.644f, tree.getPosition().getY(), 0.001f);
-            assertEquals(455.922f, tree.getPosition().getZ(), 0.001f);
+            assertEquals(exitY - 3.1f, tree.getPosition().getY(), 0.001f);
+            assertEquals(exitZ + 10, tree.getPosition().getZ(), 0.001f);
+            var rewardPoint = (EntityGadget) scene.getEntityByConfigId(4002, rewardGroupId);
+            if (sceneId == 40795) {
+                assertNotNull(rewardPoint);
+                assertEquals(tree.getPosition().getZ() + 4.65f, rewardPoint.getPosition().getZ(), 0.001f);
+                assertEquals(tree.getPosition().getY() + 2.7f, rewardPoint.getPosition().getY(), 0.001f);
+                assertFalse(rewardPoint.isInteractEnabled());
+            } else {
+                assertNull(rewardPoint);
+            }
             assertFalse(tree.isInteractEnabled());
             assertTrue(MissingDomainFallbackManager.handleSelectWorktopOption(scene, key, 7));
             assertTrue(scene.getChallenge().inProgress());
-            assertEquals(1, scene.getChallenge().getGoal());
+            assertEquals(monsterCount, scene.getChallenge().getGoal());
             assertNull(scene.getEntityById(key.getId()));
             var monster = assertInstanceOf(EntityMonster.class, scene.getEntityByConfigId(1001, combatGroupId));
             assertEquals(90, monster.getLevel());
             assertTrue(MissingDomainFallbackManager.handleSelectWorktopOption(scene, key, 7));
             assertSame(monster, scene.getEntityByConfigId(1001, combatGroupId));
-            scene.getChallenge().onMonsterDeath(monster);
+            for (int configId : wave) {
+                scene.getChallenge().onMonsterDeath(
+                        assertInstanceOf(EntityMonster.class, scene.getEntityByConfigId(configId, combatGroupId)));
+            }
             assertTrue(scene.getChallenge().isSuccess());
             assertTrue(tree.isInteractEnabled());
             assertEquals(401, tree.getState());
+            if (rewardPoint != null) {
+                assertTrue(rewardPoint.isInteractEnabled());
+                assertInstanceOf(GadgetRewardStatue.class, rewardPoint.getContent());
+                assertEquals(401, rewardPoint.getState());
+            }
         } finally {
             if (oldKey == null) gadgets.remove(70360010);
             else gadgets.put(70360010, oldKey);
-            if (oldTree == null) gadgets.remove(70340014);
-            else gadgets.put(70340014, oldTree);
+            if (oldTree == null) gadgets.remove(treeId);
+            else gadgets.put(treeId, oldTree);
+            if (oldRewardPoint == null) gadgets.remove(70350008);
+            else gadgets.put(70350008, oldRewardPoint);
             if (oldMonster == null) monsters.remove(24010101);
             else monsters.put(24010101, oldMonster);
             if (oldExit == null) points.remove(exitKey);

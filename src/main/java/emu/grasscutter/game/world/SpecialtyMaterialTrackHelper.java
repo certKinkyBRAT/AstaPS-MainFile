@@ -8,6 +8,7 @@ import emu.grasscutter.game.props.SceneType;
 import emu.grasscutter.utils.FileUtils;
 import emu.grasscutter.game.managers.mapmark.MapMark;
 import emu.grasscutter.game.managers.mapmark.MapMarksManager;
+import emu.grasscutter.game.managers.mapmark.MapMarksManager.SpecialtyTracking;
 import emu.grasscutter.game.player.Player;
 import emu.grasscutter.net.packet.BasePacket;
 import emu.grasscutter.net.packet.PacketOpcodes;
@@ -33,19 +34,18 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
 /** Adds collection markers from authored overworld spawns and supplemental server data. */
 public final class SpecialtyMaterialTrackHelper {
+    private static final int ROMARITIME_FLOWER = 101233;
     private static final String MATERIALS_FILE = "specialty_materials_points.json";
     private static final Pattern SCRIPT_SPAWN = Pattern.compile(
             "^\\s*\\{\\s*config_id\\s*=\\s*(\\d+),\\s*(gadget|monster)_id\\s*=\\s*(\\d+),\\s*"
                     + "pos\\s*=\\s*\\{\\s*x\\s*=\\s*([+-]?[\\d.eE+-]+),\\s*"
                     + "y\\s*=\\s*([+-]?[\\d.eE+-]+),\\s*z\\s*=\\s*([+-]?[\\d.eE+-]+)\\s*}");
     private static final Pattern POINT_TYPE = Pattern.compile("\\bpoint_type\\s*=\\s*(\\d+)");
-    private record InventoryTrack(int itemId, String source) {}
-    private static final Map<Player, InventoryTrack> PENDING_INVENTORY_TRACKS = new ConcurrentHashMap<>();
 
     private static final class BackgroundIndex {
         private static final CompletableFuture<Void> READY =
@@ -75,7 +75,7 @@ public final class SpecialtyMaterialTrackHelper {
     private static final String LEGACY_PREFIX = "mat:";
     private static volatile Map<Integer, List<CollectionPoint>> byItemId;
 
-    private record CollectionPoint(int sceneId, int groupId, int configId, Position position) {
+    record CollectionPoint(int sceneId, int groupId, int configId, Position position) {
         PointLocation location() {
             return new PointLocation(sceneId, Math.round(position.getX()),
                     Math.round(position.getY()), Math.round(position.getZ()));
@@ -97,36 +97,64 @@ public final class SpecialtyMaterialTrackHelper {
     }
 
     public static void trackFromInventory(Player player, int itemId, String source) {
-        var request = new InventoryTrack(itemId, source);
-        PENDING_INVENTORY_TRACKS.put(player, request);
-        BackgroundIndex.READY.whenComplete((ignored, error) -> {
-            if (error != null) {
-                PENDING_INVENTORY_TRACKS.remove(player, request);
-                Grasscutter.getLogger().warn("Could not index collection points", error);
-                return;
+        var request = new SpecialtyTracking(itemId, source, player.getWorld());
+        player.getMapMarksManager().setSpecialtyTracking(request);
+        BackgroundIndex.READY.thenRun(() -> queueCollectionRefresh(player, request));
+    }
+
+    static void onCollected(Scene scene, int groupId, int configId, int itemId) {
+        var index = byItemId;
+        var world = scene.getWorld();
+        if (index == null || world == null || itemId <= 0) return;
+        boolean mapped = index.getOrDefault(itemId, List.of()).stream()
+                .anyMatch(point -> point.sceneId() == scene.getId() && point.groupId() == groupId
+                        && point.configId() == configId);
+        if (!mapped) return;
+
+        for (var player : List.copyOf(world.getPlayers())) {
+            var tracking = player.getMapMarksManager().getSpecialtyTracking();
+            if (tracking != null && tracking.itemId() == itemId && tracking.world() == world) {
+                queueCollectionRefresh(player, tracking);
             }
-            player.getServer().getScheduler().scheduleTask(() -> {
-                if (PENDING_INVENTORY_TRACKS.remove(player, request) && player.getSession().isActive()) {
-                    sendCollectionCircles(player, request);
-                }
-            });
+        }
+    }
+
+    private static void queueCollectionRefresh(Player player, SpecialtyTracking request) {
+        var server = player.getServer();
+        if (server == null) return;
+        server.getScheduler().scheduleTask(() -> {
+            if (player.getMapMarksManager().getSpecialtyTracking() == request
+                    && player.getWorld() == request.world() && player.getSession().isActive()) {
+                sendCollectionCircles(player, request);
+            }
         });
     }
 
-    private static void sendCollectionCircles(Player player, InventoryTrack request) {
-        var response = TrackGatherMaterialRsp.newBuilder()
-                .setMaterialId(request.itemId())
-                .setSource(request.source());
-        int circleId = 0;
-        for (var point : byItemId.getOrDefault(request.itemId(), List.of())) {
-            if (!point.isAvailable(player)) continue;
-            response.addCircles(collectionCircle(++circleId, point.sceneId(), point.position()));
-        }
+    private static void sendCollectionCircles(Player player, SpecialtyTracking request) {
+        var response = collectionResponse(request.itemId(), request.source(),
+                byItemId.getOrDefault(request.itemId(), List.of()), point -> point.isAvailable(player));
         var packet = new BasePacket(PacketOpcodes.TrackGatherMaterialRsp);
-        packet.setData(response.build());
+        packet.setData(response);
         player.sendPacket(packet);
-        Grasscutter.getLogger().info("Go Collect material {} returned {} collection circles",
-                request.itemId(), circleId);
+        Grasscutter.getLogger().debug("Go Collect material {} returned {} collection circles",
+                request.itemId(), response.getCirclesCount());
+    }
+
+    static TrackGatherMaterialRsp collectionResponse(int itemId, String source,
+            List<CollectionPoint> points, Predicate<CollectionPoint> isAvailable) {
+        var response = TrackGatherMaterialRsp.newBuilder().setMaterialId(itemId).setSource(source);
+        for (int i = 0; i < points.size(); i++) {
+            var point = points.get(i);
+            if (isAvailable.test(point)) {
+                response.addCircles(collectionCircle(i + 1, point.sceneId(), point.position()));
+            }
+        }
+        return response.build();
+    }
+
+    static boolean includeSupplementalPoint(int itemId) {
+        // The old Fontaine overlay duplicates authored Romaritime spawns and includes approximate locations.
+        return itemId != ROMARITIME_FLOWER;
     }
 
     static TrackGatherMaterialRsp.Circle collectionCircle(int id, int sceneId, Position position) {
@@ -188,6 +216,7 @@ public final class SpecialtyMaterialTrackHelper {
                         JsonObject o = arr.get(i).getAsJsonObject();
                         if (!o.has("itemId")) continue;
                         int itemId = o.get("itemId").getAsInt();
+                        if (!includeSupplementalPoint(itemId)) continue;
                         float x = o.get("x").getAsFloat();
                         float y = o.has("y") ? o.get("y").getAsFloat() : 0f;
                         float z = o.get("z").getAsFloat();
@@ -206,7 +235,7 @@ public final class SpecialtyMaterialTrackHelper {
                     int itemId = entry.getGatherItemId() > 0 ? entry.getGatherItemId()
                             : GatherInteractHelper.resolveGatherItemId(0, entry.getGadgetId());
                     if (itemId == 0) itemId = OpenWorldSpawnHelper.specialtyAnimalItemId(entry.getMonsterId());
-                    if (!OpenWorldSpawnHelper.isLocalSpecialty(itemId)) continue;
+                    if (!OpenWorldSpawnHelper.isLocalSpecialty(itemId) || !includeSupplementalPoint(itemId)) continue;
                     var group = entry.getGroup();
                     map.computeIfAbsent(itemId, ignored -> new ArrayList<>()).add(
                             new CollectionPoint(group.getSceneId(), group.getGroupId(),
@@ -217,7 +246,11 @@ public final class SpecialtyMaterialTrackHelper {
             map.replaceAll((ignored, points) -> {
                 var unique = new LinkedHashMap<PointLocation, CollectionPoint>();
                 points.forEach(point -> unique.putIfAbsent(point.location(), point));
-                return List.copyOf(unique.values());
+                return unique.values().stream()
+                        .sorted(Comparator.comparingInt(CollectionPoint::sceneId)
+                                .thenComparingInt(CollectionPoint::groupId)
+                                .thenComparingInt(CollectionPoint::configId))
+                        .toList();
             });
             byItemId = Map.copyOf(map);
             Grasscutter.getLogger()
@@ -236,7 +269,7 @@ public final class SpecialtyMaterialTrackHelper {
                 return "Dracolite";
             case 101254:
                 return "Skysplit Gem";
-            case 101233:
+            case ROMARITIME_FLOWER:
                 return "Romaritime Flower";
             case 101235:
                 return "Lumidouce Bell";
@@ -377,8 +410,8 @@ public final class SpecialtyMaterialTrackHelper {
 
     public static int clear(Player player) {
         if (player == null) return 0;
-        PENDING_INVENTORY_TRACKS.remove(player);
         MapMarksManager manager = player.getMapMarksManager();
+        manager.setSpecialtyTracking(null);
         synchronized (manager) {
             return clearMarkers(player, manager);
         }

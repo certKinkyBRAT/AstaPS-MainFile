@@ -429,6 +429,7 @@ public final class OpenWorldSpawnHelper {
         catch (Throwable throwable) {
             // empty catch block
         }
+        SpecialtyMaterialTrackHelper.onCollected(scene, n3, n4, n);
         Grasscutter.getLogger().debug("GatherRefresh recorded item={} refreshId={} interval={}s group={} cfg={}", new Object[]{n, n5, OpenWorldSpawnHelper.intervalSeconds(scene, n5), n3, n4});
     }
 
@@ -457,9 +458,10 @@ public final class OpenWorldSpawnHelper {
         }
         int n4 = OpenWorldSpawnHelper.resolveRefreshId(scene, n2);
         long l = System.currentTimeMillis() / 1000L;
+        int n5 = entityMonster.getMonsterData() != null ? entityMonster.getMonsterData().getId() : 0;
+        int specialty = specialtyAnimalItemId(n5);
         try {
-            int n5 = entityMonster.getMonsterData() != null ? entityMonster.getMonsterData().getId() : 0;
-            Document document = new Document("ownerUid", n).append("sceneId", scene.getId()).append("groupId", n2).append("configId", n3).append("gadgetId", 0).append("monsterId", n5).append("gatherItemId", specialtyAnimalItemId(n5)).append("posX", entityMonster.getPosition() != null ? entityMonster.getPosition().getX() : 0.0f).append("posY", entityMonster.getPosition() != null ? entityMonster.getPosition().getY() : 0.0f).append("posZ", entityMonster.getPosition() != null ? entityMonster.getPosition().getZ() : 0.0f).append("consumedAt", l).append("refreshId", n4);
+            Document document = new Document("ownerUid", n).append("sceneId", scene.getId()).append("groupId", n2).append("configId", n3).append("gadgetId", 0).append("monsterId", n5).append("gatherItemId", specialty).append("posX", entityMonster.getPosition() != null ? entityMonster.getPosition().getX() : 0.0f).append("posY", entityMonster.getPosition() != null ? entityMonster.getPosition().getY() : 0.0f).append("posZ", entityMonster.getPosition() != null ? entityMonster.getPosition().getZ() : 0.0f).append("consumedAt", l).append("refreshId", n4);
             remember(scene, n, n2, n3, document);
             OpenWorldSpawnHelper.col().replaceOne(Filters.and(Filters.eq("ownerUid", n), Filters.eq("sceneId", scene.getId()), Filters.eq("groupId", n2), Filters.eq("configId", n3)), document, new ReplaceOptions().upsert(true));
         }
@@ -476,6 +478,7 @@ public final class OpenWorldSpawnHelper {
         catch (Throwable throwable) {
             // empty catch block
         }
+        if (specialty > 0) SpecialtyMaterialTrackHelper.onCollected(scene, n2, n3, specialty);
     }
 
     public static boolean isEntityRespawnBlocked(Scene scene, int groupId, int configId) {

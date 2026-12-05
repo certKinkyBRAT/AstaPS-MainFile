@@ -206,6 +206,10 @@ public final class NodKraiExploreSpawnHelper {
             for (JsonElement el : arr) {
                 if (!el.isJsonObject()) continue;
                 JsonObject o = el.getAsJsonObject();
+                if (file.equals(MATERIALS_FILE) && o.has("itemId")
+                        && !SpecialtyMaterialTrackHelper.includeSupplementalPoint(o.get("itemId").getAsInt())) {
+                    continue;
+                }
                 list.add(
                         new ExplorePoint(
                                 o.get("id").getAsInt(),

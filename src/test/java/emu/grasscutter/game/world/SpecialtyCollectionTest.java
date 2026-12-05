@@ -9,6 +9,7 @@ import emu.grasscutter.net.proto.TrackGatherMaterialReqOuterClass.TrackGatherMat
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -40,6 +41,33 @@ class SpecialtyCollectionTest {
         var center = UnknownFieldSet.parseFrom(circle.getField(9).getLengthDelimitedList().getFirst());
         assertEquals(2353.217f, Float.intBitsToFloat(center.getField(1).getFixed32List().getFirst()));
         assertEquals(4687.916f, Float.intBitsToFloat(center.getField(2).getFixed32List().getFirst()));
+    }
+
+    @Test
+    void gatheringDropsOnlyTheConsumedCircleAndKeepsTheOtherIdsStable() {
+        var first = new SpecialtyMaterialTrackHelper.CollectionPoint(3, 133403599, 599002,
+                new Position(2363, 456, 4559));
+        var second = new SpecialtyMaterialTrackHelper.CollectionPoint(3, 133403599, 599004,
+                new Position(2370, 460, 4559));
+        var points = List.of(first, second);
+        var before = SpecialtyMaterialTrackHelper.collectionResponse(101233, "CheckForceBack", points, p -> true);
+        var after = SpecialtyMaterialTrackHelper.collectionResponse(
+                101233, "CheckForceBack", points, point -> point.configId() != first.configId());
+        var depleted = SpecialtyMaterialTrackHelper.collectionResponse(
+                101233, "CheckForceBack", points, p -> false);
+
+        assertEquals(2, before.getCirclesCount());
+        assertEquals(List.of(before.getCircles(1)), after.getCirclesList());
+        assertEquals(0, depleted.getCirclesCount());
+        assertEquals(before.getMaterialId(), depleted.getMaterialId());
+        assertEquals(before.getSource(), depleted.getSource());
+    }
+
+    @Test
+    void onlyRomaritimeUsesAuthoredLocationsInPlaceOfTheSupplementalOverlay() {
+        assertFalse(SpecialtyMaterialTrackHelper.includeSupplementalPoint(101233));
+        assertTrue(SpecialtyMaterialTrackHelper.includeSupplementalPoint(101232));
+        assertTrue(SpecialtyMaterialTrackHelper.includeSupplementalPoint(101239));
     }
 
     @Test

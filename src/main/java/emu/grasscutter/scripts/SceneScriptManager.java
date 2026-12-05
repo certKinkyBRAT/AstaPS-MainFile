@@ -55,6 +55,7 @@ public class SceneScriptManager {
 
     private final Map<TimeAxisKey, SceneTimeAxis> timeAxes = new HashMap<>();
     private final Map<Integer, Map<String, Integer>> groupTempValues = new HashMap<>();
+    private final OceanidCombat.WaveProgress oceanidWaves = new OceanidCombat.WaveProgress();
     private final Map<Integer, Set<Integer>> pendingCutsceneGroups = new HashMap<>();
 
     /** current triggers controlled by RefreshGroup */
@@ -1113,7 +1114,7 @@ public class SceneScriptManager {
         if (LiyueCloudDungeonSupport.isFireLinkGroup(getScene(), params.getGroupId())) {
             return enqueueLiyueFireEvent(params);
         }
-        // Oceanid entrance, starter creation and manual selection all update the same encounter.
+        // Oceanid’s native worktop, platform and mimic events update the same encounter.
         if (params.getGroupId() == WorldBossSpawnHelper.OCEANID_GROUP
                 || params.type == EventType.EVENT_OFFERING_LEVELUP || params.type == EventType.EVENT_TIME_AXIS_PASS) {
             return enqueueGroupEvent(params);
@@ -1196,8 +1197,7 @@ public class SceneScriptManager {
                                 .collect(Collectors.toSet());
                     };
 
-            if (params.getGroupId() == WorldBossSpawnHelper.OCEANID_GROUP
-                    && params.type == EventType.EVENT_SELECT_OPTION && !isOceanidReady()) return;
+            if (params.getGroupId() == WorldBossSpawnHelper.OCEANID_GROUP && !allowOceanidEvent(params)) return;
             if (LiyueCloudDungeonSupport.isFireLinkGroup(getScene(), params.getGroupId())) {
                 // Select against the same state before any action can make its opposite condition true.
                 var selected = relevantTriggers.stream()
@@ -1211,7 +1211,6 @@ public class SceneScriptManager {
                     handleEventForTrigger(params, trigger);
                 }
             }
-            if (params.getGroupId() == WorldBossSpawnHelper.OCEANID_GROUP) tryStartOceanid(params);
         } catch (Throwable throwable) {
             Grasscutter.getLogger()
                     .error("Condition Trigger " + params.type + " triggered exception", throwable);
@@ -1225,47 +1224,41 @@ public class SceneScriptManager {
         }
     }
 
-    private static final int OCEANID_ARENA_REGION = 769059;
-
-    private boolean isOceanidReady() {
+    private boolean allowOceanidEvent(ScriptArgs event) {
         int groupId = WorldBossSpawnHelper.OCEANID_GROUP;
-        var vars = getVariables(groupId);
-        return vars.getOrDefault("boss_exist", 0) == 1
-                && vars.getOrDefault("is_in_replacement", 0) == 0
-                && !(scene.getEntityByConfigId(769026, groupId) instanceof EntityMonster boss && boss.isAlive());
-    }
-
-    private void tryStartOceanid(ScriptArgs event) {
-        int groupId = WorldBossSpawnHelper.OCEANID_GROUP;
-        var enteringAvatar = event.type == EventType.EVENT_ENTER_REGION && event.param1 == OCEANID_ARENA_REGION
-                ? scene.getEntities().get(event.target_eid) : null;
-        boolean entered = enteringAvatar instanceof EntityAvatar;
-        var created = event.type == EventType.EVENT_GADGET_CREATE
-                ? scene.getEntityByConfigId(event.param1, groupId) : null;
-        boolean starterCreated = created instanceof EntityGadget gadget
-                && WorldBossSpawnHelper.isOceanidChallengeGadget(groupId, event.param1, gadget.getGadgetId());
-        if ((!entered && !starterCreated) || !isOceanidReady()) return;
-
-        var arena = regions.values().stream()
-                .filter(region -> region.getGroupId() == groupId && region.getConfigId() == OCEANID_ARENA_REGION)
-                .findFirst().orElse(null);
-        if (arena == null) return;
-        var initiator = scene.getPlayers().stream()
-                .filter(p -> !entered || p.getTeamManager().getCurrentAvatarEntity() == enteringAvatar)
-                .filter(p -> arena.getMetaRegion().contains(p.getPosition()))
-                .findFirst().orElse(null);
-        if (initiator == null) return;
-
-        for (var entity : scene.getEntities().values()) {
-            if (!(entity instanceof EntityGadget gadget) || gadget.getGroupId() != groupId
-                    || !WorldBossSpawnHelper.isOceanidChallengeGadget(groupId, gadget.getConfigId(), gadget.getGadgetId())) continue;
-            var selection = new ScriptArgs(groupId, EventType.EVENT_SELECT_OPTION, gadget.getConfigId(), 2901);
-            selection.uid = initiator.getUid();
-            // Reuse the native start action so mimic waves, platform reset and rewards still run.
-            for (var trigger : getTriggersByEvent(EventType.EVENT_SELECT_OPTION)) {
-                if (trigger.getCurrentGroup().id == groupId && handleEventForTrigger(selection, trigger)) return;
+        if (event.type == EventType.EVENT_SELECT_OPTION) {
+            var starter = scene.getEntityByConfigId(event.param1, groupId);
+            if (event.param2 != 2901 || !(starter instanceof EntityGadget gadget)
+                    || !WorldBossSpawnHelper.isOceanidChallengeGadget(groupId, event.param1, gadget.getGadgetId())) {
+                return false;
             }
+            var vars = getVariables(groupId);
+            var boss = scene.getEntityByConfigId(OceanidCombat.BOSS_CONFIG_ID, groupId);
+            if (vars.getOrDefault("boss_exist", 0) != 1
+                    || vars.getOrDefault("is_in_replacement", 0) != 0
+                    || (boss != null && boss.isAlive())) return false;
+            oceanidWaves.reset();
+            return true;
         }
+
+        if (event.type == EventType.EVENT_ANY_MONSTER_DIE && event.param1 != OceanidCombat.BOSS_CONFIG_ID) {
+            int stage = getVariables(groupId).getOrDefault("stage", 0);
+            return oceanidWaves.onMimicDeath(stage, event.target_eid);
+        }
+        if (event.type == EventType.EVENT_GROUP_REFRESH || event.type == EventType.EVENT_GROUP_LOAD
+                || event.type == EventType.EVENT_GROUP_WILL_UNLOAD) oceanidWaves.reset();
+        if (event.type != EventType.EVENT_GADGET_STATE_CHANGE || event.param1 != 0
+                || (event.param3 != 901 && event.param3 != 202)
+                || !OceanidCombat.isPlatformConfig(event.param2)) return true;
+
+        var platform = scene.getEntityByConfigId(event.param2, groupId);
+        var boss = scene.getEntityByConfigId(OceanidCombat.BOSS_CONFIG_ID, groupId);
+        if (!(platform instanceof EntityGadget tile) || tile.getState() != 0
+                || !OceanidCombat.isBoss(boss) || !boss.isAlive()) return false;
+
+        var vars = getVariables(groupId);
+        return oceanidWaves.beginBatch(vars.getOrDefault("stage", 0), event.param2,
+                vars.getOrDefault("summon_platform1", 0), vars.getOrDefault("summon_platform2", 0));
     }
 
     private boolean selectLiyueFireTrigger(ScriptArgs params, SceneTrigger trigger) {
@@ -1636,6 +1629,9 @@ public class SceneScriptManager {
     }
 
     public void addEntity(GameEntity gameEntity) {
+        if (gameEntity instanceof EntityMonster mimic && OceanidCombat.isMimic(mimic)) {
+            oceanidWaves.addMimic(mimic.getId());
+        }
         getScene().addEntity(gameEntity);
     }
 

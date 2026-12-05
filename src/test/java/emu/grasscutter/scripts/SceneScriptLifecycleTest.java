@@ -73,7 +73,7 @@ final class SceneScriptLifecycleTest {
     }
 
     @Test
-    void oceanidArenaEntryStartsTheNativeWorktopActionOnce() throws Exception {
+    void oceanidWaitsForThePlayerToSelectTheNativeChallengeOption() throws Exception {
         var manager = scene.getScriptManager();
         int groupId = WorldBossSpawnHelper.OCEANID_GROUP;
         var group = SceneGroup.of(groupId);
@@ -132,7 +132,16 @@ final class SceneScriptLifecycleTest {
         var enter = new ScriptArgs(groupId, EventType.EVENT_ENTER_REGION, arena.config_id)
                 .setTargetEntityId(avatar.getId());
         manager.callEvent(enter).get();
-        manager.callEvent(enter).get();
+        manager.callEvent(new ScriptArgs(groupId, EventType.EVENT_GADGET_CREATE, starter.getConfigId())).get();
+        assertTrue(called.isEmpty());
+        var wrongOption = new ScriptArgs(groupId, EventType.EVENT_SELECT_OPTION, starter.getConfigId(), 2900);
+        manager.callEvent(wrongOption).get();
+        assertTrue(called.isEmpty());
+
+        var selection = new ScriptArgs(groupId, EventType.EVENT_SELECT_OPTION, starter.getConfigId(), 2901);
+        selection.uid = entrant.getUid();
+        manager.callEvent(selection).get();
+        manager.callEvent(selection).get();
         assertEquals(List.of(7013), called);
     }
 

@@ -103,6 +103,28 @@ final class WorldBossEncounterTest {
     }
 
     @Test
+    void oceanidWaitsForBothNativeSpawnBatchesAndAdvancesOnceAfterTheirMimicsDie() {
+        var wave = new OceanidCombat.WaveProgress();
+        assertTrue(wave.beginBatch(3, 769005, 5, 8));
+        wave.addMimic(11);
+        assertFalse(wave.onMimicDeath(3, 11));
+        assertFalse(wave.beginBatch(3, 769005, 5, 8));
+        assertFalse(wave.beginBatch(3, 769009, 5, 8));
+        assertTrue(wave.beginBatch(3, 769008, 5, 8));
+        wave.addMimic(12);
+        wave.addMimic(13);
+        assertFalse(wave.onMimicDeath(3, 12));
+        assertTrue(wave.onMimicDeath(3, 13));
+        assertFalse(wave.onMimicDeath(3, 13));
+
+        assertTrue(wave.beginBatch(4, 769005, 5, 5));
+        wave.addMimic(21);
+        assertFalse(wave.onMimicDeath(4, 13));
+        assertFalse(wave.beginBatch(4, 769005, 5, 5));
+        assertTrue(wave.onMimicDeath(4, 21));
+    }
+
+    @Test
     void oceanidCheckerUsesTheFiveAuthoredHpMilestones() {
         int[] checkerStates = {0, 203, 204, 901, 902, 903};
         float[] expected = {1f, 0.875f, 0.75f, 0.5f, 0.25f, 0f};

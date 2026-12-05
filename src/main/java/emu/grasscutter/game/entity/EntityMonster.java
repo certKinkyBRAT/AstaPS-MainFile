@@ -394,7 +394,8 @@ public class EntityMonster extends GameEntity {
             var future =
                     scriptManager.callEvent(
                             new ScriptArgs(
-                                    this.getGroupId(), EventType.EVENT_ANY_MONSTER_DIE, this.getConfigId()));
+                                    this.getGroupId(), EventType.EVENT_ANY_MONSTER_DIE, this.getConfigId())
+                                    .setTargetEntityId(this.getId()));
             try {
                 future.get();
             } catch (Exception e) {

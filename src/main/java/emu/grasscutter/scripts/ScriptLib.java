@@ -1072,12 +1072,9 @@ public class ScriptLib {
             previousOffset = offset;
         }
         if (shouldLoop && previousOffset == 0) return 1;
-        // The platform is static on this server. Advance the native summon handshake after
-        // its animation window if the client has not acknowledged it yet.
-        if (group.id == WorldBossSpawnHelper.OCEANID_GROUP && !shouldLoop && delays.length == 1) {
-            if ("summon".equals(identifier)) delays = new int[] {5};
-            if ("sink".equals(identifier)) delays = new int[] {4};
-        }
+        // The water-level deck is static, so it uses the native sink timeout to acknowledge tiles.
+        if (group.id == WorldBossSpawnHelper.OCEANID_GROUP && "sink".equals(identifier)
+                && !shouldLoop && delays.length == 1) delays = new int[] {4};
         return manager.initTimeAxis(new SceneTimeAxis(manager, group.id, identifier, delays, shouldLoop))
                 ? 0 : 1;
     }

@@ -85,7 +85,7 @@ import java.util.regex.Pattern;
 
 public final class WorldBossSpawnHelper {
     private static final int OPEN_WORLD_SCENE_ID = 3;
-    private static final int OCEANID_GROUP = 133102769;
+    public static final int OCEANID_GROUP = 133102769;
     private static final int CRYO_HYPOSTASIS_GROUP = 133008657;
     private static final int VISHAP_HERD_GROUP = 155005095;
     private static final int VISHAP_HERD_SCENE = 5;
@@ -265,8 +265,8 @@ public final class WorldBossSpawnHelper {
 
     public static int bossHpMultiplier(int worldLevel) {
         return switch (worldLevel) {
-            case 7, 8 -> 20;
-            case 9 -> 35;
+            case 7 -> 10;
+            case 8, 9 -> 25;
             default -> 5;
         };
     }
@@ -292,13 +292,17 @@ public final class WorldBossSpawnHelper {
         return groupId == OCEANID_GROUP && gadgetId >= 70380016 && gadgetId <= 70380018;
     }
 
+    public static boolean isOceanidChallengeGadget(int groupId, int configId, int gadgetId) {
+        return groupId == OCEANID_GROUP && gadgetId == 70360001
+                && configId >= 769062 && configId <= 769065;
+    }
+
     public static Position resolveOceanidGadgetPosition(
             int groupId, int configId, int gadgetId, Position authoredPosition) {
-        if (isOceanidPlatform(groupId, gadgetId)) return authoredPosition.clone().addY(4.6f);
+        if (isOceanidPlatform(groupId, gadgetId)) return authoredPosition.clone().setY(199.5f);
         // Lua still chooses one of the four original worktops and uses its config ID.
-        if (groupId == OCEANID_GROUP && gadgetId == 70360001
-                && configId >= 769062 && configId <= 769065) {
-            return new Position(1788.556f, 200.5f, 277.001f);
+        if (isOceanidChallengeGadget(groupId, configId, gadgetId)) {
+            return new Position(1788.556f, 199.9f, 277.001f);
         }
         return authoredPosition;
     }
@@ -308,17 +312,34 @@ public final class WorldBossSpawnHelper {
                 || (groupId == ICEWIND_SUITE_GROUP && (gadgetId == 70330531 || gadgetId == 70330532));
     }
 
+    public static boolean isKnuckleArenaBoss(GameEntity entity) {
+        return entity instanceof EntityMonster monster && isKnuckleArenaBoss(
+                monster.getScene().getId(), monster.getGroupId(), monster.getMonsterData().getId());
+    }
+
+    private static boolean isKnuckleArenaBoss(int sceneId, int groupId, int monsterId) {
+        return sceneId == OPEN_WORLD_SCENE_ID && groupId == KNUCKLE_DUCKLE_GROUP
+                && monsterId == KNUCKLE_DUCKLE_BATTLE_MONSTER;
+    }
+
     public static boolean isKnuckleShieldModifier(GameEntity entity, String modifierName) {
-        return entity instanceof EntityMonster monster && isKnuckleShieldModifier(
-                monster.getScene().getId(), monster.getGroupId(), monster.getMonsterData().getId(),
-                modifierName);
+        return isKnuckleArenaBoss(entity) && isKnuckleShieldModifierName(modifierName);
     }
 
     static boolean isKnuckleShieldModifier(int sceneId, int groupId, int monsterId, String modifierName) {
-        return sceneId == OPEN_WORLD_SCENE_ID && groupId == KNUCKLE_DUCKLE_GROUP
-                && monsterId == KNUCKLE_DUCKLE_BATTLE_MONSTER
-                && ("UNIQUE_Gastrobot_Pose_Enhanced_Shield".equals(modifierName)
-                    || "UNIQUE_Gastrobot_Pose_Enhanced_Shield_Abyss".equals(modifierName));
+        return isKnuckleArenaBoss(sceneId, groupId, monsterId) && isKnuckleShieldModifierName(modifierName);
+    }
+
+    private static boolean isKnuckleShieldModifierName(String modifierName) {
+        return "UNIQUE_Gastrobot_Pose_Enhanced_Shield".equals(modifierName)
+                || "UNIQUE_Gastrobot_Pose_Enhanced_Shield_Abyss".equals(modifierName)
+                || "UNIQUE_Gastrobot_Pose_Enhanced_CountDown".equals(modifierName)
+                || "UNIQUE_Gastrobot_Pose_Enhanced_CountDown_Abyss".equals(modifierName);
+    }
+
+    public static boolean isKnuckleShieldTransition(String modifierName) {
+        return "Gastrobot_Pose_Enhanced".equals(modifierName)
+                || "Gastrobot_StageChange_Handler".equals(modifierName);
     }
 
     public static boolean isMaguuClientPhantom(GameEntity entity, int gadgetId) {

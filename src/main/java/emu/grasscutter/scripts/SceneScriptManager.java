@@ -1113,8 +1113,9 @@ public class SceneScriptManager {
         if (LiyueCloudDungeonSupport.isFireLinkGroup(getScene(), params.getGroupId())) {
             return enqueueLiyueFireEvent(params);
         }
-        // Same-group offering updates and time-axis markers must reach Lua in order.
-        if (params.type == EventType.EVENT_OFFERING_LEVELUP || params.type == EventType.EVENT_TIME_AXIS_PASS) {
+        // Oceanid entrance, starter creation and manual selection all update the same encounter.
+        if (params.getGroupId() == WorldBossSpawnHelper.OCEANID_GROUP
+                || params.type == EventType.EVENT_OFFERING_LEVELUP || params.type == EventType.EVENT_TIME_AXIS_PASS) {
             return enqueueGroupEvent(params);
         }
         var activeScene = getScene();
@@ -1195,6 +1196,8 @@ public class SceneScriptManager {
                                 .collect(Collectors.toSet());
                     };
 
+            if (params.getGroupId() == WorldBossSpawnHelper.OCEANID_GROUP
+                    && params.type == EventType.EVENT_SELECT_OPTION && !isOceanidReady()) return;
             if (LiyueCloudDungeonSupport.isFireLinkGroup(getScene(), params.getGroupId())) {
                 // Select against the same state before any action can make its opposite condition true.
                 var selected = relevantTriggers.stream()
@@ -1208,6 +1211,7 @@ public class SceneScriptManager {
                     handleEventForTrigger(params, trigger);
                 }
             }
+            if (params.getGroupId() == WorldBossSpawnHelper.OCEANID_GROUP) tryStartOceanid(params);
         } catch (Throwable throwable) {
             Grasscutter.getLogger()
                     .error("Condition Trigger " + params.type + " triggered exception", throwable);
@@ -1217,6 +1221,49 @@ public class SceneScriptManager {
             synchronized (this) {
                 // A destroy during this event left its final save to us.
                 if (--executingEvents == 0 && destroyed) clearDestroyedState();
+            }
+        }
+    }
+
+    private static final int OCEANID_ARENA_REGION = 769059;
+
+    private boolean isOceanidReady() {
+        int groupId = WorldBossSpawnHelper.OCEANID_GROUP;
+        var vars = getVariables(groupId);
+        return vars.getOrDefault("boss_exist", 0) == 1
+                && vars.getOrDefault("is_in_replacement", 0) == 0
+                && !(scene.getEntityByConfigId(769026, groupId) instanceof EntityMonster boss && boss.isAlive());
+    }
+
+    private void tryStartOceanid(ScriptArgs event) {
+        int groupId = WorldBossSpawnHelper.OCEANID_GROUP;
+        var enteringAvatar = event.type == EventType.EVENT_ENTER_REGION && event.param1 == OCEANID_ARENA_REGION
+                ? scene.getEntities().get(event.target_eid) : null;
+        boolean entered = enteringAvatar instanceof EntityAvatar;
+        var created = event.type == EventType.EVENT_GADGET_CREATE
+                ? scene.getEntityByConfigId(event.param1, groupId) : null;
+        boolean starterCreated = created instanceof EntityGadget gadget
+                && WorldBossSpawnHelper.isOceanidChallengeGadget(groupId, event.param1, gadget.getGadgetId());
+        if ((!entered && !starterCreated) || !isOceanidReady()) return;
+
+        var arena = regions.values().stream()
+                .filter(region -> region.getGroupId() == groupId && region.getConfigId() == OCEANID_ARENA_REGION)
+                .findFirst().orElse(null);
+        if (arena == null) return;
+        var initiator = scene.getPlayers().stream()
+                .filter(p -> !entered || p.getTeamManager().getCurrentAvatarEntity() == enteringAvatar)
+                .filter(p -> arena.getMetaRegion().contains(p.getPosition()))
+                .findFirst().orElse(null);
+        if (initiator == null) return;
+
+        for (var entity : scene.getEntities().values()) {
+            if (!(entity instanceof EntityGadget gadget) || gadget.getGroupId() != groupId
+                    || !WorldBossSpawnHelper.isOceanidChallengeGadget(groupId, gadget.getConfigId(), gadget.getGadgetId())) continue;
+            var selection = new ScriptArgs(groupId, EventType.EVENT_SELECT_OPTION, gadget.getConfigId(), 2901);
+            selection.uid = initiator.getUid();
+            // Reuse the native start action so mimic waves, platform reset and rewards still run.
+            for (var trigger : getTriggersByEvent(EventType.EVENT_SELECT_OPTION)) {
+                if (trigger.getCurrentGroup().id == groupId && handleEventForTrigger(selection, trigger)) return;
             }
         }
     }
@@ -1383,7 +1430,7 @@ public class SceneScriptManager {
 
     public LuaValue safetyCall(String name, LuaValue func, LuaValue args, SceneGroup group) {
         try {
-            if (group.id != 133102769) return func.call(ScriptLoader.getScriptLibLua(), args);
+            if (group.id != WorldBossSpawnHelper.OCEANID_GROUP) return func.call(ScriptLoader.getScriptLibLua(), args);
             int uid = args.touserdata() instanceof ScriptArgs event ? event.uid : 0;
             if (uid == 0 && scene.getHost() != null) uid = scene.getHost().getUid();
             return func.call(contextWithUid(uid), args);

@@ -10,13 +10,17 @@ import emu.grasscutter.ServerResourceFixture;
 import emu.grasscutter.config.Configuration;
 import emu.grasscutter.game.avatar.Avatar;
 import emu.grasscutter.game.entity.EntityAvatar;
+import emu.grasscutter.game.entity.EntityGadget;
+import emu.grasscutter.game.entity.EntityRegion;
 import emu.grasscutter.game.player.TeamManager;
 import emu.grasscutter.game.props.SceneType;
 import emu.grasscutter.game.world.SceneGroupInstance;
+import emu.grasscutter.game.world.WorldBossSpawnHelper;
 import emu.grasscutter.game.world.TestWorld;
 import emu.grasscutter.game.world.TestWorld.TestPlayer;
 import emu.grasscutter.game.world.TestWorld.TestScene;
 import emu.grasscutter.scripts.constants.EventType;
+import emu.grasscutter.scripts.constants.ScriptRegionShape;
 import emu.grasscutter.scripts.data.*;
 import emu.grasscutter.server.event.player.PlayerTeleportEvent.TeleportType;
 
@@ -24,6 +28,8 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.luaj.vm2.LuaTable;
 import org.luaj.vm2.LuaValue;
+import org.luaj.vm2.lib.TwoArgFunction;
+import javax.script.SimpleBindings;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -64,6 +70,70 @@ final class SceneScriptLifecycleTest {
         var closed = ScriptLoader.getScriptLibLua()
                 .get("GetActivityOpenAndCloseTimeByScheduleId").call(context, LuaValue.valueOf(-1));
         assertEquals(0, closed.get(1).toint());
+    }
+
+    @Test
+    void oceanidArenaEntryStartsTheNativeWorktopActionOnce() throws Exception {
+        var manager = scene.getScriptManager();
+        int groupId = WorldBossSpawnHelper.OCEANID_GROUP;
+        var group = SceneGroup.of(groupId);
+        group.setBindings(new SimpleBindings());
+        var avatar = new RosterAvatar(scene, false);
+        var entrant = new RosterPlayer(7013);
+        entrant.getTeamManager().getActiveTeam().add(avatar);
+        entrant.getPosition().setX(1788.556f).setY(199.9f).setZ(277.001f);
+        scene.getPlayers().add(entrant);
+        scene.getEntities().put(avatar.getId(), avatar);
+
+        var arena = new SceneRegion();
+        arena.group = group;
+        arena.config_id = 769059;
+        arena.shape = ScriptRegionShape.SPHERE;
+        arena.pos = entrant.getPosition().clone();
+        arena.radius = 45;
+        manager.registerRegion(new EntityRegion(scene, arena));
+        manager.getCachedGroupInstances().put(groupId, new SceneGroupInstance(group, player));
+        manager.getVariables(groupId).put("boss_exist", 1);
+
+        var gadgetData = emu.grasscutter.data.GameData.getGadgetDataMap();
+        var saved = gadgetData.put(70360001, emu.grasscutter.utils.JsonUtils.decode(
+                "{\"id\":70360001,\"type\":\"Worktop\"}", emu.grasscutter.data.excels.GadgetData.class));
+        EntityGadget starter;
+        try {
+            starter = new EntityGadget(scene, 70360001, arena.pos);
+        } finally {
+            if (saved == null) gadgetData.remove(70360001);
+            else gadgetData.put(70360001, saved);
+        }
+        starter.setGroupId(groupId);
+        starter.setConfigId(769062);
+        scene.getEntities().put(starter.getId(), starter);
+        var called = new ArrayList<Integer>();
+        group.getBindings().put("start_oceanid", new TwoArgFunction() {
+            @Override
+            public LuaValue call(LuaValue context, LuaValue data) {
+                var selection = (ScriptArgs) data.touserdata();
+                assertEquals(769062, selection.param1);
+                assertEquals(2901, selection.param2);
+                called.add(context.get("uid").toint());
+                scene.getEntities().remove(starter.getId());
+                return LuaValue.ZERO;
+            }
+        });
+        var option = new SceneTrigger();
+        option.currentGroup = group;
+        option.setName("SELECT_OPTION_769067");
+        option.setAction("start_oceanid");
+        option.setSource("");
+        option.setTrigger_count(0);
+        option.setEvent(EventType.EVENT_SELECT_OPTION);
+        manager.registerTrigger(option);
+
+        var enter = new ScriptArgs(groupId, EventType.EVENT_ENTER_REGION, arena.config_id)
+                .setTargetEntityId(avatar.getId());
+        manager.callEvent(enter).get();
+        manager.callEvent(enter).get();
+        assertEquals(List.of(7013), called);
     }
 
     @Test

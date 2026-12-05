@@ -42,13 +42,13 @@ final class WorldBossEncounterTest {
     }
 
     @Test
-    void bossHpIsFiveTimesThePreviousMultiplierAtEveryWorldLevel() {
+    void bossHpUsesTheRebalancedWorldLevelTiers() {
         for (int level = 0; level <= 6; level++) {
             assertEquals(5, WorldBossSpawnHelper.bossHpMultiplier(level));
         }
-        assertEquals(20, WorldBossSpawnHelper.bossHpMultiplier(7));
-        assertEquals(20, WorldBossSpawnHelper.bossHpMultiplier(8));
-        assertEquals(35, WorldBossSpawnHelper.bossHpMultiplier(9));
+        assertEquals(10, WorldBossSpawnHelper.bossHpMultiplier(7));
+        assertEquals(25, WorldBossSpawnHelper.bossHpMultiplier(8));
+        assertEquals(25, WorldBossSpawnHelper.bossHpMultiplier(9));
     }
 
     @Test
@@ -58,11 +58,11 @@ final class WorldBossEncounterTest {
             var position = WorldBossSpawnHelper.resolveOceanidGadgetPosition(
                     133102769, configId, 70360001, original);
             assertEquals(1788.556f, position.getX());
-            assertEquals(200.5f, position.getY());
+            assertEquals(199.9f, position.getY());
             assertEquals(277.001f, position.getZ());
         }
         var tile = WorldBossSpawnHelper.resolveOceanidGadgetPosition(133102769, 769005, 70380016, original);
-        assertEquals(200.1f, tile.getY(), 0.001f);
+        assertEquals(199.5f, tile.getY(), 0.001f);
         assertEquals(195.5f, original.getY());
         assertSame(original, WorldBossSpawnHelper.resolveOceanidGadgetPosition(
                 133102770, 769062, 70360001, original));
@@ -74,6 +74,10 @@ final class WorldBossEncounterTest {
                 3, 133607102, 24100103, "UNIQUE_Gastrobot_Pose_Enhanced_Shield"));
         assertTrue(WorldBossSpawnHelper.isKnuckleShieldModifier(
                 3, 133607102, 24100103, "UNIQUE_Gastrobot_Pose_Enhanced_Shield_Abyss"));
+        assertTrue(WorldBossSpawnHelper.isKnuckleShieldModifier(
+                3, 133607102, 24100103, "UNIQUE_Gastrobot_Pose_Enhanced_CountDown_Abyss"));
+        assertTrue(WorldBossSpawnHelper.isKnuckleShieldTransition("Gastrobot_StageChange_Handler"));
+        assertFalse(WorldBossSpawnHelper.isKnuckleShieldTransition("Gastrobot_Pose_Normal"));
         assertFalse(WorldBossSpawnHelper.isKnuckleShieldModifier(
                 3, 133607103, 24100103, "UNIQUE_Gastrobot_Pose_Enhanced_Shield_Abyss"));
         assertFalse(WorldBossSpawnHelper.isKnuckleShieldModifier(

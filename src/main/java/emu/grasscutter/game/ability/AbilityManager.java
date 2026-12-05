@@ -15,6 +15,7 @@ import emu.grasscutter.net.proto.DetailAbilityInfo._DetailAbilityInfo;
 import emu.grasscutter.game.entity.EntityAvatar;
 import emu.grasscutter.game.entity.EntityClientGadget;
 import emu.grasscutter.game.entity.EntityMonster;
+import emu.grasscutter.game.world.WorldBossSpawnHelper;
 import emu.grasscutter.game.entity.GameEntity;
 import emu.grasscutter.data.excels.ProudSkillData;
 import emu.grasscutter.data.excels.avatar.AvatarSkillDepotData;
@@ -34,6 +35,7 @@ import emu.grasscutter.net.proto.ModifierActionOuterClass.ModifierAction;
 import emu.grasscutter.server.event.player.PlayerUseSkillEvent;
 import emu.grasscutter.net.proto.AbilityStringOuterClass;
 import emu.grasscutter.net.proto.AbilityStringOuterClass.AbilityString;
+import emu.grasscutter.net.proto.ForwardTypeOuterClass.ForwardType;
 import emu.grasscutter.utils.Utils;
 
 import emu.grasscutter.net.proto.AbilityInvokeArgumentOuterClass.AbilityInvokeArgument;
@@ -433,6 +435,14 @@ public final class AbilityManager extends BasePlayerManager {
                     + "): "
                     + this.player.getScene().getEntityById(invoke.getEntityId()));
         var entity = this.player.getScene().getEntityById(invoke.getEntityId());
+        if (WorldBossSpawnHelper.isKnuckleArenaBoss(entity)
+                && invoke.getArgumentType() == AbilityInvokeArgument.AbilityInvokeArgument_ABILITY_META_GLOBAL_FLOAT_VALUE) {
+            var value = AbilityScalarValueEntry.parseFrom(invoke.getAbilityData());
+            if (isKnuckleShieldState(value)) {
+                skipKnuckleShieldPhase(entity);
+                return false;
+            }
+        }
         try {
             SkirkInvokeLog.maybeLog(this.player, invoke, entity);
         } catch (Throwable ignored) {
@@ -1056,6 +1066,32 @@ public final class AbilityManager extends BasePlayerManager {
         }
     }
 
+    static boolean isKnuckleShieldState(AbilityScalarValueEntry entry) {
+        if (entry.getFloatValue() != 3f) return false;
+        var key = entry.getKey();
+        String state = "_ABILITY_Gastrobot_State_";
+        return key.hasStr() ? state.equals(key.getStr())
+                : key.hasHash() && key.getHash() == Utils.abilityHash(state);
+    }
+
+    private void skipKnuckleShieldPhase(GameEntity boss) {
+        // The client owns the phase animation. Its shield-break value runs the native stagger,
+        // drops the enhanced-phase protection and lets the normal combat cycle resume.
+        String key = "_ABILITY_Gastrobot_ShieldBreak_";
+        Float previous = boss.getGlobalAbilityValues().put(key, 2f);
+        if (previous != null && previous == 2f) return;
+        boss.onAbilityValueUpdate();
+        boss.getScene().broadcastPacket(new PacketServerGlobalValueChangeNotify(boss, key, 2f));
+        var value = AbilityScalarValueEntry.newBuilder()
+                .setKey(AbilityString.newBuilder().setHash(Utils.abilityHash(key)))
+                .setFloatValue(2f).build();
+        boss.getScene().broadcastPacket(new PacketAbilityInvocationsNotify(AbilityInvokeEntry.newBuilder()
+                .setEntityId(boss.getId())
+                .setForwardType(ForwardType.ForwardType_FORWARD_TO_ALL)
+                .setArgumentType(AbilityInvokeArgument.AbilityInvokeArgument_ABILITY_META_GLOBAL_FLOAT_VALUE)
+                .setAbilityData(value.toByteString()).build()));
+    }
+
     private boolean handleModifierChange(AbilityInvokeEntry invoke) throws Exception {
 
         var modChange = AbilityMetaModifierChange.parseFrom(invoke.getAbilityData());
@@ -1191,10 +1227,15 @@ public final class AbilityManager extends BasePlayerManager {
                 return true;
             }
 
-            if (emu.grasscutter.game.world.WorldBossSpawnHelper.isKnuckleShieldModifier(
-                    entity, instancedAbilityData.modifierNameAt(modifierLocalId))) {
-                // The reporting client has already applied the shield. Cancel the same instance
-                // on that client and suppress the original ADD for the rest of the scene.
+            var incomingModifier = instancedAbilityData.modifierNameAt(modifierLocalId);
+            if (WorldBossSpawnHelper.isKnuckleArenaBoss(entity)
+                    && WorldBossSpawnHelper.isKnuckleShieldTransition(incomingModifier)) {
+                skipKnuckleShieldPhase(entity);
+                return false;
+            }
+            if (WorldBossSpawnHelper.isKnuckleShieldModifier(entity, incomingModifier)) {
+                skipKnuckleShieldPhase(entity);
+                // Also remove the specific instance when the client has reached the shield already.
                 var removal = modChange.toBuilder().setAction(ModifierAction.ModifierAction_REMOVED);
                 player.sendPacket(new PacketAbilityInvocationsNotify(
                         invoke.toBuilder().setAbilityData(removal.build().toByteString()).build()));

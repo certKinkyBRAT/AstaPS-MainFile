@@ -18,10 +18,22 @@ final class WorldBossEncounterTest {
     @Test
     void unsupportedBossIntroPosesChangeOnlyForTheMatchingEncounter() {
         assertEquals(0, WorldBossSpawnHelper.resolveEncounterPose(133705121, 26310501, 1));
-        assertEquals(0, WorldBossSpawnHelper.resolveEncounterPose(133607102, 24100101, 223));
+        assertEquals(201, WorldBossSpawnHelper.resolveEncounterPose(133607102, 24100101, 223));
+        assertTrue(WorldBossSpawnHelper.isQuestOnlyArenaGadget(133607102, 70220229));
+        assertFalse(WorldBossSpawnHelper.isQuestOnlyArenaGadget(133607103, 70220229));
         assertEquals(0, WorldBossSpawnHelper.resolveEncounterPose(133212378, 25090101, 1));
         assertEquals(1, WorldBossSpawnHelper.resolveEncounterPose(999999999, 25090101, 1));
         assertEquals(201, WorldBossSpawnHelper.resolveEncounterPose(133212378, 25090101, 201));
+    }
+
+    @Test
+    void theLionsIdleInvincibilityIsSeparateFromItsCombatProtection() {
+        assertTrue(WorldBossSpawnHelper.isUnsupportedBossIntroModifier(
+                3, 133705121, "Chimera_Manticore_Free_Invincible"));
+        assertFalse(WorldBossSpawnHelper.isUnsupportedBossIntroModifier(
+                3, 133705121, "Chimera_Manticore_Shield"));
+        assertFalse(WorldBossSpawnHelper.isUnsupportedBossIntroModifier(
+                3, 133705120, "Chimera_Manticore_Free_Invincible"));
     }
 
     @Test

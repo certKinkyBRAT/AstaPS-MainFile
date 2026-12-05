@@ -33,6 +33,8 @@ public final class BossChestDropTagResolver {
     }
 
     public static String resolve(int groupId, int monsterId) {
+        if (groupId == 133706025) return "guardian_blade_of_drifting_snow";
+        if (groupId == 139000001) return "wavebinder";
         BossChestDropTagResolver.ensureLoaded();
         String tag = DROP_TAG_BY_GROUP.get(groupId);
         if (tag != null) {

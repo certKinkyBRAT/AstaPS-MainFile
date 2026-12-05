@@ -1406,6 +1406,9 @@ public class SceneScriptManager {
     }
 
     public EntityGadget createGadget(int groupId, int blockId, SceneGadget g, int state) {
+        if (g != null && scene.getSceneType() == SceneType.SCENE_WORLD
+                && emu.grasscutter.game.world.WorldBossSpawnHelper.isQuestOnlyArenaGadget(
+                        groupId, g.gadget_id)) return null;
         if (g != null && OpenWorldSpawnHelper.isLocalSpecialtyGadget(g.point_type, g.gadget_id)) {
             if (OpenWorldSpawnHelper.isEntityRespawnBlocked(getScene(), groupId, g.config_id)) {
                 return null;

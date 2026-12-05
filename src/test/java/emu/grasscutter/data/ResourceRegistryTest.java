@@ -24,6 +24,24 @@ class ResourceRegistryTest {
     }
 
     @Test
+    void namedGemGradesResolveAgainstThePackagedNumericRegistry() throws Exception {
+        String definitions;
+        try (var stream = ResourceRegistryTest.class.getResourceAsStream("/rewards/registry.tsv")) {
+            definitions = new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        }
+        var entries = new java.util.HashMap<String, Integer>();
+        definitions.lines().filter(line -> !line.isBlank() && !line.startsWith("#"))
+                .map(line -> line.split("\t"))
+                .forEach(row -> entries.put(row[0], Integer.parseInt(row[1])));
+        var registry = new ResourceRegistry(entries);
+        assertEquals(104121, registry.resolve("genshin.avatar_ascension.hydro.sliver"));
+        assertEquals(104162, registry.resolve("genshin.avatar_ascension.cryo.fragment"));
+        assertEquals(104152, registry.resolve("genshin.avatar_ascension.anemo.fragment"));
+        assertEquals(104112, registry.resolve("genshin.avatar_ascension.pyro.fragment"));
+        assertEquals(104171, registry.resolve("genshin.avatar_ascension.geo.sliver"));
+    }
+
+    @Test
     void constructionRejectsIncompleteKeysAndInvalidIds() {
         assertThrows(IllegalArgumentException.class,
                 () -> new ResourceRegistry(Map.of("genshin.artifact", 10005)));

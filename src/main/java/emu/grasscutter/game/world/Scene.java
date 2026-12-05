@@ -1288,6 +1288,7 @@ public class Scene {
             nextRespawnCheck = now + 30_000;
             OpenWorldSpawnHelper.restoreExpiredScriptSpawns(this, visible);
         }
+        if (getSceneType() == SceneType.SCENE_WORLD) WorldBossSpawnHelper.spawnMissingWorldBosses(this);
         try {
             emu.grasscutter.game.world.InvestigationSpawnHelper.ensureNearby(this);
         } catch (Throwable __t) {

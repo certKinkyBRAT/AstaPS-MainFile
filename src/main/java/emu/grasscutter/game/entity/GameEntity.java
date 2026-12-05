@@ -325,7 +325,11 @@ public abstract class GameEntity {
 
     public void onAddAbilityModifier(AbilityModifier data, emu.grasscutter.game.ability.Ability ability,
             String modifierName, Integer instanceId) {
-        onAddAbilityModifier(data);
+        if (!(this instanceof EntityMonster monster)
+                || !emu.grasscutter.game.world.WorldBossSpawnHelper.isUnsupportedBossIntroModifier(
+                        monster, modifierName)) {
+            onAddAbilityModifier(data);
+        }
         if (modifierName != null) {
             emu.grasscutter.game.ability.AbilityMaxHpRatioHelper.onModifierAdded(
                     ability, modifierName, data, this, instanceId);
@@ -427,7 +431,10 @@ public abstract class GameEntity {
             for (var ctrl : this.instancedModifiers.values()) {
                 if (ctrl != null
                         && ctrl.getModifierData() != null
-                        && ctrl.getModifierData().state == AbilityModifier.State.Invincible) {
+                        && ctrl.getModifierData().state == AbilityModifier.State.Invincible
+                        && (!(this instanceof EntityMonster monster)
+                        || !emu.grasscutter.game.world.WorldBossSpawnHelper.isUnsupportedBossIntroModifier(
+                                monster, ctrl.getAbilityData(), ctrl.getModifierData()))) {
                     inv = true;
                     break;
                 }

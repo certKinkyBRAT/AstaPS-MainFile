@@ -89,6 +89,14 @@ public final class WorldBossSpawnHelper {
     private static final int CRYO_HYPOSTASIS_GROUP = 133008657;
     private static final int VISHAP_HERD_GROUP = 155005095;
     private static final int VISHAP_HERD_SCENE = 5;
+    private static final int KNUCKLE_DUCKLE_GROUP = 133607102;
+    private static final int CHIMERIC_WINGED_LION_GROUP = 133705121;
+    private static final int GUARDIAN_BLADE_GROUP = 133706025;
+    private static final int WAVEBINDER_GROUP = 139000001;
+    // Map encounter centres, with local waypoint heights for the missing authored groups.
+    private static final List<BossSpawnEntry> MISSING_WORLD_BOSSES = List.of(
+            new BossSpawnEntry(103, GUARDIAN_BLADE_GROUP, 3706, 25135202, 7791.204f, 208f, 6195.958f),
+            new BossSpawnEntry(0, WAVEBINDER_GROUP, 0, 25134601, 8893.276f, 122.643f, 3800.700f));
     private static final int VISHAP_FLOWER_MONSTER_CONFIG = 95003;
     private static final int MIN_BOSS_INVESTIGATION_ID = 6;
     private static final int MIN_PATCH_BLOCK_ID = 3402;
@@ -246,11 +254,57 @@ public final class WorldBossSpawnHelper {
     /** The supplied resources have spawn poses but lack the transitions out of these intros. */
     public static int resolveEncounterPose(int groupId, int monsterId, int authoredPose) {
         return switch (groupId) {
-            case 133705121 -> monsterId == 26310501 && authoredPose == 1 ? 0 : authoredPose;
-            case 133607102 -> monsterId == 24100101 && authoredPose == 223 ? 0 : authoredPose;
+            case CHIMERIC_WINGED_LION_GROUP -> monsterId == 26310501 && authoredPose == 1 ? 0 : authoredPose;
+            case KNUCKLE_DUCKLE_GROUP -> monsterId == 24100101 ? 201 : authoredPose;
             case 133212378 -> monsterId == 25090101 && authoredPose == 1 ? 0 : authoredPose;
             default -> authoredPose;
         };
+    }
+
+    public static boolean isQuestOnlyArenaGadget(int groupId, int gadgetId) {
+        return groupId == KNUCKLE_DUCKLE_GROUP && gadgetId == 70220229;
+    }
+
+    private static final String LION_IDLE_INVINCIBILITY = "Chimera_Manticore_Free_Invincible";
+
+    public static boolean isUnsupportedBossIntroModifier(EntityMonster monster, String modifierName) {
+        return isUnsupportedBossIntroModifier(monster.getScene().getId(), monster.getGroupId(), modifierName);
+    }
+
+    public static boolean isUnsupportedBossIntroModifier(EntityMonster monster,
+            emu.grasscutter.data.binout.AbilityData ability,
+            emu.grasscutter.data.binout.AbilityModifier modifier) {
+        return ability != null && ability.modifiers != null && modifier != null
+                && ability.modifiers.get(LION_IDLE_INVINCIBILITY) == modifier
+                && isUnsupportedBossIntroModifier(monster, LION_IDLE_INVINCIBILITY);
+    }
+
+    static boolean isUnsupportedBossIntroModifier(int sceneId, int groupId, String modifierName) {
+        return sceneId == OPEN_WORLD_SCENE_ID && groupId == CHIMERIC_WINGED_LION_GROUP
+                && LION_IDLE_INVINCIBILITY.equals(modifierName);
+    }
+
+    static void spawnMissingWorldBosses(Scene scene) {
+        if (scene.getId() != OPEN_WORLD_SCENE_ID) return;
+        ensureIndexBuilt();
+        for (var entry : MISSING_WORLD_BOSSES) {
+            // Prefer an authored encounter as soon as the installed resource pack supplies one.
+            if (bossByGroupId.get(entry.groupId) != entry
+                    || scene.getPlayers().stream().noneMatch(player ->
+                            player.getPosition().computeDistance(entry.position) <= 110)
+                    || isBossRespawnBlocked(scene, entry)) continue;
+            if (scene.getEntities().values().stream().anyMatch(entity ->
+                    entity instanceof EntityMonster monster
+                            && monster.isAlive() && monster.getGroupId() == entry.groupId)) continue;
+            var data = GameData.getMonsterDataMap().get(entry.monsterId);
+            if (data == null) continue;
+            int level = resolveWorldBossLevel(scene);
+            var monster = new EntityMonster(scene, data, entry.position, new Position(), level);
+            monster.setGroupId(entry.groupId);
+            monster.setBlockId(entry.blockId);
+            monster.setConfigId(1);
+            scene.addEntity(monster);
+        }
     }
 
     private static boolean usesScriptedEncounter(int groupId) {
@@ -259,6 +313,8 @@ public final class WorldBossSpawnHelper {
     }
 
     static boolean restartScriptedEncounter(Scene scene, int groupId) {
+        if (MISSING_WORLD_BOSSES.stream().anyMatch(entry ->
+                entry.groupId == groupId && bossByGroupId.get(groupId) == entry)) return true;
         if (!usesScriptedEncounter(groupId)) return false;
         var scripts = scene.getScriptManager();
         var instance = scripts.getGroupInstanceById(groupId);
@@ -521,7 +577,7 @@ public final class WorldBossSpawnHelper {
         lastBossSpawnAttemptMs.remove(key);
         WorldBossSpawnHelper.removeDeadBossMonsters(var3, var2);
         SceneScriptManager var4 = var3.getScriptManager();
-        if (var4 != null && !usesScriptedEncounter(var1)) {
+        if (var4 != null && !usesScriptedEncounter(var1) && !MISSING_WORLD_BOSSES.contains(var2)) {
             WorldBossSpawnHelper.resolveBossGroup(var3, var4, var2);
         }
         boolean existingFlower = WorldBossSpawnHelper.hasUnclaimedBossChest(var3, var2);
@@ -587,7 +643,7 @@ public final class WorldBossSpawnHelper {
         }
         boolean grace = WorldBossSpawnHelper.isSpawnGraceActive(var0);
         for (BossSpawnEntry var6 : bossByGroupId.values()) {
-            if (usesScriptedEncounter(var6.groupId)) continue;
+            if (usesScriptedEncounter(var6.groupId) || MISSING_WORLD_BOSSES.contains(var6)) continue;
             try {
                 // Teleport/login grace must NOT skip flower-abandon, or unclaimed flowers
                 // unload with the block and the boss never comes back.
@@ -1191,8 +1247,9 @@ public final class WorldBossSpawnHelper {
             WorldBossSpawnHelper.purgeOpenedBossChestGadgets(var0, var1, var2);
             if (!WorldBossSpawnHelper.hasUnclaimedBossChest(var0, var1) && (var3 = var0.getScriptManager()) != null) {
                 SceneGadget var5;
-                SceneGroup var4 = WorldBossSpawnHelper.ensureGroupDefinitionsLoaded(var3, var1);
-                if (var4 == null) {
+                boolean missingScript = MISSING_WORLD_BOSSES.contains(var1);
+                SceneGroup var4 = missingScript ? null : WorldBossSpawnHelper.ensureGroupDefinitionsLoaded(var3, var1);
+                if (var4 == null && !missingScript) {
                     var4 = WorldBossSpawnHelper.resolveBossGroup(var0, var3, var1);
                 }
                 if ((var5 = WorldBossSpawnHelper.resolveBossChestGadgetWithFallback(var4, var1, var2)) != null) {
@@ -1922,7 +1979,9 @@ public final class WorldBossSpawnHelper {
                     }
                 }
                 if (var8 == null) {
-                    Grasscutter.getLogger().warn("WorldBossSpawnHelper missing position for boss id={} group={}", (Object)var3.getId(), (Object)var6);
+                    if (var6 != GUARDIAN_BLADE_GROUP) {
+                        Grasscutter.getLogger().warn("WorldBossSpawnHelper missing position for boss id={} group={}", var3.getId(), var6);
+                    }
                     continue;
                 }
                 BossSpawnEntry var14 = new BossSpawnEntry(var3.getId(), var6, var7, (Integer)var5.get(0), var8[0], var8[1], var8[2]);
@@ -1933,6 +1992,7 @@ public final class WorldBossSpawnHelper {
                 var11.expand(var8[0], var8[2]);
             }
             WorldBossSpawnHelper.loadManualBosses();
+            for (var entry : MISSING_WORLD_BOSSES) bossByGroupId.putIfAbsent(entry.groupId, entry);
             Grasscutter.getLogger().info("WorldBossSpawnHelper trounce-flower patch v8 active \u2014 indexed {} world bosses across {} synthetic blocks", (Object)bossByGroupId.size(), (Object)blockPatchById.size());
             // ** MonitorExit[var0] (shouldn't be in output)
             return;

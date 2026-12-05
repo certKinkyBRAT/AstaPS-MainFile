@@ -32,6 +32,8 @@ public final class GatherInteractHelper {
    private static final IntSet breakFirstGadgetIds = IntOpenHashSet.of(new int[]{70540028, 70520018, 70520019, 70510005});
    private static final IntSet breakFirstPointTypes = IntOpenHashSet.of(2029, 3006);
    private static final IntSet breakFirstItemIds = IntOpenHashSet.of(100033, 100054);
+   private static final int LAND_ROMARITIME_FLOWER = 70540055;
+   private static final int UNDERWATER_ROMARITIME_FLOWER = 70540068;
    private static final int ORE_SHELL_GADGET_ID = 70520018;
 
    private GatherInteractHelper() {
@@ -120,6 +122,8 @@ public final class GatherInteractHelper {
    private static int resolveUnlockMode(EntityGadget var0) {
       if (var0 == null) {
          return 0;
+      } else if (isLandRomaritimeFlower(var0)) {
+         return UNLOCK_EXPLICIT;
       } else if (!breakFirstGadgetIds.contains(var0.getGadgetId()) && !hasOreJsonName(var0)) {
          String var1 = resolveServerController(var0);
          if (var1 != null) {
@@ -184,6 +188,12 @@ public final class GatherInteractHelper {
             if (var2 != null) {
                return var2;
             }
+         }
+
+         if (isLandRomaritimeFlower(var0) || var0.getGadgetId() == UNDERWATER_ROMARITIME_FLOWER) {
+            ensureGadgetIndex();
+            var exactGather = byGadgetId.get(var0.getGadgetId());
+            if (exactGather != null) return exactGather;
          }
 
          SpawnDataEntry var9 = var0.getSpawnEntry();
@@ -322,11 +332,16 @@ public final class GatherInteractHelper {
       }
    }
 
+   static boolean isLandRomaritimeFlower(EntityGadget gadget) {
+      return gadget.getGadgetId() == LAND_ROMARITIME_FLOWER;
+   }
+
    /** Fire/Ice/Sakura elemental flora and ElementFlora controllers. */
    public static boolean isElementalFlora(EntityGadget gadget) {
       if (gadget == null) {
          return false;
       }
+      if (isLandRomaritimeFlower(gadget)) return true;
       String controller = resolveServerController(gadget);
       if (controller != null
          && (controller.equals("ElementFlora")
@@ -393,7 +408,9 @@ public final class GatherInteractHelper {
       }
 
       boolean unlock = false;
-      if (isCherryPetals(gadget)) {
+      if (isLandRomaritimeFlower(gadget)) {
+         unlock = element == emu.grasscutter.game.props.ElementType.Water;
+      } else if (isCherryPetals(gadget)) {
          unlock = element == emu.grasscutter.game.props.ElementType.Electric;
       } else if (isFireFlora(gadget)) {
          unlock =

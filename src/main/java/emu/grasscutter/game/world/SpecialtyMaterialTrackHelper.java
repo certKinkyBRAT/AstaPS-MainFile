@@ -1,6 +1,7 @@
 package emu.grasscutter.game.world;
 
 import emu.grasscutter.Grasscutter;
+import emu.grasscutter.data.GameDepot;
 import emu.grasscutter.game.managers.mapmark.MapMark;
 import emu.grasscutter.game.managers.mapmark.MapMarksManager;
 import emu.grasscutter.game.player.Player;
@@ -15,7 +16,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
@@ -31,7 +34,14 @@ public final class SpecialtyMaterialTrackHelper {
     private static final Path MATERIALS_FILE = Path.of("data", "specialty_materials_points.json");
     private static final String MARK_PREFIX = "Specialty:";
     private static final String LEGACY_PREFIX = "mat:";
-    private static volatile Map<Integer, List<Position>> byItemId;
+    private static volatile Map<Integer, List<CollectionPoint>> byItemId;
+
+    private record CollectionPoint(int sceneId, int groupId, int configId, Position position) {
+        boolean isAvailable(Player player) {
+            Scene scene = player.getWorld() == null ? null : player.getWorld().getScenes().get(sceneId);
+            return !OpenWorldSpawnHelper.isEntityRespawnBlocked(scene, groupId, configId);
+        }
+    }
 
     private SpecialtyMaterialTrackHelper() {}
 
@@ -39,7 +49,7 @@ public final class SpecialtyMaterialTrackHelper {
         if (byItemId != null) return;
         synchronized (SpecialtyMaterialTrackHelper.class) {
             if (byItemId != null) return;
-            Map<Integer, List<Position>> map = new HashMap<>();
+            Map<Integer, List<CollectionPoint>> map = new HashMap<>();
             try {
                 if (Files.isRegularFile(MATERIALS_FILE)) {
                     String raw = Files.readString(MATERIALS_FILE, StandardCharsets.UTF_8);
@@ -51,11 +61,25 @@ public final class SpecialtyMaterialTrackHelper {
                         float x = o.get("x").getAsFloat();
                         float y = o.has("y") ? o.get("y").getAsFloat() : 0f;
                         float z = o.get("z").getAsFloat();
-                        map.computeIfAbsent(itemId, k -> new ArrayList<>()).add(new Position(x, y, z));
+                        int id = o.get("id").getAsInt();
+                        map.computeIfAbsent(itemId, k -> new ArrayList<>()).add(
+                                new CollectionPoint(3, NodKraiExploreSpawnHelper.specialtyGroupId(id),
+                                        id, new Position(x, y, z)));
                     }
                 }
             } catch (Throwable t) {
                 Grasscutter.getLogger().warn("SpecialtyMaterialTrackHelper load fail: {}", t.toString());
+            }
+            for (var entries : GameDepot.getSpawnLists().values()) {
+                for (var entry : entries) {
+                    if (entry.getGatherItemId() <= 0 || entry.getGroup() == null
+                            || entry.getPos() == null
+                            || !OpenWorldSpawnHelper.isLocalSpecialty(entry.getGatherItemId())) continue;
+                    var group = entry.getGroup();
+                    map.computeIfAbsent(entry.getGatherItemId(), ignored -> new ArrayList<>()).add(
+                            new CollectionPoint(group.getSceneId(), group.getGroupId(),
+                                    entry.getConfigId(), entry.getPos()));
+                }
             }
             byItemId = map;
             Grasscutter.getLogger()
@@ -74,6 +98,8 @@ public final class SpecialtyMaterialTrackHelper {
                 return "Dracolite";
             case 101254:
                 return "Skysplit Gem";
+            case 101233:
+                return "Romaritime Flower";
             case 101235:
                 return "Lumidouce Bell";
             case 101268:
@@ -101,7 +127,7 @@ public final class SpecialtyMaterialTrackHelper {
                         || name.startsWith("Skysplit")
                         || name.startsWith("Clearwater")
                         || name.startsWith("Pale")
-                        || name.startsWith("Material")
+                        || name.startsWith("Material") && name.matches("Material \\d+#\\d+")
                         // Legacy marks created before the rename still carry the old Chinese names.
                         // Kept as escapes so /trackmat clear can still remove them.
                         || name.startsWith("\u67af\u53f6")
@@ -129,6 +155,7 @@ public final class SpecialtyMaterialTrackHelper {
         aliases.put("dracolite", 101255);
         aliases.put("skysplit", 101254);
         aliases.put("lumidouce", 101235);
+        aliases.put("romaritime flower", 101233);
         aliases.put("icelea", 101268);
         aliases.put("pineamber", 101269);
         aliases.put("pine", 101269);
@@ -143,8 +170,12 @@ public final class SpecialtyMaterialTrackHelper {
     public static int track(Player player, int itemId) {
         if (player == null || itemId <= 0) return 0;
         ensureLoaded();
-        List<Position> points = byItemId.get(itemId);
-        if (points == null || points.isEmpty()) return 0;
+        List<CollectionPoint> points = byItemId.getOrDefault(itemId, List.of()).stream()
+                .filter(point -> point.isAvailable(player))
+                .sorted(Comparator.comparingDouble(point -> point.sceneId() == player.getSceneId()
+                        ? point.position().computeDistance(player.getPosition()) : Double.MAX_VALUE))
+                .toList();
+        if (points.isEmpty()) return 0;
 
         MapMarksManager mgr = player.getMapMarksManager();
         Map<String, MapMark> marks = mgr.getMapMarks();
@@ -159,19 +190,23 @@ public final class SpecialtyMaterialTrackHelper {
 
         String baseName = displayName(itemId);
         int added = 0;
-        for (Position pos : points) {
+        var hints = new LinkedHashSet<Position>();
+        for (var point : points) {
             if (marks.size() >= MapMarksManager.mapMarkMaxCount) break;
-            String name = baseName + "#" + (added + 1);
+            String name = MARK_PREFIX + " " + baseName + " #" + (added + 1);
             MapMark mark =
                     new MapMark(
-                            3,
+                            point.sceneId(),
                             name,
-                            pos,
+                            point.position(),
                             MapMarkPointType.MapMarkPointType_COLLECTION,
                             MapMarkFromType.MapMarkFromType_NOE,
                             0,
                             0);
-            if (mgr.addMapMark(mark)) added++;
+            if (mgr.addMapMark(mark)) {
+                added++;
+                if (point.sceneId() == 3) hints.add(point.position());
+            }
         }
 
         try {
@@ -181,7 +216,7 @@ public final class SpecialtyMaterialTrackHelper {
         player.getSession().send(new PacketMarkMapRsp(marks));
         // Detector notify carries materialId - client may show material-icon style hints.
         try {
-            player.getSession().send(new PacketOneoffGatherPointDetectorDataNotify(itemId, points));
+            player.getSession().send(new PacketOneoffGatherPointDetectorDataNotify(itemId, List.copyOf(hints)));
         } catch (Throwable t) {
             Grasscutter.getLogger().debug("detector notify failed: {}", t.toString());
         }

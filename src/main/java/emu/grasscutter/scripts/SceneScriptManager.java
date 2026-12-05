@@ -941,6 +941,9 @@ public class SceneScriptManager {
                 .filter(
                         m -> {
                             var entity = scene.getEntityByConfigId(m.config_id, group.id);
+                            var gather = GameData.getGatherDataMap().get(m.point_type);
+                            boolean specialty = gather != null
+                                    && OpenWorldSpawnHelper.isLocalSpecialty(gather.getItemId());
                             return shouldSpawnGadget(
                                     entity != null && entity.getGroupId() == group.id,
                                     groupInstance.isScriptGadgetDestroyed(m.config_id),
@@ -949,7 +952,7 @@ public class SceneScriptManager {
                                     m.persistent
                                             || emu.grasscutter.game.world.OpenWorldSpawnHelper
                                                     .isPermanentGatherPoint(m.point_type),
-                                    groupInstance.getDeadEntities().contains(m.config_id));
+                                    !specialty && groupInstance.getDeadEntities().contains(m.config_id));
                         })
                 .map(g -> createGadget(group.id, group.block_id, g, groupInstance.getCachedGadgetState(g)))
                 .filter(Objects::nonNull)
@@ -1404,6 +1407,17 @@ public class SceneScriptManager {
     }
 
     public EntityGadget createGadget(int groupId, int blockId, SceneGadget g, int state) {
+        if (g != null) {
+            var gather = GameData.getGatherDataMap().get(g.point_type);
+            if (gather != null && OpenWorldSpawnHelper.isLocalSpecialty(gather.getItemId())) {
+                if (OpenWorldSpawnHelper.isEntityRespawnBlocked(getScene(), groupId, g.config_id)) {
+                    return null;
+                }
+                // A newly respawned plant starts in the authored state (including elemental locks).
+                var instance = getCachedGroupInstances().get(groupId);
+                if (instance != null && instance.getDeadEntities().contains(g.config_id)) state = g.state;
+            }
+        }
         if (!emu.grasscutter.game.dailytask.DailyTaskGroupLifecycle.maySpawn(this, groupId)) return null;
         if (scene.getSceneType() == SceneType.SCENE_WORLD
                 && !scene.getBlossomManager().isActiveAuthoredGadget(groupId, g.config_id, g.gadget_id))
@@ -1513,6 +1527,10 @@ public class SceneScriptManager {
             return null;
         }
 
+        if (OpenWorldSpawnHelper.usesFixedMonsterCooldown(activeScene, groupId, monster.monster_id)
+                && OpenWorldSpawnHelper.isEntityRespawnBlocked(activeScene, groupId, monster.config_id)) {
+            return null;
+        }
         var data = GameData.getMonsterDataMap().get(monster.monster_id);
         var dungeon = activeScene.getDungeonManager();
         var players = activeScene.getPlayers();

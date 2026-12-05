@@ -2,26 +2,32 @@ package emu.grasscutter.game.world;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.google.protobuf.ByteString;
 import emu.grasscutter.Grasscutter;
 import emu.grasscutter.ServerResourceFixture;
 import emu.grasscutter.data.GameData;
+import emu.grasscutter.data.binout.AbilityModifier.AbilityModifierAction;
 import emu.grasscutter.data.excels.EnvAnimalGatherConfigData;
 import emu.grasscutter.data.excels.GadgetData;
 import emu.grasscutter.data.excels.dungeon.DungeonData;
 import emu.grasscutter.data.excels.monster.MonsterData;
+import emu.grasscutter.game.ability.actions.ActionKillSelf;
 import emu.grasscutter.game.dungeons.DomainDungeonHelper;
 import emu.grasscutter.game.dungeons.DungeonManager;
 import emu.grasscutter.game.dungeons.DungeonSystem;
 import emu.grasscutter.game.entity.EntityGadget;
 import emu.grasscutter.game.entity.EntityMonster;
+import emu.grasscutter.game.props.FightProperty;
 import emu.grasscutter.game.props.SceneType;
 import emu.grasscutter.game.world.TestWorld.TestPlayer;
 import emu.grasscutter.game.world.TestWorld.TestScene;
 import emu.grasscutter.game.world.data.TeleportProperties;
 import emu.grasscutter.net.proto.GadgetInteractReqOuterClass.GadgetInteractReq;
+import emu.grasscutter.net.proto.VisionTypeOuterClass.VisionType;
 import emu.grasscutter.scripts.ScriptLoader;
 import emu.grasscutter.server.event.player.PlayerTeleportEvent.TeleportType;
 import emu.grasscutter.utils.JsonUtils;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.*;
@@ -64,6 +70,54 @@ final class WorldQuestFixesTest {
         world = TestWorld.create(player);
         scene = new TestScene(world, 3, SceneType.SCENE_WORLD);
         player.setScene(scene);
+    }
+
+    @Test
+    void stampingDeviceNativeKillActionDespawnsItsModelAndOwnedProjectileOnce() {
+        var removed = new ArrayList<Integer>();
+        scene = new TestScene(world, 3, SceneType.SCENE_WORLD) {
+            @Override
+            public void removeEntity(emu.grasscutter.game.entity.GameEntity entity, VisionType type) {
+                assertEquals(VisionType.VisionType_VISION_REMOVE, type);
+                if (getEntities().containsKey(entity.getId())) removed.add(entity.getId());
+                super.removeEntity(entity, type);
+            }
+        };
+        var boss = new EntityMonster(scene, decode(MonsterData.class,
+                "{id:24100103,type:'MONSTER_BOSS',hpBase:1000,affix:[]}"), new Position(), new Position(), 1);
+        boss.setGroupId(133607102);
+        boss.setFightProperty(FightProperty.FIGHT_PROP_MAX_HP, 1000f);
+        boss.setFightProperty(FightProperty.FIGHT_PROP_CUR_HP, 1000f);
+        var device = new EntityMonster(scene, decode(MonsterData.class,
+                "{id:24100201,type:'MONSTER_ORDINARY',hpBase:100,affix:[]}"), new Position(), new Position(), 1);
+        device.setOwnerEntityId(boss.getId());
+        scene.getEntities().put(boss.getId(), boss);
+        scene.getEntities().put(device.getId(), device);
+        var gadgetData = GameData.getGadgetDataMap();
+        int bulletId = 42410012;
+        var previous = gadgetData.put(bulletId, decode(GadgetData.class, "{id:%d}", bulletId));
+        try {
+            var projectile = new EntityGadget(scene, bulletId, new Position());
+            projectile.setOwner(device);
+            var unrelated = new EntityGadget(scene, bulletId, new Position());
+            scene.getEntities().put(projectile.getId(), projectile);
+            scene.getEntities().put(unrelated.getId(), unrelated);
+            KnuckleDuckleCombat.reserveDeviceSpawn(boss, null, new AbilityModifierAction(), new Position());
+            var killSelf = new ActionKillSelf();
+            var action = new AbilityModifierAction();
+            action.configIdArray = new int[] {24100202};
+            assertTrue(killSelf.execute(null, action, ByteString.EMPTY, device));
+            assertTrue(scene.getEntities().containsKey(device.getId()));
+            action.configIdArray = new int[] {24100201, 24100202};
+            assertTrue(killSelf.execute(null, action, ByteString.EMPTY, device));
+            assertTrue(killSelf.execute(null, action, ByteString.EMPTY, device));
+            assertEquals(List.of(device.getId(), projectile.getId()), removed);
+            assertEquals(950f, boss.getFightProperty(FightProperty.FIGHT_PROP_CUR_HP));
+            assertSame(unrelated, scene.getEntities().get(unrelated.getId()));
+        } finally {
+            if (previous == null) gadgetData.remove(bulletId);
+            else gadgetData.put(bulletId, previous);
+        }
     }
 
     @Test

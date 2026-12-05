@@ -86,6 +86,7 @@ import java.util.regex.Pattern;
 public final class WorldBossSpawnHelper {
     private static final int OPEN_WORLD_SCENE_ID = 3;
     public static final int OCEANID_GROUP = 133102769;
+    static final float OCEANID_PLATFORM_Y = 200.54901f;
     private static final int CRYO_HYPOSTASIS_GROUP = 133008657;
     private static final int VISHAP_HERD_GROUP = 155005095;
     private static final int VISHAP_HERD_SCENE = 5;
@@ -299,10 +300,10 @@ public final class WorldBossSpawnHelper {
 
     public static Position resolveOceanidGadgetPosition(
             int groupId, int configId, int gadgetId, Position authoredPosition) {
-        if (isOceanidPlatform(groupId, gadgetId)) return authoredPosition.clone().setY(199.5f);
+        if (isOceanidPlatform(groupId, gadgetId)) return authoredPosition.clone().setY(OCEANID_PLATFORM_Y);
         // Lua still chooses one of the four original worktops and uses its config ID.
         if (isOceanidChallengeGadget(groupId, configId, gadgetId)) {
-            return new Position(1788.556f, 199.9f, 277.001f);
+            return new Position(1788.556f, OCEANID_PLATFORM_Y + 0.4f, 277.001f);
         }
         return authoredPosition;
     }

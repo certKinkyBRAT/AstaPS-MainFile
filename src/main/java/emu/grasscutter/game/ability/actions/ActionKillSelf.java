@@ -7,6 +7,7 @@ import emu.grasscutter.game.ability.Ability;
 import emu.grasscutter.game.entity.EntityAvatar;
 import emu.grasscutter.game.entity.EntityBaseGadget;
 import emu.grasscutter.game.entity.GameEntity;
+import emu.grasscutter.game.world.KnuckleDuckleCombat;
 import emu.grasscutter.net.proto.VisionTypeOuterClass.VisionType;
 import java.util.Arrays;
 
@@ -36,6 +37,8 @@ public final class ActionKillSelf extends AbilityActionHandler {
         if (target instanceof EntityAvatar) {
             return true;
         }
+
+        if (KnuckleDuckleCombat.finishDeviceKillAction(target, action.configIdArray)) return true;
 
         if (action.configIdArray != null && action.configIdArray.length > 0) {
             if (!(target instanceof EntityBaseGadget gadget)

@@ -4,11 +4,16 @@ import emu.grasscutter.config.Configuration;
 import emu.grasscutter.data.binout.AbilityModifier.AbilityModifierAction;
 import emu.grasscutter.game.ability.Ability;
 import emu.grasscutter.game.entity.EntityAvatar;
+import emu.grasscutter.game.entity.EntityClientGadget;
+import emu.grasscutter.game.entity.EntityGadget;
 import emu.grasscutter.game.entity.EntityMonster;
 import emu.grasscutter.game.entity.GameEntity;
 import emu.grasscutter.game.props.FightProperty;
+import emu.grasscutter.net.proto.VisionTypeOuterClass.VisionType;
 import emu.grasscutter.server.packet.send.PacketEntityFightPropUpdateNotify;
+import emu.grasscutter.server.packet.send.PacketSceneEntityDisappearNotify;
 import emu.grasscutter.server.packet.send.PacketServerGlobalValueChangeNotify;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.WeakHashMap;
 
@@ -17,6 +22,9 @@ public final class KnuckleDuckleCombat {
     private static final String DEVICE_STATE = "_ABILITY_RoboDuck_State_";
     private static final String SHIELD_BREAK = "_ABILITY_Gastrobot_ShieldBreak_";
     private static final String SHRINK_WARD_ABILITY = "RoboDuck_Explode_FollowBullet";
+    private static final String DEVICE_IMPACT_STATE = "AstaPS_StampingDeviceCommitted";
+    private static final float IMPACT_PENDING = 1f;
+    private static final float IMPACT_SETTLED = 2f;
     private static final int DEVICE_COUNT = 5;
     private static final int WARD_HIT = 21;
     private static final Map<EntityMonster, Phase> phases = new WeakHashMap<>();
@@ -103,11 +111,28 @@ public final class KnuckleDuckleCombat {
             return;
         }
         if (!isDevice(target)) return;
+        if ("RoboDuck_Explode_Die".equals(name)) {
+            finishDevice((EntityMonster) target);
+            return;
+        }
         // The original client handler sets this modifier after Electro-Charged or
         // Lunar-Charged fills the meter. Destroying the device uses the same action.
         if ("RoboDuck_Interact_Action".equals(name) || "RoboDuck_Interact_ShockFull".equals(name)) {
             activate((EntityMonster) target, false);
         }
+    }
+
+    /** The native device death action lists monster templates in configIdArray. */
+    public static boolean finishDeviceKillAction(GameEntity target, int[] configIds) {
+        if (configIds == null || !isDevice(target)
+                || Arrays.stream(configIds).noneMatch(id -> id == target.getEntityTypeId())) return false;
+        finishDevice((EntityMonster) target);
+        return true;
+    }
+
+    private static synchronized void finishDevice(EntityMonster device) {
+        var owner = device.getScene().getEntities().get(device.getOwnerEntityId());
+        if (owner instanceof EntityMonster boss) settle(boss, device, phases.get(boss));
     }
 
     public static void afterDeviceDamage(EntityMonster device, int attackerId) {
@@ -128,7 +153,7 @@ public final class KnuckleDuckleCombat {
                 || !boss.isAlive()) return;
         var phase = phases.get(boss);
         if (phase == null || phase.ward == 0
-                || device.getGlobalAbilityValues().putIfAbsent("AstaPS_StampingDeviceCommitted", 1f) != null) return;
+                || device.getGlobalAbilityValues().putIfAbsent(DEVICE_IMPACT_STATE, IMPACT_PENDING) != null) return;
 
         if (startExplosion) scene.broadcastPacket(new PacketServerGlobalValueChangeNotify(device, DEVICE_STATE, 2f));
         int ticks = Math.max(1, 1500 / Math.max(1, Configuration.GAME_INFO.tickRateMs));
@@ -137,7 +162,15 @@ public final class KnuckleDuckleCombat {
 
     private static synchronized void settle(EntityMonster boss, EntityMonster device, Phase phase) {
         var scene = boss.getScene();
-        if (phases.get(boss) != phase || phase.ward == 0 || !boss.isAlive()
+        var previousImpact = device.getGlobalAbilityValues().put(DEVICE_IMPACT_STATE, IMPACT_SETTLED);
+        boolean firstSettlement = !Float.valueOf(IMPACT_SETTLED).equals(previousImpact);
+        if (firstSettlement && scene.getEntities().get(device.getId()) == null) {
+            // The normal death path may already have removed the entity with VISION_DIE.
+            scene.broadcastPacket(new PacketSceneEntityDisappearNotify(device, VisionType.VisionType_VISION_REMOVE));
+        }
+        removeSpentDevice(device);
+        if (!firstSettlement || phase == null
+                || phases.get(boss) != phase || phase.ward == 0 || !boss.isAlive()
                 || scene.getEntities().get(boss.getId()) != boss) return;
 
         int remainingWard = phase.applyDeviceImpact();
@@ -146,7 +179,6 @@ public final class KnuckleDuckleCombat {
                 Math.max(1f, hp - boss.getFightProperty(FightProperty.FIGHT_PROP_MAX_HP) * 0.05f));
         scene.broadcastPacket(new PacketEntityFightPropUpdateNotify(boss, FightProperty.FIGHT_PROP_CUR_HP));
 
-        if (scene.getEntities().get(device.getId()) == device) scene.removeEntity(device);
         if (remainingWard == 0) {
             if (boss.getGlobalAbilityValues().getOrDefault(SHIELD_BREAK, 0f) != 2f) {
                 boss.getGlobalAbilityValues().put(SHIELD_BREAK, 2f);
@@ -155,12 +187,39 @@ public final class KnuckleDuckleCombat {
         }
     }
 
+    private static void removeSpentDevice(EntityMonster device) {
+        var scene = device.getScene();
+        // The explosion has already played. VISION_DIE can leave the animation model active.
+        scene.removeEntity(device, VisionType.VisionType_VISION_REMOVE);
+        var projectiles = scene.getEntities().values().stream()
+                .filter(entity -> isOwnedDeviceProjectile(entity, device.getId())).toList();
+        for (var projectile : projectiles) {
+            if (projectile instanceof EntityClientGadget client && client.getOwner() != null) {
+                client.getOwner().getTeamManager().getGadgets().remove(client);
+            }
+            scene.removeEntity(projectile, VisionType.VisionType_VISION_REMOVE);
+        }
+    }
+
+    private static boolean isOwnedDeviceProjectile(GameEntity entity, int deviceId) {
+        if (entity instanceof EntityClientGadget gadget) {
+            return isDeviceProjectile(gadget.getGadgetId())
+                    && (gadget.getOwnerEntityId() == deviceId || gadget.getPropOwnerEntityId() == deviceId);
+        }
+        return entity instanceof EntityGadget gadget && isDeviceProjectile(gadget.getGadgetId())
+                && gadget.getOwner() != null && gadget.getOwner().getId() == deviceId;
+    }
+
+    private static boolean isDeviceProjectile(int gadgetId) {
+        return gadgetId == 42410011 || gadgetId == 42410012;
+    }
+
     public static synchronized void clearDevices(EntityMonster boss) {
         phases.remove(boss);
         var scene = boss.getScene();
         scene.getEntities().values().stream()
                 .filter(entity -> entity instanceof EntityMonster device && device.getOwnerEntityId() == boss.getId()
                         && WorldBossSpawnHelper.isKnuckleStampingDevice(device.getEntityTypeId()))
-                .toList().forEach(scene::removeEntity);
+                .map(EntityMonster.class::cast).toList().forEach(KnuckleDuckleCombat::removeSpentDevice);
     }
 }

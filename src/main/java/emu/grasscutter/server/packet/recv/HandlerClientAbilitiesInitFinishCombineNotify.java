@@ -32,7 +32,7 @@ public class HandlerClientAbilitiesInitFinishCombineNotify extends PacketHandler
 
         for (EntityAbilityInvokeEntry entry : notif.getEntityInvokeListList()) {
             for (AbilityInvokeEntry ability : entry.getInvokesList()) {
-                player.getAbilityManager().onAbilityInvoke(ability);
+                if (!player.getAbilityManager().onAbilityInvoke(ability)) continue;
                 player.getClientAbilityInitFinishHandler().addEntry(ability.getForwardType(), ability);
             }
 

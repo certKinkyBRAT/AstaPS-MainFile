@@ -164,7 +164,9 @@ public class ActionCreateGadget extends AbilityActionHandler {
         // Raiden Mitakenarukami echoes / vajras: client places them via ConfigBornByGlobalValue
         // (not implemented server-side). A server copy stacks at the boss origin and looks like
         // several skills firing at once; KillSelf+otherTargets then also mis-cleans the wrong set.
-        if (isMitakenarukamiClientSkillObj(action.gadgetID)) {
+        // Kenki phantoms animate and expire on the client that runs the boss ability.
+        if (isMitakenarukamiClientSkillObj(action.gadgetID)
+                || emu.grasscutter.game.world.WorldBossSpawnHelper.isMaguuClientPhantom(entity, action.gadgetID)) {
             return true;
         }
 

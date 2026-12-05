@@ -265,9 +265,9 @@ public final class WorldBossSpawnHelper {
 
     public static int bossHpMultiplier(int worldLevel) {
         return switch (worldLevel) {
-            case 7, 8 -> 4;
-            case 9 -> 7;
-            default -> 1;
+            case 7, 8 -> 20;
+            case 9 -> 35;
+            default -> 5;
         };
     }
 
@@ -292,9 +292,44 @@ public final class WorldBossSpawnHelper {
         return groupId == OCEANID_GROUP && gadgetId >= 70380016 && gadgetId <= 70380018;
     }
 
+    public static Position resolveOceanidGadgetPosition(
+            int groupId, int configId, int gadgetId, Position authoredPosition) {
+        if (isOceanidPlatform(groupId, gadgetId)) return authoredPosition.clone().addY(4.6f);
+        // Lua still chooses one of the four original worktops and uses its config ID.
+        if (groupId == OCEANID_GROUP && gadgetId == 70360001
+                && configId >= 769062 && configId <= 769065) {
+            return new Position(1788.556f, 200.5f, 277.001f);
+        }
+        return authoredPosition;
+    }
+
     public static boolean isQuestOnlyArenaGadget(int groupId, int gadgetId) {
         return (groupId == KNUCKLE_DUCKLE_GROUP && gadgetId == 70220229)
                 || (groupId == ICEWIND_SUITE_GROUP && (gadgetId == 70330531 || gadgetId == 70330532));
+    }
+
+    public static boolean isKnuckleShieldModifier(GameEntity entity, String modifierName) {
+        return entity instanceof EntityMonster monster && isKnuckleShieldModifier(
+                monster.getScene().getId(), monster.getGroupId(), monster.getMonsterData().getId(),
+                modifierName);
+    }
+
+    static boolean isKnuckleShieldModifier(int sceneId, int groupId, int monsterId, String modifierName) {
+        return sceneId == OPEN_WORLD_SCENE_ID && groupId == KNUCKLE_DUCKLE_GROUP
+                && monsterId == KNUCKLE_DUCKLE_BATTLE_MONSTER
+                && ("UNIQUE_Gastrobot_Pose_Enhanced_Shield".equals(modifierName)
+                    || "UNIQUE_Gastrobot_Pose_Enhanced_Shield_Abyss".equals(modifierName));
+    }
+
+    public static boolean isMaguuClientPhantom(GameEntity entity, int gadgetId) {
+        return entity instanceof EntityMonster monster && isMaguuClientPhantom(
+                monster.getScene().getId(), monster.getGroupId(), monster.getMonsterData().getId(), gadgetId);
+    }
+
+    static boolean isMaguuClientPhantom(int sceneId, int groupId, int monsterId, int gadgetId) {
+        return sceneId == OPEN_WORLD_SCENE_ID && groupId == MAGUU_KENKI_GROUP
+                && monsterId == 25090101
+                && (gadgetId == 42509005 || (gadgetId >= 42509009 && gadgetId <= 42509015));
     }
 
     public static boolean isKnuckleArenaBird(int groupId, int monsterId) {

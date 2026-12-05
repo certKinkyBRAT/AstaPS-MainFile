@@ -12,7 +12,7 @@ public final class HandlerClientAbilityChangeNotify extends PacketHandler {
 
         var player = session.getPlayer();
         for (var entry : notif.getInvokesList()) {
-            player.getAbilityManager().onAbilityInvoke(entry);
+            if (!player.getAbilityManager().onAbilityInvoke(entry)) continue;
             player.getAbilityInvokeHandler().addEntry(entry.getForwardType(), entry);
         }
         player.getAbilityManager().flushPendingBoL();

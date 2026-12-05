@@ -187,6 +187,8 @@ public class Ability {
                     }
                 }
 
+                if (emu.grasscutter.game.world.WorldBossSpawnHelper.isKnuckleShieldModifier(
+                        owner, modifierAction.modifierName)) continue;
                 var modifierData = data.modifiers.get(modifierAction.modifierName);
                 owner.onAddAbilityModifier(modifierData, this, modifierAction.modifierName);
             }

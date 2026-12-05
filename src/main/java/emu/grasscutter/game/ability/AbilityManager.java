@@ -405,21 +405,22 @@ public final class AbilityManager extends BasePlayerManager {
         }
     }
 
-    public void onAbilityInvoke(AbilityInvokeEntry invoke) throws Exception {
+    /** Process the invoke and return whether the sender's original event should be forwarded. */
+    public boolean onAbilityInvoke(AbilityInvokeEntry invoke) throws Exception {
         if (invoke.getArgumentType()
             == AbilityInvokeArgument.AbilityInvokeArgument_ABILITY_META_CHANGE_NYX_VALUE) {
             NyxHelper.handleChangeNyxValue(this.player, invoke);
-            return;
+            return true;
         }
         if (invoke.getArgumentType()
             == AbilityInvokeArgument.AbilityInvokeArgument_ABILITY_META_ADD_SPECIAL_ENERGY_VALUE) {
             this.handleAddSpecialEnergy(invoke);
-            return;
+            return true;
         }
         if (invoke.getArgumentType()
             == AbilityInvokeArgument.AbilityInvokeArgument_ABILITY_META_UPDATE_TPS_WEAPON_AMMUNITION) {
             TpsWeaponSystem.onAmmunitionInvoke(this.player, invoke);
-            return;
+            return true;
         }
         Grasscutter.getLogger()
             .trace(
@@ -471,19 +472,21 @@ public final class AbilityManager extends BasePlayerManager {
                 == AbilityInvokeArgument.AbilityInvokeArgument_ABILITY_MIXIN_CHANGE_SNEZHNAYA_FRIGID_VAR) {
             this.logSnezhnayaFrigidInvoke(invoke);
             emu.grasscutter.game.player.SnezhnayaFrigid.onInvoke(this.player, invoke);
-            return;
+            return true;
         }
 
         if (invoke.getHead().getLocalId() != 0) {
             this.handleServerInvoke(invoke);
-            return;
+            return true;
         }
 
         switch (invoke.getArgumentType()) {
             case AbilityInvokeArgument_ABILITY_META_OVERRIDE_PARAM -> this.handleOverrideParam(invoke);
 
             case AbilityInvokeArgument_ABILITY_META_REINIT_OVERRIDEMAP -> this.handleReinitOverrideMap(invoke);
-            case AbilityInvokeArgument_ABILITY_META_MODIFIER_CHANGE -> this.handleModifierChange(invoke);
+            case AbilityInvokeArgument_ABILITY_META_MODIFIER_CHANGE -> {
+                return this.handleModifierChange(invoke);
+            }
             case AbilityInvokeArgument_ABILITY_MIXIN_COST_STAMINA -> this.handleMixinCostStamina(invoke);
             case AbilityInvokeArgument_ABILITY_ACTION_GENERATE_ELEM_BALL -> this.handleGenerateElemBall(invoke);
             case AbilityInvokeArgument_ABILITY_META_GLOBAL_FLOAT_VALUE -> this.handleGlobalFloatValue(invoke);
@@ -510,6 +513,7 @@ public final class AbilityManager extends BasePlayerManager {
                 }
             }
         }
+        return true;
     }
 
     /** Frigid invokes logged so far this session, capped so a long stay does not flood the log. */
@@ -1052,7 +1056,7 @@ public final class AbilityManager extends BasePlayerManager {
         }
     }
 
-    private void handleModifierChange(AbilityInvokeEntry invoke) throws Exception {
+    private boolean handleModifierChange(AbilityInvokeEntry invoke) throws Exception {
 
         var modChange = AbilityMetaModifierChange.parseFrom(invoke.getAbilityData());
         var head = invoke.getHead();
@@ -1066,7 +1070,7 @@ public final class AbilityManager extends BasePlayerManager {
         // which was built around this guard, is unchanged.
         var scene = this.player.getScene();
         if (scene == null) {
-            return;
+            return true;
         }
         var parentNameForGuard = modChange.getParentAbilityName();
         boolean hasParentName =
@@ -1083,14 +1087,14 @@ public final class AbilityManager extends BasePlayerManager {
                             + " modId=" + head.getInstancedModifierId()
                             + " localId=" + modChange.getModifierLocalId()
                             + " parentName=" + hasParentName + ")");
-            return;
+            return true;
         }
 
         // is_serverbuff_modifier has no named counterpart in the 7.0 AbilityInvokeEntryHead.
         if (false) {
 
             scene.broadcastPacket(new PacketAbilityInvocationsNotify(invoke));
-            return;
+            return true;
         }
 
         var entity = scene.getEntityById(invoke.getEntityId());
@@ -1099,7 +1103,7 @@ public final class AbilityManager extends BasePlayerManager {
                 Grasscutter.getLogger().debug("Entity not found: {}", invoke.getEntityId());
             }
 
-            return;
+            return true;
         }
 
         if (modChange.getAction() == ModifierAction.ModifierAction_ADDED) {
@@ -1149,7 +1153,7 @@ public final class AbilityManager extends BasePlayerManager {
                 Grasscutter.getLogger().trace("handleModifierChange: no ability data found for entityId={} parentAbility={}", invoke.getEntityId(), parentAbilityName);
                 emu.grasscutter.game.world.BossTraceHelper.dropped(
                         entity, "modifier add: no ability data for parent " + parentAbilityName);
-                return;
+                return true;
             }
 
             // Hymn reapplies modifiers when a stack changes. Reuse the weapon instance holding
@@ -1171,7 +1175,7 @@ public final class AbilityManager extends BasePlayerManager {
 
             if (instancedAbilityData.modifiers == null) {
                 Grasscutter.getLogger().trace("handleModifierChange: modifiers map is null for ability={} entityId={}", instancedAbilityData.abilityName, invoke.getEntityId());
-                return;
+                return true;
             }
             var modifierLocalId = modChange.getModifierLocalId();
             var modifierData = instancedAbilityData.modifierAt(modifierLocalId);
@@ -1184,7 +1188,17 @@ public final class AbilityManager extends BasePlayerManager {
                     "handleModifierChange: modifierLocalId={} out of bounds for ability={} (modifierCount={}), entityId={} modId={}",
                     modifierLocalId, instancedAbilityData.abilityName, instancedAbilityData.modifierCount(),
                     invoke.getEntityId(), head.getInstancedModifierId());
-                return;
+                return true;
+            }
+
+            if (emu.grasscutter.game.world.WorldBossSpawnHelper.isKnuckleShieldModifier(
+                    entity, instancedAbilityData.modifierNameAt(modifierLocalId))) {
+                // The reporting client has already applied the shield. Cancel the same instance
+                // on that client and suppress the original ADD for the rest of the scene.
+                var removal = modChange.toBuilder().setAction(ModifierAction.ModifierAction_REMOVED);
+                player.sendPacket(new PacketAbilityInvocationsNotify(
+                        invoke.toBuilder().setAbilityData(removal.build().toByteString()).build()));
+                return false;
             }
 
             if (entity.getInstancedModifiers().containsKey(head.getInstancedModifierId())) {
@@ -1460,6 +1474,7 @@ public final class AbilityManager extends BasePlayerManager {
         } catch (Throwable ignored) {
             // Compatibility hook must not affect modifier state.
         }
+        return true;
     }
 
     private static boolean isLightLockAbility(AbilityData data) {

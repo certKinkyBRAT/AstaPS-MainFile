@@ -42,11 +42,46 @@ final class WorldBossEncounterTest {
     }
 
     @Test
-    void bossHpScalesOnlyAtTheRequestedWorldLevels() {
-        assertEquals(1, WorldBossSpawnHelper.bossHpMultiplier(6));
-        assertEquals(4, WorldBossSpawnHelper.bossHpMultiplier(7));
-        assertEquals(4, WorldBossSpawnHelper.bossHpMultiplier(8));
-        assertEquals(7, WorldBossSpawnHelper.bossHpMultiplier(9));
+    void bossHpIsFiveTimesThePreviousMultiplierAtEveryWorldLevel() {
+        for (int level = 0; level <= 6; level++) {
+            assertEquals(5, WorldBossSpawnHelper.bossHpMultiplier(level));
+        }
+        assertEquals(20, WorldBossSpawnHelper.bossHpMultiplier(7));
+        assertEquals(20, WorldBossSpawnHelper.bossHpMultiplier(8));
+        assertEquals(35, WorldBossSpawnHelper.bossHpMultiplier(9));
+    }
+
+    @Test
+    void oceanidUsesTheCenterTileForAllFourNativeChallengeWorktops() {
+        var original = new Position(1800f, 195.5f, 285f);
+        for (int configId = 769062; configId <= 769065; configId++) {
+            var position = WorldBossSpawnHelper.resolveOceanidGadgetPosition(
+                    133102769, configId, 70360001, original);
+            assertEquals(1788.556f, position.getX());
+            assertEquals(200.5f, position.getY());
+            assertEquals(277.001f, position.getZ());
+        }
+        var tile = WorldBossSpawnHelper.resolveOceanidGadgetPosition(133102769, 769005, 70380016, original);
+        assertEquals(200.1f, tile.getY(), 0.001f);
+        assertEquals(195.5f, original.getY());
+        assertSame(original, WorldBossSpawnHelper.resolveOceanidGadgetPosition(
+                133102770, 769062, 70360001, original));
+    }
+
+    @Test
+    void shieldsAndPhantomGadgetsAreFilteredOnlyForTheirWorldBoss() {
+        assertTrue(WorldBossSpawnHelper.isKnuckleShieldModifier(
+                3, 133607102, 24100103, "UNIQUE_Gastrobot_Pose_Enhanced_Shield"));
+        assertTrue(WorldBossSpawnHelper.isKnuckleShieldModifier(
+                3, 133607102, 24100103, "UNIQUE_Gastrobot_Pose_Enhanced_Shield_Abyss"));
+        assertFalse(WorldBossSpawnHelper.isKnuckleShieldModifier(
+                3, 133607103, 24100103, "UNIQUE_Gastrobot_Pose_Enhanced_Shield_Abyss"));
+        assertFalse(WorldBossSpawnHelper.isKnuckleShieldModifier(
+                3, 133607102, 24100103, "Gastrobot_Pose_Enhanced"));
+        assertTrue(WorldBossSpawnHelper.isMaguuClientPhantom(3, 133212378, 25090101, 42509005));
+        assertTrue(WorldBossSpawnHelper.isMaguuClientPhantom(3, 133212378, 25090101, 42509010));
+        assertFalse(WorldBossSpawnHelper.isMaguuClientPhantom(3, 133212378, 25090101, 42509008));
+        assertFalse(WorldBossSpawnHelper.isMaguuClientPhantom(3, 133212378, 25090103, 42509010));
     }
 
     @Test

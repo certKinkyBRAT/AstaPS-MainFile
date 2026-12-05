@@ -6,13 +6,48 @@ import emu.grasscutter.ServerResourceFixture;
 import emu.grasscutter.data.GameData;
 import emu.grasscutter.data.excels.ItemData;
 import emu.grasscutter.game.inventory.GameItem;
+import emu.grasscutter.game.inventory.ItemType;
 import emu.grasscutter.utils.JsonUtils;
 import java.util.ArrayList;
+import java.util.HashMap;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 @ExtendWith(ServerResourceFixture.class)
 class WorldBossRewardBatchTest {
+    @Test
+    void baptistPaysEveryWorldLevelWhenItsRewardTablesAreMissing() {
+        int[] materialsAndCurrencies = {101, 102, 105, 202, 105003, 113045,
+                104111, 104112, 104121, 104122, 104141, 104142, 104161, 104162};
+        int[] artifacts = {57510, 57511, 57513, 57520, 57522, 57524};
+        var itemData = GameData.getItemDataMap();
+        var previous = new HashMap<Integer, ItemData>();
+        try {
+            for (int id : materialsAndCurrencies) {
+                previous.put(id, itemData.put(id, JsonUtils.decode(
+                        "{\"id\":" + id + ",\"itemType\":\"ITEM_MATERIAL\"}", ItemData.class)));
+            }
+            for (int id : artifacts) {
+                previous.put(id, itemData.put(id, JsonUtils.decode(
+                        "{\"id\":" + id + ",\"itemType\":\"ITEM_RELIQUARY\",\"baseConvExp\":3780}",
+                        ItemData.class)));
+            }
+            assertFalse(GameData.getDropTableDataMap().containsKey(482001800));
+            var drops = new DropSystem(null);
+            for (int level = 0; level <= 9; level++) {
+                var payout = drops.rollNativeBossChestDrop("\u6df1\u7f6a\u6d78\u793c\u8005", level);
+                assertTrue(payout.stream().anyMatch(item -> item.getItemId() == 113045));
+                assertTrue(payout.stream().anyMatch(item -> item.getItemId() == 105003));
+                assertTrue(payout.stream().noneMatch(item -> item.getItemType() == ItemType.ITEM_RELIQUARY));
+            }
+        } finally {
+            previous.forEach((id, item) -> {
+                if (item == null) itemData.remove(id);
+                else itemData.put(id, item);
+            });
+        }
+    }
+
     @Test
     void repeatedNativeWeaponsAreDistinctButMoraStillStacks() {
         var weapon = JsonUtils.decode(

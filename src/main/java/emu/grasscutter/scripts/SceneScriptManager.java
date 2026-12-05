@@ -1456,7 +1456,8 @@ public class SceneScriptManager {
         boolean oceanidPlatform = emu.grasscutter.game.world.WorldBossSpawnHelper.isOceanidPlatform(
                 groupId, g.gadget_id);
         // The native routes anchor these platform models below the waterline.
-        Position position = oceanidPlatform ? g.pos.clone().addY(5.05f) : g.pos;
+        Position position = emu.grasscutter.game.world.WorldBossSpawnHelper.resolveOceanidGadgetPosition(
+                groupId, g.config_id, g.gadget_id, g.pos);
         EntityGadget entity = new EntityGadget(getScene(), g.gadget_id, position);
 
         if (entity.getGadgetData() == null) {

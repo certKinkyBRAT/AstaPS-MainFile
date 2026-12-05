@@ -11,14 +11,21 @@ import emu.grasscutter.game.reward.RewardConfiguration;
 import emu.grasscutter.scripts.data.SceneMonster;
 import emu.grasscutter.server.game.*;
 import emu.grasscutter.server.packet.send.*;
+import emu.grasscutter.utils.JsonUtils;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.function.IntFunction;
 
 public final class DropSystem extends BaseGameSystem {
     private final Int2ObjectMap<DropTableData> dropTable;
     private final Map<String, List<BaseDropData>> chestReward;
     private final Map<String, List<BaseDropData>> monsterDrop;
     private final Random rand;
+
+    private static final String INIQUITOUS_BAPTIST_TAG = "\u6df1\u7f6a\u6d78\u793c\u8005";
 
     // TODO: don't know how to determine boss level.Have to hard-code the data from wiki.
     private final int[] bossLevel = {36, 37, 41, 50, 62, 72, 83, 91, 93, 103};
@@ -403,24 +410,57 @@ public final class DropSystem extends BaseGameSystem {
             }
             return BossRewardPayout.convert(items, rand);
         }
+        return rollNativeBossChestDrop(dropTag, worldLevel);
+    }
+
+    List<GameItem> rollNativeBossChestDrop(String dropTag, int worldLevel) {
         int dropId = queryDropData(dropTag, bossLevel[worldLevel], chestReward);
-        if (dropId <= 0 || !dropTable.containsKey(dropId)) {
+        IntFunction<DropTableData> lookup = dropTable::get;
+        if (INIQUITOUS_BAPTIST_TAG.equals(dropTag)) {
+            lookup = this::baptistDropTable;
+        }
+        var dropData = lookup.apply(dropId);
+        if (dropData == null) {
             throw new IllegalStateException(
                     "Missing native boss drop table: " + dropTag
                             + " WL" + worldLevel + " root=" + dropId);
         }
-        var dropData = dropTable.get(dropId);
         if (isEmptyDropTable(dropData)) {
             throw new IllegalStateException(
                     "Empty native boss drop table: " + dropTag + " WL" + worldLevel);
         }
         List<GameItem> items = new ArrayList<>();
-        processDrop(dropData, 1, items);
+        processDrop(dropData, 1, items, lookup);
         if (items.isEmpty()) {
             throw new IllegalStateException(
                     "Native boss drop rolled no rewards: " + dropTag + " WL" + worldLevel);
         }
         return BossRewardPayout.convert(items, rand);
+    }
+
+    private DropTableData baptistDropTable(int id) {
+        var nativeTable = dropTable.get(id);
+        return isEmptyDropTable(nativeTable)
+                ? BaptistDropTables.BUNDLED.get(id) : nativeTable;
+    }
+
+    private static final class BaptistDropTables {
+        private static final Map<Integer, DropTableData> BUNDLED = load();
+
+        private static Map<Integer, DropTableData> load() {
+            try (var reader = new InputStreamReader(Objects.requireNonNull(
+                    DropSystem.class.getResourceAsStream("/rewards/iniquitous-baptist-drops.json")),
+                    StandardCharsets.UTF_8)) {
+                Map<Integer, DropTableData> tables = new HashMap<>();
+                for (var row : JsonUtils.loadToList(reader, DropTableData.class)) {
+                    row.onLoad();
+                    tables.put(row.getId(), row);
+                }
+                return Map.copyOf(tables);
+            } catch (IOException e) {
+                throw new IllegalStateException("Unable to read bundled Iniquitous Baptist drops", e);
+            }
+        }
     }
 
     /**
@@ -447,10 +487,15 @@ public final class DropSystem extends BaseGameSystem {
     }
 
     private void processDrop(DropTableData dropData, int count, List<GameItem> items) {
+        processDrop(dropData, count, items, dropTable::get);
+    }
+
+    private void processDrop(DropTableData dropData, int count, List<GameItem> items,
+            IntFunction<DropTableData> lookup) {
         // TODO:Not clear on the meaning of some fields,like "dropLevel".Will ignore them.
         // TODO:solve drop limits,like everydayLimit.
         if (count > 1) {
-            for (int i = 0; i < count; i++) processDrop(dropData, 1, items);
+            for (int i = 0; i < count; i++) processDrop(dropData, 1, items, lookup);
             return;
         }
         if (dropData.getRandomType() == 0) {
@@ -471,8 +516,9 @@ public final class DropSystem extends BaseGameSystem {
                     // win the item
                     int amount = calculateDropAmount(i.getCountRange()) * count;
                     if (amount <= 0) break;
-                    if (dropTable.containsKey(id)) {
-                        processDrop(dropTable.get(id), amount, items);
+                    var nested = lookup.apply(id);
+                    if (nested != null) {
+                        processDrop(nested, amount, items, lookup);
                     } else {
                         appendNativeDrop(id, amount, items);
                     }
@@ -486,8 +532,9 @@ public final class DropSystem extends BaseGameSystem {
                 if (rand.nextInt(10000) < i.getWeight()) {
                     int amount = calculateDropAmount(i.getCountRange()) * count;
                     if (amount <= 0) continue;
-                    if (dropTable.containsKey(id)) {
-                        processDrop(dropTable.get(id), amount, items);
+                    var nested = lookup.apply(id);
+                    if (nested != null) {
+                        processDrop(nested, amount, items, lookup);
                     } else {
                         appendNativeDrop(id, amount, items);
                     }

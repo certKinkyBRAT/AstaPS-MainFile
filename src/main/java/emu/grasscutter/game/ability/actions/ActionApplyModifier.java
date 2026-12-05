@@ -37,6 +37,8 @@ public final class ActionApplyModifier extends AbilityActionHandler {
 
     private boolean apply(
             Ability ability, AbilityModifierAction action, ByteString abilityData, GameEntity target) {
+        if (emu.grasscutter.game.world.WorldBossSpawnHelper.isKnuckleShieldModifier(
+                target, action.modifierName)) return true;
         if (action.predicates != null && !action.predicates.isEmpty()) {
             @SuppressWarnings("unchecked")
             List<Map<String, Object>> preds = (List<Map<String, Object>>) (List<?>) action.predicates;

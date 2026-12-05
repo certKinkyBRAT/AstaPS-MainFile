@@ -85,6 +85,11 @@ import java.util.regex.Pattern;
 
 public final class WorldBossSpawnHelper {
     private static final int OPEN_WORLD_SCENE_ID = 3;
+    private static final int OCEANID_GROUP = 133102769;
+    private static final int CRYO_HYPOSTASIS_GROUP = 133008657;
+    private static final int VISHAP_HERD_GROUP = 155005095;
+    private static final int VISHAP_HERD_SCENE = 5;
+    private static final int VISHAP_FLOWER_MONSTER_CONFIG = 95003;
     private static final int MIN_BOSS_INVESTIGATION_ID = 6;
     private static final int MIN_PATCH_BLOCK_ID = 3402;
     private static final int BLOCK_SIZE = 1024;
@@ -227,6 +232,44 @@ public final class WorldBossSpawnHelper {
 
     private static boolean isSpawnGraceActive(Scene var0) {
         return WorldBossSpawnHelper.isLoginGraceActive(var0) || WorldBossSpawnHelper.isTeleportGraceActive(var0) || WorldBossSpawnHelper.isKickstartDeferred(var0);
+    }
+
+    /** Use the authored battle suites when their quest prerequisites cannot start the encounter. */
+    static int selectEncounterSuite(int groupId, int suite) {
+        return switch (groupId) {
+            case CRYO_HYPOSTASIS_GROUP -> suite == 0 || suite == 2 || suite == 3 ? 1 : suite;
+            case VISHAP_HERD_GROUP -> suite == 0 || suite == 1 ? 2 : suite;
+            default -> suite;
+        };
+    }
+
+    /** The supplied resources have spawn poses but lack the transitions out of these intros. */
+    public static int resolveEncounterPose(int groupId, int monsterId, int authoredPose) {
+        return switch (groupId) {
+            case 133705121 -> monsterId == 26310501 && authoredPose == 1 ? 0 : authoredPose;
+            case 133607102 -> monsterId == 24100101 && authoredPose == 223 ? 0 : authoredPose;
+            case 133212378 -> monsterId == 25090101 && authoredPose == 1 ? 0 : authoredPose;
+            default -> authoredPose;
+        };
+    }
+
+    private static boolean usesScriptedEncounter(int groupId) {
+        return groupId == OCEANID_GROUP || groupId == CRYO_HYPOSTASIS_GROUP
+                || groupId == VISHAP_HERD_GROUP;
+    }
+
+    static boolean restartScriptedEncounter(Scene scene, int groupId) {
+        if (!usesScriptedEncounter(groupId)) return false;
+        var scripts = scene.getScriptManager();
+        var instance = scripts.getGroupInstanceById(groupId);
+        if (instance != null) {
+            if (groupId == OCEANID_GROUP) {
+                scripts.getVariables(groupId).put("boss_exist", 1);
+                scripts.getVariables(groupId).put("is_in_replacement", 0);
+            }
+            scripts.refreshGroup(instance, selectEncounterSuite(groupId, 0), false);
+        }
+        return true;
     }
 
     private static boolean isScene3OpenWorldGroup(int var0) {
@@ -455,11 +498,17 @@ public final class WorldBossSpawnHelper {
         WorldBossSpawnHelper.ensureIndexBuilt();
         BossSpawnEntry var2 = (BossSpawnEntry)bossByGroupId.get(var1);
         // Accept form variants (e.g. 26230301/02/03) - an exact id mismatch previously skipped flower tracking.
-        if (var2 == null || !WorldBossSpawnHelper.isMatchingBossMonsterId(var2.monsterId, var0.getEntityTypeId())) {
+        if (var2 == null || !matchesEncounterMonster(var2, var0.getEntityTypeId())) {
             Grasscutter.getLogger().warn(
                     "World boss death ID mismatch scene={} group={} cfg={} actualMonster={} expectedMonster={}",
                     var0.getScene().getId(), var1, var0.getConfigId(), var0.getEntityTypeId(),
                     var2 != null ? var2.monsterId : 0);
+            return;
+        }
+        if (var1 == VISHAP_HERD_GROUP && var0.getScene().getEntities().values().stream()
+                .anyMatch(entity -> entity instanceof EntityMonster other && other != var0
+                        && other.isAlive() && other.getGroupId() == var1
+                        && matchesEncounterMonster(var2, other.getEntityTypeId()))) {
             return;
         }
         // Real combat kill must always drop a flower. Claim/forceRespawn suppress only blocks
@@ -472,11 +521,13 @@ public final class WorldBossSpawnHelper {
         lastBossSpawnAttemptMs.remove(key);
         WorldBossSpawnHelper.removeDeadBossMonsters(var3, var2);
         SceneScriptManager var4 = var3.getScriptManager();
-        if (var4 != null) {
+        if (var4 != null && !usesScriptedEncounter(var1)) {
             WorldBossSpawnHelper.resolveBossGroup(var3, var4, var2);
         }
         boolean existingFlower = WorldBossSpawnHelper.hasUnclaimedBossChest(var3, var2);
-        WorldBossSpawnHelper.spawnTrounceFlowerIfMissing(var3, var2, var0.getConfigId());
+        int flowerMonsterConfig = var1 == VISHAP_HERD_GROUP
+                ? VISHAP_FLOWER_MONSTER_CONFIG : var0.getConfigId();
+        WorldBossSpawnHelper.spawnTrounceFlowerIfMissing(var3, var2, flowerMonsterConfig);
         if (WorldBossSpawnHelper.hasUnclaimedBossChest(var3, var2)) {
             // A pre-existing script flower may have been sent before its boss_chest
             // metadata was attached. Refresh its proto so the client sees the claim action.
@@ -497,6 +548,11 @@ public final class WorldBossSpawnHelper {
         } else {
             Grasscutter.getLogger().warn("WorldBossSpawnHelper boss killed group {} cfg {} monster {} - no claimable flower spawned", var1, var0.getConfigId(), var0.getEntityTypeId());
         }
+    }
+
+    private static boolean matchesEncounterMonster(BossSpawnEntry entry, int actual) {
+        return isMatchingBossMonsterId(entry.monsterId, actual)
+                || (entry.groupId == VISHAP_HERD_GROUP && actual == 26050801);
     }
 
     private static boolean isMatchingBossMonsterId(int expected, int actual) {
@@ -531,6 +587,7 @@ public final class WorldBossSpawnHelper {
         }
         boolean grace = WorldBossSpawnHelper.isSpawnGraceActive(var0);
         for (BossSpawnEntry var6 : bossByGroupId.values()) {
+            if (usesScriptedEncounter(var6.groupId)) continue;
             try {
                 // Teleport/login grace must NOT skip flower-abandon, or unclaimed flowers
                 // unload with the block and the boss never comes back.
@@ -1119,7 +1176,7 @@ public final class WorldBossSpawnHelper {
             ArrayList<EntityMonster> deadBosses = new ArrayList<EntityMonster>();
             for (GameEntity var4 : var0.getEntities().values()) {
                 EntityMonster var5;
-                if (!(var4 instanceof EntityMonster) || (var5 = (EntityMonster)var4).getGroupId() != var1.groupId || var5.getEntityTypeId() != var1.monsterId || var5.isAlive()) continue;
+                if (!(var4 instanceof EntityMonster) || (var5 = (EntityMonster)var4).getGroupId() != var1.groupId || !matchesEncounterMonster(var1, var5.getEntityTypeId()) || var5.isAlive()) continue;
                 deadBosses.add(var5);
             }
             for (EntityMonster var7 : deadBosses) {
@@ -1217,6 +1274,9 @@ public final class WorldBossSpawnHelper {
         SceneGadget var4 = WorldBossSpawnHelper.loadBossChestGadgetFromGroupScript(var1.groupId, var2);
         if (var4 == null) {
             var4 = WorldBossSpawnHelper.buildSyntheticBossChestGadget(var1, var2);
+            if (var0 != null && var0.gadgets != null) {
+                while (var0.gadgets.containsKey(var4.config_id)) var4.config_id++;
+            }
         }
         if (var4 == null) {
             Grasscutter.getLogger().warn("WorldBossSpawnHelper no gadget defs for trounce flower in group {}", (Object)var1.groupId);
@@ -1847,7 +1907,7 @@ public final class WorldBossSpawnHelper {
                 if (var3.getId() < 6 || !"Boss".equalsIgnoreCase(var3.getMonsterCategory())) continue;
                 List var4 = var3.getGroupIdList();
                 List var5 = var3.getMonsterIdList();
-                if (var4 == null || var4.isEmpty() || var5 == null || var5.isEmpty() || !WorldBossSpawnHelper.isScene3OpenWorldGroup(var6 = ((Integer)var4.get(0)).intValue()) || WorldBossSpawnHelper.isExcludedComplexBossGroup(var6)) continue;
+                if (var4 == null || var4.isEmpty() || var5 == null || var5.isEmpty() || !isIndexedBossGroup(var6 = ((Integer)var4.get(0)).intValue()) || WorldBossSpawnHelper.isExcludedComplexBossGroup(var6)) continue;
                 int var7 = WorldBossSpawnHelper.resolveBlockId(var6);
                 float[] var8 = var1.get(var3.getId());
                 float[] var9 = WorldBossSpawnHelper.resolvePositionFromGroupScript(var6);
@@ -1877,6 +1937,10 @@ public final class WorldBossSpawnHelper {
             // ** MonitorExit[var0] (shouldn't be in output)
             return;
         }
+    }
+
+    private static boolean isIndexedBossGroup(int groupId) {
+        return isScene3OpenWorldGroup(groupId) || groupId == VISHAP_HERD_GROUP;
     }
 
     private static int resolveBlockId(int var0) {
@@ -2019,7 +2083,8 @@ public final class WorldBossSpawnHelper {
     }
 
     private static Path resolveGroupScriptPath(int var0) {
-        String var1 = "Scene/3/scene3_group" + var0 + ".lua";
+        int sceneId = var0 == VISHAP_HERD_GROUP ? VISHAP_HERD_SCENE : OPEN_WORLD_SCENE_ID;
+        String var1 = "Scene/" + sceneId + "/scene" + sceneId + "_group" + var0 + ".lua";
         try {
             Path var2 = FileUtils.getScriptPath((String)var1);
             if (var2 != null && Files.isRegularFile(var2, new LinkOption[0])) {
@@ -2029,7 +2094,7 @@ public final class WorldBossSpawnHelper {
         catch (Throwable var2) {
             // empty catch block
         }
-        Path var4 = Path.of("resources", "Scripts", "Scene", "3", "scene3_group" + var0 + ".lua");
+        Path var4 = Path.of("resources", "Scripts", var1);
         return Files.isRegularFile(var4, new LinkOption[0]) ? var4 : null;
     }
 
@@ -2069,55 +2134,58 @@ public final class WorldBossSpawnHelper {
             return null;
         }
         try {
-            String var3 = Files.readString(var2, StandardCharsets.UTF_8);
-            Pattern var4 = Pattern.compile("\\{\\s*config_id\\s*=\\s*(\\d+)\\s*,\\s*gadget_id\\s*=\\s*(\\d+)[\\s\\S]*?boss_chest\\s*=\\s*\\{\\s*monster_config_id\\s*=\\s*(\\d+)\\s*,\\s*resin\\s*=\\s*(\\d+)(?:\\s*,\\s*life_time\\s*=\\s*(\\d+))?(?:\\s*,\\s*take_num\\s*=\\s*(\\d+))?[\\s\\S]*?\\}[\\s\\S]*?\\}");
-            Matcher var5 = var4.matcher(var3);
-            SceneGadget var6 = null;
-            while (var5.find()) {
-                int var7 = Integer.parseInt(var5.group(1));
-                int var8 = Integer.parseInt(var5.group(2));
-                int var9 = Integer.parseInt(var5.group(3));
-                int var10 = Integer.parseInt(var5.group(4));
-                int var11 = var5.group(5) != null ? Integer.parseInt(var5.group(5)) : 600;
-                int var12 = var5.group(6) != null ? Integer.parseInt(var5.group(6)) : 100;
-                String var13 = var5.group(0);
-                Matcher var14 = Pattern.compile("pos\\s*=\\s*\\{\\s*x\\s*=\\s*([-\\d.]+)\\s*,\\s*y\\s*=\\s*([-\\d.]+)\\s*,\\s*z\\s*=\\s*([-\\d.]+)").matcher(var13);
-                if (!var14.find()) continue;
-                Position var15 = new Position(Float.parseFloat(var14.group(1)), Float.parseFloat(var14.group(2)), Float.parseFloat(var14.group(3)));
-                Position var16 = new Position(0.0f, 0.0f, 0.0f);
-                Matcher var17 = Pattern.compile("rot\\s*=\\s*\\{\\s*x\\s*=\\s*([-\\d.]+)\\s*,\\s*y\\s*=\\s*([-\\d.]+)\\s*,\\s*z\\s*=\\s*([-\\d.]+)").matcher(var13);
-                if (var17.find()) {
-                    var16 = new Position(Float.parseFloat(var17.group(1)), Float.parseFloat(var17.group(2)), Float.parseFloat(var17.group(3)));
-                }
-                SceneGadget var18 = new SceneGadget();
-                var18.config_id = var7;
-                var18.gadget_id = var8;
-                var18.pos = var15;
-                var18.rot = var16;
-                var18.isOneoff = true;
-                var18.persistent = true;
-                SceneBossChest var19 = new SceneBossChest();
-                var19.monster_config_id = var9;
-                var19.resin = var10;
-                var19.life_time = var11;
-                var19.take_num = var12;
-                var18.boss_chest = var19;
-                Matcher dropTagMatcher = Pattern.compile("drop_tag\\s*=\\s*\"([^\"]+)\"|drop_tag\\s*=\\s*'([^']+)'").matcher(var13);
-                if (dropTagMatcher.find()) {
-                    String string = var18.drop_tag = dropTagMatcher.group(1) != null ? dropTagMatcher.group(1) : dropTagMatcher.group(2);
-                }
-                if (var1 > 0 && var9 == var1) {
-                    return var18;
-                }
-                if (var6 != null) continue;
-                var6 = var18;
-            }
-            return var6;
-        }
-        catch (IOException var20) {
-            Grasscutter.getLogger().warn("WorldBossSpawnHelper failed to read boss chest gadget for group {}", (Object)var0, (Object)var20);
+            return parseBossChestGadget(Files.readString(var2, StandardCharsets.UTF_8), var1);
+        } catch (IOException e) {
+            Grasscutter.getLogger().warn("Failed to read boss chest gadget for group {}", var0, e);
             return null;
         }
+    }
+
+    static SceneGadget parseBossChestGadget(String lua, int monsterConfigId) {
+        // Stay inside a single gadget declaration, even when the Lua spans several lines.
+        var flowerPattern = Pattern.compile(
+                "\\{\\s*config_id\\s*=\\s*(\\d+)\\s*,\\s*gadget_id\\s*=\\s*(702101(?:0[6-9]|1[0-2]))"
+                        + "(?:(?!\\{\\s*config_id\\s*=)[\\s\\S])*?boss_chest\\s*=\\s*\\{"
+                        + "\\s*monster_config_id\\s*=\\s*(\\d+)\\s*,\\s*resin\\s*=\\s*(\\d+)"
+                        + "(?:\\s*,\\s*life_time\\s*=\\s*(\\d+))?(?:\\s*,\\s*take_num\\s*=\\s*(\\d+))?"
+                        + "[^}]*\\}[^}]*\\}");
+        var declarations = flowerPattern.matcher(lua);
+        SceneGadget fallback = null;
+        while (declarations.find()) {
+            String declaration = declarations.group();
+            Position position = parseLuaPosition(declaration, "pos");
+            if (position == null) continue;
+
+            var flower = new SceneGadget();
+            flower.config_id = Integer.parseInt(declarations.group(1));
+            flower.gadget_id = Integer.parseInt(declarations.group(2));
+            flower.pos = position;
+            flower.rot = parseLuaPosition(declaration, "rot");
+            flower.isOneoff = true;
+            flower.persistent = true;
+            flower.boss_chest = new SceneBossChest();
+            flower.boss_chest.monster_config_id = Integer.parseInt(declarations.group(3));
+            flower.boss_chest.resin = Integer.parseInt(declarations.group(4));
+            flower.boss_chest.life_time =
+                    declarations.group(5) == null ? 600 : Integer.parseInt(declarations.group(5));
+            flower.boss_chest.take_num =
+                    declarations.group(6) == null ? 100 : Integer.parseInt(declarations.group(6));
+            Matcher tag = Pattern.compile("drop_tag\\s*=\\s*\"([^\"]+)\"|drop_tag\\s*=\\s*'([^']+)'")
+                    .matcher(declaration);
+            if (tag.find()) flower.drop_tag = tag.group(1) != null ? tag.group(1) : tag.group(2);
+            if (flower.boss_chest.monster_config_id == monsterConfigId) return flower;
+            if (fallback == null) fallback = flower;
+        }
+        return fallback;
+    }
+
+    private static Position parseLuaPosition(String declaration, String field) {
+        var coords = Pattern.compile("\\b" + field
+                + "\\s*=\\s*\\{\\s*x\\s*=\\s*([-\\d.]+)\\s*,\\s*y\\s*=\\s*([-\\d.]+)\\s*,\\s*z\\s*=\\s*([-\\d.]+)")
+                .matcher(declaration);
+        if (!coords.find()) return null;
+        return new Position(Float.parseFloat(coords.group(1)), Float.parseFloat(coords.group(2)),
+                Float.parseFloat(coords.group(3)));
     }
 
     private static Set<Integer> loadBossMonsterConfigIdsFromGroupScript(int var0) {

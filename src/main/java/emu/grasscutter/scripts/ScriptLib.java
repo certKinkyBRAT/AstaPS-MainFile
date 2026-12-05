@@ -334,7 +334,13 @@ public class ScriptLib {
         return manager.getScene().getBlossomManager().addNativeScheduleProgress(groupId);
     }
 
+    private int resolveGroupId(int groupId) {
+        var group = currentGroup.getIfExists();
+        return groupId == 0 && group != null ? group.id : groupId;
+    }
+
     public int AddExtraGroupSuite(int groupId, int suite) {
+        groupId = resolveGroupId(groupId);
         logger.debug("[LUA] Call AddExtraGroupSuite with {},{}", groupId, suite);
         SceneGroup group = getSceneScriptManager().getGroupById(groupId);
         SceneGroupInstance groupInstance = getSceneScriptManager().getGroupInstanceById(groupId);
@@ -546,6 +552,12 @@ public class ScriptLib {
      */
     public int TrySetPlayerEyePoint(LuaTable smallRegion, LuaTable bigRegion, int var3, LuaTable var4) {
         logger.debug("[LUA] Call TrySetPlayerEyePoint (camera framing, no-op)");
+        return 0;
+    }
+
+    public int SetPlayerGroupVisionType(int[] uids, int[] visionTypes) {
+        // Entity visibility is already managed by Scene. Oceanid still needs its leave action
+        // to continue to the platform reset after requesting a client vision change.
         return 0;
     }
 
@@ -788,6 +800,10 @@ public class ScriptLib {
         if (activityConfig != null) {
             result.set(1, LuaValue.valueOf(activityConfig.getBeginTime().getTime()));
             result.set(2, LuaValue.valueOf(activityConfig.getEndTime().getTime()));
+        } else {
+            // Scripts compare both bounds even when no replacement activity is scheduled.
+            result.set(1, LuaValue.ZERO);
+            result.set(2, LuaValue.ZERO);
         }
 
         return result;
@@ -1200,6 +1216,10 @@ public class ScriptLib {
         return 0;
     }
 
+    public void PrintGroupWarning(String message) {
+        logger.warn("[LUA] {}", message);
+    }
+
     public void PrintContextLog(String msg) {
         var group = currentGroup.getIfExists();
         var manager = sceneScriptManager.getIfExists();
@@ -1295,6 +1315,7 @@ public class ScriptLib {
     }
 
     public int RemoveExtraGroupSuite(int groupId, int suite) {
+        groupId = resolveGroupId(groupId);
         logger.debug("[LUA] Call RemoveExtraGroupSuite with {},{}", groupId, suite);
         SceneGroup group = getSceneScriptManager().getGroupById(groupId);
         if (group == null || group.monsters == null) {
@@ -1442,6 +1463,7 @@ public class ScriptLib {
     }
 
     public int SetGroupGadgetStateByConfigId(int groupId, int configId, int gadgetState) {
+        groupId = resolveGroupId(groupId);
         logger.debug("[LUA] Call SetGroupGadgetStateByConfigId with {},{},{}", groupId, configId, gadgetState);
         val entity = getSceneScriptManager().getScene().getEntityByConfigId(configId, groupId);
         if (!(entity instanceof EntityGadget gadget)) {
@@ -1690,6 +1712,7 @@ public class ScriptLib {
     }
 
     public int SetWorktopOptionsByGroupId(int groupId, int configId, int[] options) {
+        groupId = resolveGroupId(groupId);
         logger.debug("[LUA] Call SetWorktopOptionsByGroupId with {},{},{}", groupId, configId, options);
         val entity = getSceneScriptManager().getScene().getEntityByConfigId(configId, groupId);
 

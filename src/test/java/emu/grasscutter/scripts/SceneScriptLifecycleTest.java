@@ -58,6 +58,42 @@ final class SceneScriptLifecycleTest {
     }
 
     @Test
+    void missingReplacementActivityHasClosedScheduleBounds() {
+        var schedule = new ScriptLib().GetActivityOpenAndCloseTimeByScheduleId(-1);
+
+        assertEquals(0, schedule.get(1).tolong());
+        assertEquals(0, schedule.get(2).tolong());
+    }
+
+    @Test
+    void groupZeroUpdatesTheCurrentArenasPlatformAndWorktop() {
+        var lib = new ScriptLib();
+        var group = group();
+        var data = emu.grasscutter.data.GameData.getGadgetDataMap();
+        int template = 99900001;
+        data.put(template, emu.grasscutter.utils.JsonUtils.decode(
+                "{\"id\":99900001,\"type\":\"Worktop\"}", emu.grasscutter.data.excels.GadgetData.class));
+        try {
+            var starter = new emu.grasscutter.game.entity.EntityGadget(
+                    scene, template, new emu.grasscutter.game.world.Position());
+            starter.setGroupId(group.id);
+            starter.setConfigId(769062);
+            starter.buildContent();
+            scene.getEntities().put(starter.getId(), starter);
+            lib.setSceneScriptManager(scene.getScriptManager());
+            lib.setCurrentGroup(group);
+
+            assertEquals(0, lib.SetGroupGadgetStateByConfigId(0, starter.getConfigId(), 201));
+            assertEquals(201, starter.getState());
+            assertEquals(0, lib.SetWorktopOptionsByGroupId(0, starter.getConfigId(), new int[]{2901}));
+        } finally {
+            lib.removeCurrentGroup();
+            lib.removeSceneScriptManager();
+            data.remove(template);
+        }
+    }
+
+    @Test
     void destroySavesGroupProgressBeforeClearingIt() {
         var manager = scene.getScriptManager();
         manager.getCachedGroupInstances().put(7, new SceneGroupInstance(group(), player));

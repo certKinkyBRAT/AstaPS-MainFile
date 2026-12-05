@@ -170,6 +170,28 @@ final class BundledBossRewardsTest {
                 loot);
         var config = new RewardConfiguration(loot, css);
         verifyHistoricalWorldBossFixedRewards(css);
+        var encounterDrops = Map.ofEntries(
+                Map.entry(133607102, "knuckle_duck"),
+                Map.entry(133604066, "lightbearing_lunar_moth"),
+                Map.entry(133603045, "frostnight_scion"),
+                Map.entry(133601175, "precision_clockwork"),
+                Map.entry(133610050, "lord_of_the_deep_dreadwing"),
+                Map.entry(133611314, "radiant_beast"),
+                Map.entry(133009050, "primal_watcher"),
+                Map.entry(133711054, "undying_replicant"),
+                Map.entry(133705121, "chimera_sky_roamer"),
+                Map.entry(133116118, "solitary_suanni"),
+                Map.entry(133008657, "cryo_hypostasis"),
+                Map.entry(155005095, "bathysmal_vishap_herd"),
+                Map.entry(133212378, "maguu_kenki"),
+                Map.entry(133102769, "oceanid"));
+        for (var encounter : encounterDrops.entrySet()) {
+            var dropResolver = emu.grasscutter.game.drop.BossChestDropTagResolver.resolveChestTag(
+                    encounter.getKey(), "采集动物");
+            assertNotNull(dropResolver, encounter.getValue());
+            assertEquals(encounter.getValue(), RewardConfiguration.cssBossTag(dropResolver));
+            assertFalse(config.rollWorldBoss(dropResolver, 93, new java.util.Random(71)).isEmpty());
+        }
         String identityCss = stylesheet.substring(
                 stylesheet.indexOf("/* 身份绑定"),
                 stylesheet.indexOf("/* 通用等级奖励"));

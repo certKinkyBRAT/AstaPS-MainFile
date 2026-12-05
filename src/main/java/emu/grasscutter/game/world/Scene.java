@@ -1160,7 +1160,10 @@ public class Scene {
                     EntityMonster monster =
                             new EntityMonster(this, data, entry.getPos(), entry.getRot(), level);
                     monster.setGroupId(entry.getGroup().getGroupId());
-                    monster.setPoseId(entry.getPoseId());
+                    monster.setPoseId(getSceneType() == SceneType.SCENE_WORLD
+                            ? WorldBossSpawnHelper.resolveEncounterPose(
+                                    monster.getGroupId(), entry.getMonsterId(), entry.getPoseId())
+                            : entry.getPoseId());
                     monster.setConfigId(entry.getConfigId());
                     monster.setSpawnEntry(entry);
 
@@ -1461,6 +1464,9 @@ public class Scene {
 
             int suite = emu.grasscutter.game.quest.LiyueSceneGroupRecovery.selectSuite(this, groupInstance);
             if (suite == 0) suite = this.questOwnedSuite(group.id, groupInstance.getActiveSuiteId());
+            if (getSceneType() == SceneType.SCENE_WORLD) {
+                suite = WorldBossSpawnHelper.selectEncounterSuite(group.id, suite);
+            }
             emu.grasscutter.game.dailytask.DailyTaskGroupLifecycle.load(
                     this.getScriptManager(), groupInstance, suite);
 

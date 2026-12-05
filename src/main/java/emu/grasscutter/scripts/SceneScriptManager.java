@@ -1547,7 +1547,10 @@ public class SceneScriptManager {
         entity.setGroupId(groupId);
         entity.setBlockId(blockId);
         entity.setConfigId(monster.config_id);
-        entity.setPoseId(monster.pose_id);
+        entity.setPoseId(activeScene.getSceneType() == SceneType.SCENE_WORLD
+                ? emu.grasscutter.game.world.WorldBossSpawnHelper.resolveEncounterPose(
+                        groupId, monster.monster_id, monster.pose_id)
+                : monster.pose_id);
         entity.setMetaMonster(monster);
 
         if (!this.isRestoringMonster()) {

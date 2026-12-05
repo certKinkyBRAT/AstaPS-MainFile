@@ -342,12 +342,8 @@ public class GadgetChest extends GadgetContent {
     protected boolean grantWorldBossReward(Player player, SceneGadget meta, int resinCost) {
         // Some spawned boss flowers omit drop_tag even though their native group
         // has a verified mapping in boss-drop-tags.json.
-        String tag = meta.drop_tag;
-        if (tag == null || tag.isBlank()) {
-            tag = emu.grasscutter.game.drop.BossChestDropTagResolver.resolve(
-                    getGadget().getGroupId(),
-                    meta.boss_chest == null ? 0 : meta.boss_chest.monster_config_id);
-        }
+        String tag = emu.grasscutter.game.drop.BossChestDropTagResolver.resolveChestTag(
+                getGadget().getGroupId(), meta.drop_tag);
         if (tag == null || tag.isBlank()) {
             throw new IllegalStateException(
                     "World boss chest has no source-backed drop identity: " + getGadget().getGroupId());

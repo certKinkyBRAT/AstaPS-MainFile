@@ -17,7 +17,10 @@ import emu.grasscutter.data.GameData;
 import emu.grasscutter.data.common.ItemParamData;
 import emu.grasscutter.data.excels.InvestigationMonsterData;
 import emu.grasscutter.data.excels.RewardPreviewData;
+import emu.grasscutter.utils.FileUtils;
+import emu.grasscutter.utils.JsonUtils;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -40,6 +43,14 @@ public final class BossChestDropTagResolver {
             return tag;
         }
         return null;
+    }
+
+    public static String resolveChestTag(int groupId, String authoredTag) {
+        return isPlaceholder(authoredTag) ? resolve(groupId, 0) : authoredTag;
+    }
+
+    private static boolean isPlaceholder(String tag) {
+        return tag == null || tag.isBlank() || "采集动物".equals(tag) || "魔法生物".equals(tag);
     }
 
     public static int resolveBossMaterialId(int monsterId) {
@@ -87,26 +98,36 @@ public final class BossChestDropTagResolver {
             return;
         }
         loaded = true;
-        try {
-            TagConfig config = (TagConfig)DataLoader.loadClass((String)"boss-drop-tags.json", TagConfig.class);
-            if (config.byGroupId != null) {
-                config.byGroupId.forEach((key, value) -> DROP_TAG_BY_GROUP.put(Integer.parseInt(key), (String)value));
-            }
-            if (config.byInvestigationId != null) {
-                config.byInvestigationId.forEach((key, value) -> DROP_TAG_BY_INVESTIGATION.put(Integer.parseInt(key), (String)value));
-            }
+        // Fill gaps in old installations while preserving configured reward overrides.
+        try (var reader = DataLoader.loadReader("boss-drop-tags.json")) {
+            mergeTags(JsonUtils.loadToClass(reader, TagConfig.class), false);
+        } catch (IOException e) {
+            Grasscutter.getLogger().warn("Could not load local boss-drop-tags.json", e);
         }
-        catch (IOException e) {
-            Grasscutter.getLogger().warn("boss-drop-tags.json not found; using built-in overrides only.");
+        try (var reader = Files.newBufferedReader(FileUtils.getBundledDataPath("boss-drop-tags.json"))) {
+            mergeTags(JsonUtils.loadToClass(reader, TagConfig.class), true);
+        } catch (IOException e) {
+            Grasscutter.getLogger().warn("Could not load bundled boss-drop-tags.json", e);
         }
-        DROP_TAG_BY_GROUP.putIfAbsent(133003543, "\u6025\u51bb\u6811");
-        DROP_TAG_BY_GROUP.putIfAbsent(133515097, "\u6df1\u9083\u9b79\u8bed\u4e4b\u4e3b");
-        DROP_TAG_BY_GROUP.putIfAbsent(133705121, "\u94c1\u7532\u7194\u706b\u5e1d\u7687");
-        DROP_TAG_BY_GROUP.putIfAbsent(133711054, "\u971c\u591c\u7075\u55e3");
-        DROP_TAG_BY_INVESTIGATION.putIfAbsent(8, "\u6025\u51bb\u6811");
-        DROP_TAG_BY_INVESTIGATION.putIfAbsent(79, "\u6df1\u9083\u9b79\u8bed\u4e4b\u4e3b");
-        DROP_TAG_BY_INVESTIGATION.putIfAbsent(98, "\u94c1\u7532\u7194\u706b\u5e1d\u7687");
-        DROP_TAG_BY_INVESTIGATION.putIfAbsent(97, "\u971c\u591c\u7075\u55e3");
+    }
+
+    private static void mergeTags(TagConfig config, boolean bundled) {
+        if (config == null) return;
+        mergeTags(config.byGroupId, DROP_TAG_BY_GROUP, bundled);
+        mergeTags(config.byInvestigationId, DROP_TAG_BY_INVESTIGATION, bundled);
+    }
+
+    private static void mergeTags(
+            Map<String, String> source, Map<Integer, String> target, boolean bundled) {
+        if (source == null) return;
+        source.forEach((key, tag) -> {
+            int id = Integer.parseInt(key);
+            if (bundled) {
+                target.compute(id, (ignored, previous) -> isPlaceholder(previous) ? tag : previous);
+            } else {
+                target.put(id, tag);
+            }
+        });
     }
 
     private static final class TagConfig {

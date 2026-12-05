@@ -1,0 +1,45 @@
+package emu.grasscutter.game.world;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import org.junit.jupiter.api.Test;
+
+final class WorldBossEncounterTest {
+    @Test
+    void lockedBossSuitesResolveToTheirAuthoredFights() {
+        assertEquals(1, WorldBossSpawnHelper.selectEncounterSuite(133008657, 0));
+        assertEquals(1, WorldBossSpawnHelper.selectEncounterSuite(133008657, 2));
+        assertEquals(1, WorldBossSpawnHelper.selectEncounterSuite(133008657, 3));
+        assertEquals(2, WorldBossSpawnHelper.selectEncounterSuite(155005095, 1));
+        assertEquals(0, WorldBossSpawnHelper.selectEncounterSuite(133102769, 0));
+        assertEquals(2, WorldBossSpawnHelper.selectEncounterSuite(133212378, 2));
+    }
+
+    @Test
+    void unsupportedBossIntroPosesChangeOnlyForTheMatchingEncounter() {
+        assertEquals(0, WorldBossSpawnHelper.resolveEncounterPose(133705121, 26310501, 1));
+        assertEquals(0, WorldBossSpawnHelper.resolveEncounterPose(133607102, 24100101, 223));
+        assertEquals(0, WorldBossSpawnHelper.resolveEncounterPose(133212378, 25090101, 1));
+        assertEquals(1, WorldBossSpawnHelper.resolveEncounterPose(999999999, 25090101, 1));
+        assertEquals(201, WorldBossSpawnHelper.resolveEncounterPose(133212378, 25090101, 201));
+    }
+
+    @Test
+    void textFallbackUsesTheFlowerRatherThanTheFirstGadgetInTheArena() {
+        String lua = """
+                gadgets = {
+                    { config_id = 769001, gadget_id = 70380018, pos = { x = 1809, y = 195, z = 271 } },
+                    { config_id = 769054, gadget_id = 70210106, pos = { x = 1787, y = 200, z = 271 },
+                      drop_tag = "纯水精灵", boss_chest = {monster_config_id=769026,resin=40,life_time=600,take_num=100} }
+                }
+                """;
+        var flower = WorldBossSpawnHelper.parseBossChestGadget(lua, 769026);
+
+        assertNotNull(flower);
+        assertEquals(769054, flower.config_id);
+        assertEquals(70210106, flower.gadget_id);
+        assertEquals(200f, flower.pos.getY());
+        assertEquals(40, flower.boss_chest.resin);
+        assertEquals("纯水精灵", flower.drop_tag);
+    }
+}

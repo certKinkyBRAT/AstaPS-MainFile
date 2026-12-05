@@ -304,6 +304,9 @@ public class EntityMonster extends GameEntity {
 
         // Get HP after damage.
         float hpAfterDamage = this.getFightProperty(FightProperty.FIGHT_PROP_CUR_HP);
+        if (hpAfterDamage < hpBeforeDamage) {
+            emu.grasscutter.game.world.KnuckleDuckleCombat.afterDeviceDamage(this, killerId);
+        }
 
         emu.grasscutter.game.quest.LiyueGoldenHouseCombatSupport.afterDamage(
                 this, hpBeforeDamage, amount, killerId);
@@ -446,9 +449,13 @@ public class EntityMonster extends GameEntity {
                 DungeonPassConditionType.DUNGEON_COND_KILL_MONSTER, this.getMonsterId());
 
         // If this entity spawned servants, kill those too.
-        summonTagMap.values().stream()
-                .filter(Objects::nonNull)
-                .forEach(entity -> scene.killEntity(entity, killerId));
+        if (emu.grasscutter.game.world.WorldBossSpawnHelper.isKnuckleArenaBoss(this)) {
+            emu.grasscutter.game.world.KnuckleDuckleCombat.clearDevices(this);
+        } else {
+            summonTagMap.values().stream()
+                    .filter(Objects::nonNull)
+                    .forEach(entity -> scene.killEntity(entity, killerId));
+        }
         try {
             emu.grasscutter.game.world.AndriusTrialStartHelper.onBossKilled(this);
         } catch (Throwable ignored) {

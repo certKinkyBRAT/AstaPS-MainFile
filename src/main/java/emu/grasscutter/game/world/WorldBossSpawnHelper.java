@@ -322,26 +322,6 @@ public final class WorldBossSpawnHelper {
                 && monsterId == KNUCKLE_DUCKLE_BATTLE_MONSTER;
     }
 
-    public static boolean isKnuckleShieldModifier(GameEntity entity, String modifierName) {
-        return isKnuckleArenaBoss(entity) && isKnuckleShieldModifierName(modifierName);
-    }
-
-    static boolean isKnuckleShieldModifier(int sceneId, int groupId, int monsterId, String modifierName) {
-        return isKnuckleArenaBoss(sceneId, groupId, monsterId) && isKnuckleShieldModifierName(modifierName);
-    }
-
-    private static boolean isKnuckleShieldModifierName(String modifierName) {
-        return "UNIQUE_Gastrobot_Pose_Enhanced_Shield".equals(modifierName)
-                || "UNIQUE_Gastrobot_Pose_Enhanced_Shield_Abyss".equals(modifierName)
-                || "UNIQUE_Gastrobot_Pose_Enhanced_CountDown".equals(modifierName)
-                || "UNIQUE_Gastrobot_Pose_Enhanced_CountDown_Abyss".equals(modifierName);
-    }
-
-    public static boolean isKnuckleShieldTransition(String modifierName) {
-        return "Gastrobot_Pose_Enhanced".equals(modifierName)
-                || "Gastrobot_StageChange_Handler".equals(modifierName);
-    }
-
     public static boolean isMaguuClientPhantom(GameEntity entity, int gadgetId) {
         return entity instanceof EntityMonster monster && isMaguuClientPhantom(
                 monster.getScene().getId(), monster.getGroupId(), monster.getMonsterData().getId(), gadgetId);
@@ -353,11 +333,7 @@ public final class WorldBossSpawnHelper {
                 && (gadgetId == 42509005 || (gadgetId >= 42509009 && gadgetId <= 42509015));
     }
 
-    public static boolean isKnuckleArenaBird(int groupId, int monsterId) {
-        return groupId == KNUCKLE_DUCKLE_GROUP && isKnuckleBird(monsterId);
-    }
-
-    private static boolean isKnuckleBird(int monsterId) {
+    public static boolean isKnuckleStampingDevice(int monsterId) {
         return monsterId == 24100201 || monsterId == 24100202;
     }
 
@@ -394,7 +370,6 @@ public final class WorldBossSpawnHelper {
         if (scene.getId() != OPEN_WORLD_SCENE_ID) return;
         ensureIndexBuilt();
         alertArenaBoss(scene, KNUCKLE_DUCKLE_GROUP, KNUCKLE_DUCKLE_BATTLE_MONSTER, KNUCKLE_ARENA);
-        clearKnuckleBirds(scene);
         for (var arena : ARENA_BOSSES) spawnArenaBoss(scene, arena, false);
         alertArenaBoss(scene, ICEWIND_SUITE_GROUP, 24070101, ICEWIND_ARENA);
         for (var entry : MISSING_WORLD_BOSSES) {
@@ -410,17 +385,6 @@ public final class WorldBossSpawnHelper {
             if (data == null) continue;
             addEncounterMonster(scene, entry.groupId, entry.blockId, 1, data, entry.position, 0);
         }
-    }
-
-    private static void clearKnuckleBirds(Scene scene) {
-        if (scene.getPlayers().stream().noneMatch(player ->
-                player.getPosition().computeDistance(KNUCKLE_ARENA) <= 100)) return;
-        var birds = scene.getEntities().values().stream()
-                .filter(entity -> entity instanceof EntityMonster && isKnuckleBird(entity.getEntityTypeId()))
-                .filter(entity -> entity.getPosition().computeDistance(KNUCKLE_ARENA) <= 120)
-                .toList();
-        for (var bird : birds) scene.removeEntity(bird,
-                emu.grasscutter.net.proto.VisionTypeOuterClass.VisionType.VisionType_VISION_REMOVE);
     }
 
     private static final Position ICEWIND_ARENA = new Position(3603.317f, 438.115f, 3814.537f);
@@ -764,6 +728,7 @@ public final class WorldBossSpawnHelper {
         int var1;
         if (var0 == null || var0.getScene() == null) return;
         var1 = var0.getGroupId();
+        if (var1 == OCEANID_GROUP && !OceanidCombat.isBoss(var0)) return;
         if (!WorldBossSpawnHelper.isWorldBossGroup(var1)) {
             if (var0.getMonsterData() != null
                     && var0.getMonsterData().getType() == emu.grasscutter.game.props.MonsterType.MONSTER_BOSS) {

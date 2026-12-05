@@ -17,7 +17,7 @@ public class HandlerAbilityInvocationsNotify extends PacketHandler {
 
         Player player = session.getPlayer();
         for (AbilityInvokeEntry entry : notif.getInvokesList()) {
-            if (!player.getAbilityManager().onAbilityInvoke(entry)) continue;
+            player.getAbilityManager().onAbilityInvoke(entry);
             player.getAbilityInvokeHandler().addEntry(entry.getForwardType(), entry);
         }
         player.getAbilityManager().flushPendingBoL();

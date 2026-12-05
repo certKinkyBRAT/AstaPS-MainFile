@@ -1832,7 +1832,13 @@ public class SceneScriptManager {
 
     synchronized boolean setGroupTempValue(int groupId, String name, int value) {
         if (destroyed) return false;
-        groupTempValues.computeIfAbsent(groupId, ignored -> new HashMap<>()).put(name, value);
+        var values = groupTempValues.computeIfAbsent(groupId, ignored -> new HashMap<>());
+        int previous = values.getOrDefault(name, 0);
+        values.put(name, value);
+        // The authored arena uses a temp value to dispatch waves 2–5 after selecting tiles.
+        if (groupId == WorldBossSpawnHelper.OCEANID_GROUP && "monster_wave".equals(name) && previous != value) {
+            callEvent(new ScriptArgs(groupId, EventType.EVENT_VARIABLE_CHANGE, value, previous).setEventSource(name));
+        }
         return true;
     }
 

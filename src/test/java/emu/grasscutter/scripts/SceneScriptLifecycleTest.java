@@ -137,6 +137,36 @@ final class SceneScriptLifecycleTest {
     }
 
     @Test
+    void oceanidTempWaveDispatchesItsNativeLuaVariableEventOnce() throws Exception {
+        var manager = scene.getScriptManager();
+        var group = SceneGroup.of(WorldBossSpawnHelper.OCEANID_GROUP);
+        group.setBindings(new SimpleBindings());
+        var received = new ArrayList<Integer>();
+        group.getBindings().put("advance_wave", new TwoArgFunction() {
+            @Override
+            public LuaValue call(LuaValue context, LuaValue data) {
+                var event = (ScriptArgs) data.touserdata();
+                assertEquals("monster_wave", data.get("source_name").tojstring());
+                assertEquals(received.isEmpty() ? 0 : received.getLast(), event.param2);
+                received.add(event.param1);
+                return LuaValue.ZERO;
+            }
+        });
+        var trigger = new SceneTrigger();
+        trigger.currentGroup = group;
+        trigger.setName("VARIABLE_CHANGE_769069");
+        trigger.setAction("advance_wave");
+        trigger.setSource("monster_wave");
+        trigger.setTrigger_count(0);
+        trigger.setEvent(EventType.EVENT_VARIABLE_CHANGE);
+        manager.registerTrigger(trigger);
+
+        for (int wave : new int[] {2, 2, 3, 4, 5}) manager.setGroupTempValue(group.id, "monster_wave", wave);
+        manager.callEvent(new ScriptArgs(group.id, EventType.EVENT_TIMER_EVENT)).get();
+        assertEquals(List.of(2, 3, 4, 5), received);
+    }
+
+    @Test
     void missingReplacementActivityHasClosedScheduleBounds() {
         var schedule = new ScriptLib().GetActivityOpenAndCloseTimeByScheduleId(-1);
 

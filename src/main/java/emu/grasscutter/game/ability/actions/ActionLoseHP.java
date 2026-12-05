@@ -5,6 +5,8 @@ import emu.grasscutter.data.binout.AbilityModifier.AbilityModifierAction;
 import emu.grasscutter.game.ability.Ability;
 import emu.grasscutter.game.entity.*;
 import emu.grasscutter.game.props.FightProperty;
+import emu.grasscutter.game.world.OceanidCombat;
+import emu.grasscutter.game.world.KnuckleDuckleCombat;
 
 @AbilityAction(AbilityModifierAction.Type.LoseHP)
 public final class ActionLoseHP extends AbilityActionHandler {
@@ -18,6 +20,9 @@ public final class ActionLoseHP extends AbilityActionHandler {
 
                     if (ownerGadget.getOwner().getAbilityManager().isAbilityInvulnerable()) return true;
                 }
+
+        if (OceanidCombat.isBoss(target) && "Monster_Oceanid_StageControl".equals(ability.getData().abilityName)
+                || KnuckleDuckleCombat.ownsStampingDamage(target, ability.getData().abilityName)) return true;
 
         if (action.enableLockHP && target.isLockHP()) {
             return true;

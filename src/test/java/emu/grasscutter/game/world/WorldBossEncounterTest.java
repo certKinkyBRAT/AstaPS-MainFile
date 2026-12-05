@@ -27,8 +27,9 @@ final class WorldBossEncounterTest {
         assertEquals(25520101, WorldBossSpawnHelper.resolveEncounterMonster(133509493, 25520101));
         assertTrue(WorldBossSpawnHelper.isBaptistForm(22100201));
         assertTrue(WorldBossSpawnHelper.isPrimoGeovishapForm(26050401));
-        assertTrue(WorldBossSpawnHelper.isKnuckleArenaBird(133607102, 24100202));
-        assertFalse(WorldBossSpawnHelper.isKnuckleArenaBird(133607102, 24100103));
+        assertTrue(WorldBossSpawnHelper.isKnuckleStampingDevice(24100201));
+        assertTrue(WorldBossSpawnHelper.isKnuckleStampingDevice(24100202));
+        assertFalse(WorldBossSpawnHelper.isKnuckleStampingDevice(24100103));
         assertEquals(24100103, WorldBossSpawnHelper.resolveEncounterMonster(133607102, 24100101));
         assertEquals(24100101, WorldBossSpawnHelper.resolveEncounterMonster(133607103, 24100101));
         assertTrue(WorldBossSpawnHelper.isUnsupportedBossIntroModifier(
@@ -69,19 +70,7 @@ final class WorldBossEncounterTest {
     }
 
     @Test
-    void shieldsAndPhantomGadgetsAreFilteredOnlyForTheirWorldBoss() {
-        assertTrue(WorldBossSpawnHelper.isKnuckleShieldModifier(
-                3, 133607102, 24100103, "UNIQUE_Gastrobot_Pose_Enhanced_Shield"));
-        assertTrue(WorldBossSpawnHelper.isKnuckleShieldModifier(
-                3, 133607102, 24100103, "UNIQUE_Gastrobot_Pose_Enhanced_Shield_Abyss"));
-        assertTrue(WorldBossSpawnHelper.isKnuckleShieldModifier(
-                3, 133607102, 24100103, "UNIQUE_Gastrobot_Pose_Enhanced_CountDown_Abyss"));
-        assertTrue(WorldBossSpawnHelper.isKnuckleShieldTransition("Gastrobot_StageChange_Handler"));
-        assertFalse(WorldBossSpawnHelper.isKnuckleShieldTransition("Gastrobot_Pose_Normal"));
-        assertFalse(WorldBossSpawnHelper.isKnuckleShieldModifier(
-                3, 133607103, 24100103, "UNIQUE_Gastrobot_Pose_Enhanced_Shield_Abyss"));
-        assertFalse(WorldBossSpawnHelper.isKnuckleShieldModifier(
-                3, 133607102, 24100103, "Gastrobot_Pose_Enhanced"));
+    void phantomGadgetsAreFilteredOnlyForTheirWorldBoss() {
         assertTrue(WorldBossSpawnHelper.isMaguuClientPhantom(3, 133212378, 25090101, 42509005));
         assertTrue(WorldBossSpawnHelper.isMaguuClientPhantom(3, 133212378, 25090101, 42509010));
         assertFalse(WorldBossSpawnHelper.isMaguuClientPhantom(3, 133212378, 25090101, 42509008));
@@ -96,6 +85,27 @@ final class WorldBossEncounterTest {
                 3, 133705121, "Chimera_Manticore_Shield"));
         assertFalse(WorldBossSpawnHelper.isUnsupportedBossIntroModifier(
                 3, 133705120, "Chimera_Manticore_Free_Invincible"));
+    }
+
+    @Test
+    void knuckleDuckleReservesFiveDifferentDevicesAndFiveImpactsBreakTheWard() {
+        var phase = new KnuckleDuckleCombat.Phase();
+        assertEquals(3, phase.reserveSlot(3));
+        assertEquals(-1, phase.reserveSlot(3));
+        for (int slot : new int[] {0, 1, 2, 4}) assertEquals(slot, phase.reserveSlot(-1));
+        assertEquals(-1, phase.reserveSlot(-1));
+        for (int durability : new int[] {79, 58, 37, 16, 0}) {
+            assertEquals(durability, phase.applyDeviceImpact());
+        }
+    }
+
+    @Test
+    void oceanidCheckerUsesTheFiveAuthoredHpMilestones() {
+        int[] checkerStates = {0, 203, 204, 901, 902, 903};
+        float[] expected = {1f, 0.875f, 0.75f, 0.5f, 0.25f, 0f};
+        for (int i = 0; i < checkerStates.length; i++) {
+            assertEquals(expected[i], OceanidCombat.remainingHpRatio(checkerStates[i]));
+        }
     }
 
     @Test

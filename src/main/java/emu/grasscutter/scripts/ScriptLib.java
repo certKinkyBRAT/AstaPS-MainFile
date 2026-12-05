@@ -883,6 +883,7 @@ public class ScriptLib {
                 ? manager.getGroupById(groupId) : null;
         return (int) scene.getEntities().values().stream()
                 .filter(entity -> entity instanceof EntityMonster && entity.getGroupId() == groupId)
+                .filter(entity -> groupId != WorldBossSpawnHelper.OCEANID_GROUP || entity.isAlive())
                 .filter(entity -> authored == null || authored.monsters == null
                         || authored.monsters.containsKey(entity.getConfigId()))
                 .count();
@@ -1071,6 +1072,12 @@ public class ScriptLib {
             previousOffset = offset;
         }
         if (shouldLoop && previousOffset == 0) return 1;
+        // The platform is static on this server. Advance the native summon handshake after
+        // its animation window if the client has not acknowledged it yet.
+        if (group.id == WorldBossSpawnHelper.OCEANID_GROUP && !shouldLoop && delays.length == 1) {
+            if ("summon".equals(identifier)) delays = new int[] {5};
+            if ("sink".equals(identifier)) delays = new int[] {4};
+        }
         return manager.initTimeAxis(new SceneTimeAxis(manager, group.id, identifier, delays, shouldLoop))
                 ? 0 : 1;
     }
@@ -1474,7 +1481,9 @@ public class ScriptLib {
                     configId, groupId, getSceneScriptManager().getScene().getId());
             return -1;
         }
+        int previous = gadget.getState();
         gadget.updateState(gadgetState);
+        if (gadget.getState() != previous) OceanidCombat.onGadgetState(gadget, previous, gadget.getState());
         return 0;
     }
 

@@ -2,7 +2,13 @@ package emu.grasscutter.game.world;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import emu.grasscutter.data.GameData;
+import emu.grasscutter.data.excels.GatherData;
+import emu.grasscutter.data.excels.monster.MonsterData;
+import emu.grasscutter.game.props.MonsterType;
+import emu.grasscutter.game.props.SceneType;
 import emu.grasscutter.scripts.SceneScriptManager;
+import org.bson.Document;
 import emu.grasscutter.scripts.data.*;
 import java.lang.reflect.*;
 import java.util.*;
@@ -93,6 +99,46 @@ class OpenWorldRefreshLookupTest {
         assertEquals(OpenWorldSpawnHelper.DEFAULT_REFRESH_ID, resolve(null, 7));
     }
 
+    @Test
+    void oldOverworldMonsterRecordUsesOneHourAndBossKeepsItsOwnPolicy() throws Exception {
+        int monsterId = 9990011;
+        var monster = new MonsterData();
+        var type = MonsterData.class.getDeclaredField("type");
+        type.setAccessible(true);
+        var previous = GameData.getMonsterDataMap().put(monsterId, monster);
+        try {
+            var oldRecord = new Document("refreshId", 1000);
+            type.set(monster, MonsterType.MONSTER_ORDINARY);
+            assertEquals(3600, OpenWorldSpawnHelper.respawnIntervalSeconds(scene, 7, oldRecord, 0, monsterId));
+            type.set(monster, MonsterType.MONSTER_BOSS);
+            assertEquals(43200, OpenWorldSpawnHelper.respawnIntervalSeconds(scene, 7, oldRecord, 0, monsterId));
+        } finally {
+            if (previous == null) GameData.getMonsterDataMap().remove(monsterId);
+            else GameData.getMonsterDataMap().put(monsterId, previous);
+        }
+    }
+
+    @Test
+    void oldSpecialtyRecordUsesSixHoursAndOtherGatherKeepsItsOwnPolicy() throws Exception {
+        var gather = new GatherData();
+        var itemId = GatherData.class.getDeclaredField("itemId");
+        itemId.setAccessible(true);
+        itemId.setInt(gather, 101233);
+        var refreshId = GatherData.class.getDeclaredField("refreshId");
+        refreshId.setAccessible(true);
+        refreshId.setInt(gather, 999921);
+        int pointType = 2063;
+        var previous = GameData.getGatherDataMap().put(pointType, gather);
+        try {
+            var oldRecord = new Document("refreshId", 999900);
+            assertEquals(21600, OpenWorldSpawnHelper.respawnIntervalSeconds(scene, 7, oldRecord, 101233, 0));
+            assertEquals(86400, OpenWorldSpawnHelper.respawnIntervalSeconds(scene, 7, oldRecord, 100001, 0));
+        } finally {
+            if (previous == null) GameData.getGatherDataMap().remove(pointType);
+            else GameData.getGatherDataMap().put(pointType, previous);
+        }
+    }
+
     private static <T> T allocate(Class<T> type) throws Exception {
         var field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
         field.setAccessible(true);
@@ -104,6 +150,16 @@ class OpenWorldRefreshLookupTest {
 
         Shell() {
             super(null, null);
+        }
+
+        @Override
+        public int getId() {
+            return 3;
+        }
+
+        @Override
+        public SceneType getSceneType() {
+            return SceneType.SCENE_WORLD;
         }
 
         @Override

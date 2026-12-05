@@ -82,6 +82,11 @@ public final class GadgetGatherObject extends GadgetContent implements CreditsOw
             return false;
         }
         this.minedRewardGiven = true;
+        try {
+            OpenWorldSpawnHelper.onGathered(this.getGadget(), this.getItemId());
+        } catch (RuntimeException e) {
+            Grasscutter.getLogger().warn("Could not record gathering cooldown for item {}", this.getItemId(), e);
+        }
         ScriptArgs scriptArgs = new ScriptArgs(this.getGadget().getGroupId(), 20, this.getGadget().getConfigId());
         if (this.getGadget().getMetaGadget() != null) {
             scriptArgs.setEventSource(this.getGadget().getMetaGadget().config_id);
@@ -94,20 +99,13 @@ public final class GadgetGatherObject extends GadgetContent implements CreditsOw
                         new PacketGadgetInteractRsp(
                                 (EntityBaseGadget) this.getGadget(),
                                 InteractTypeOuterClass.InteractType.InteractType_INTERACT_GATHER));
-        try {
-            OpenWorldSpawnHelper.onGathered(this.getGadget(), this.getItemId());
-            try {
-                emu.grasscutter.game.world.NodKraiExploreSpawnHelper.markClaimed(this.getGadget());
-            } catch (Throwable ignored) {
-            }
-        } catch (Throwable ignored) {
-        }
         return true;
     }
 
     @Override
     public void onBuildProto(SceneGadgetInfoOuterClass.SceneGadgetInfo.Builder builder) {
-        if (!GatherInteractHelper.isGatherInteractAllowed(this.getGadget())) {
+        if (!GatherInteractHelper.isLandRomaritimeFlower(this.getGadget())
+                && !GatherInteractHelper.isGatherInteractAllowed(this.getGadget())) {
             return;
         }
         builder.setGatherGadget(

@@ -3,6 +3,7 @@ package emu.grasscutter.game.managers.mapmark;
 import emu.grasscutter.config.Configuration;
 import emu.grasscutter.game.player.*;
 import emu.grasscutter.game.world.Position;
+import emu.grasscutter.game.world.World;
 import emu.grasscutter.net.proto.MapMarkPointTypeOuterClass.MapMarkPointType;
 import emu.grasscutter.net.proto.MarkMapReqOuterClass.MarkMapReq;
 import emu.grasscutter.net.proto.MarkMapReqOuterClass.MarkMapReq.Operation;
@@ -12,6 +13,18 @@ import emu.grasscutter.server.packet.send.*;
 import java.util.Map;
 
 public class MapMarksManager extends BasePlayerManager {
+    public record SpecialtyTracking(int itemId, String source, World world) {}
+
+    private volatile SpecialtyTracking specialtyTracking;
+
+    public SpecialtyTracking getSpecialtyTracking() {
+        return specialtyTracking;
+    }
+
+    public void setSpecialtyTracking(SpecialtyTracking specialtyTracking) {
+        this.specialtyTracking = specialtyTracking;
+    }
+
     public static final int mapMarkMaxCount = 150;
 
     public MapMarksManager(Player player) {

@@ -66,6 +66,7 @@ public class Scene {
     @Getter private final Map<Integer, GameEntity> weaponEntities;
     @Getter private final Set<SpawnDataEntry> spawnedEntities;
     @Getter private final Set<SpawnDataEntry> deadSpawnedEntities;
+    private long nextRespawnCheck;
     @Getter private final Set<SceneBlock> loadedBlocks;
     @Getter private final Set<SceneGroup> loadedGroups;
     @Getter @Setter private transient emu.grasscutter.game.dailytask.DailyTaskGroupLifecycle.State dailyTaskGroups;
@@ -1072,6 +1073,15 @@ public class Scene {
         this.npcBornEntrySet = npcBornEntries;
     }
 
+    private boolean usesTimedGridRespawn(SpawnDataEntry entry) {
+        return entry.getGroup() != null
+                && (OpenWorldSpawnHelper.isLocalSpecialty(entry.getGatherItemId())
+                        || (entry.getGatherItemId() <= 0
+                                && OpenWorldSpawnHelper.isLocalSpecialtyGadget(0, entry.getGadgetId()))
+                        || OpenWorldSpawnHelper.usesTimedMonsterCooldown(
+                                this, entry.getGroup().getGroupId(), entry.getMonsterId()));
+    }
+
     public void checkSpawns() {
         Set<SpawnDataEntry.GridBlockId> loadedGridBlocks = new HashSet<>();
         for (Player player : this.getPlayers()) {
@@ -1088,8 +1098,17 @@ public class Scene {
         }
         int blossomRevision = getSceneType() == SceneType.SCENE_WORLD
                 ? blossomManager.getActiveSetRevision() : 0;
+        boolean respawnDue = false;
+        long now = System.currentTimeMillis();
+        if (now >= nextRespawnCheck && !deadSpawnedEntities.isEmpty()) {
+            nextRespawnCheck = now + 30_000;
+            respawnDue = deadSpawnedEntities.removeIf(entry ->
+                    usesTimedGridRespawn(entry)
+                            && !OpenWorldSpawnHelper.isEntityRespawnBlocked(
+                                    this, entry.getGroup().getGroupId(), entry.getConfigId()));
+        }
         if (this.loadedGridBlocks.equals(loadedGridBlocks)
-                && loadedBlossomRevision == blossomRevision) {
+                && loadedBlossomRevision == blossomRevision && !respawnDue) {
             return;
         }
         this.loadedGridBlocks = loadedGridBlocks;
@@ -1120,18 +1139,12 @@ public class Scene {
         for (SpawnDataEntry entry : visible) {
 
             if (!spawnedEntities.contains(entry) && !this.getDeadSpawnedEntities().contains(entry)) {
-                // The dead set is per scene instance and forgets a collected oculus on relog.
-                if (entry.getGatherItemId() > 0
-                        && entry.getGroup() != null
-                        && OpenWorldSpawnHelper.isPermanentGather(entry.getGatherItemId())
+                var group = entry.getGroup();
+                if (group != null
+                        && (OpenWorldSpawnHelper.isPermanentGather(entry.getGatherItemId())
+                            || usesTimedGridRespawn(entry))
                         && OpenWorldSpawnHelper.isEntityRespawnBlocked(
-                                this, entry.getGroup().getGroupId(), entry.getConfigId())) {
-                    Grasscutter.getLogger()
-                            .debug(
-                                    "[Spawn] skip collected oculus item={} group={} cfg={}",
-                                    entry.getGatherItemId(),
-                                    entry.getGroup().getGroupId(),
-                                    entry.getConfigId());
+                                this, group.getGroupId(), entry.getConfigId())) {
                     this.getDeadSpawnedEntities().add(entry);
                     continue;
                 }
@@ -1267,6 +1280,11 @@ public class Scene {
 
         this.onLoadGroup(toLoad);
         if (!toLoad.isEmpty()) this.onRegisterGroups();
+        long now = System.currentTimeMillis();
+        if (now >= nextRespawnCheck && getSceneType() == SceneType.SCENE_WORLD) {
+            nextRespawnCheck = now + 30_000;
+            OpenWorldSpawnHelper.restoreExpiredScriptSpawns(this, visible);
+        }
         try {
             emu.grasscutter.game.world.InvestigationSpawnHelper.ensureNearby(this);
         } catch (Throwable __t) {

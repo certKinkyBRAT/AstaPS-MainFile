@@ -14,6 +14,7 @@ import emu.grasscutter.data.common.PointData;
 import emu.grasscutter.data.custom.*;
 import emu.grasscutter.data.excels.trial.TrialAvatarActivityDataData;
 import emu.grasscutter.data.server.*;
+import emu.grasscutter.game.world.SpecialtyMaterialTrackHelper;
 import emu.grasscutter.game.activity.ActivityManager;
 import emu.grasscutter.game.quest.*;
 import emu.grasscutter.game.world.*;
@@ -123,6 +124,7 @@ public final class ResourceLoader {
 
         Grasscutter.getLogger().info(translate("messages.status.resources.finish"));
         loadedAll = true;
+        SpecialtyMaterialTrackHelper.warmUp();
     }
 
     public static void loadResources() {

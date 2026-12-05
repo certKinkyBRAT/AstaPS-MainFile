@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+option java_package = "emu.grasscutter.net.proto";
+
+// 7.2 response echoes both request fields and adds collection circles.
+message TrackGatherMaterialRsp {
+  message Circle {
+    message Center {
+      float x = 1;
+      float z = 2;
+    }
+
+    float radius = 3;
+    uint32 map_layer_id = 5;
+    Center center = 9;
+    uint32 circle_id = 11;
+    uint32 scene_id = 15;
+  }
+
+  repeated Circle circles = 5;
+  uint32 material_id = 10;
+  string source = 12;
+}

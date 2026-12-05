@@ -371,6 +371,11 @@ public class EntityMonster extends GameEntity {
                             .filter(trigger -> trigger.getCurrentGroup().id == this.getGroupId())
                             .count());
         }
+        try {
+            OpenWorldSpawnHelper.onMonsterKilled(this);
+        } catch (Throwable ignored) {
+            // Open-world cooldown persistence must not interrupt death processing.
+        }
         if (this.getGroupId() > 0
                 && (scriptManager.isInit()
                     || (scene.getBlossomManager() != null
@@ -444,11 +449,6 @@ public class EntityMonster extends GameEntity {
         summonTagMap.values().stream()
                 .filter(Objects::nonNull)
                 .forEach(entity -> scene.killEntity(entity, killerId));
-        try {
-            OpenWorldSpawnHelper.onMonsterKilled(this);
-        } catch (Throwable ignored) {
-            // Open-world cooldown persistence must not interrupt death processing.
-        }
         try {
             emu.grasscutter.game.world.AndriusTrialStartHelper.onBossKilled(this);
         } catch (Throwable ignored) {

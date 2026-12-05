@@ -41,8 +41,8 @@ public final class NodKraiExploreSpawnHelper {
     private static final Path REGION_POINTS_FILE = Path.of("data", "region_explore_points.json");
     private static final Path CLAIMED_FILE = Path.of("data", "nodkrai_explore_claimed.json");
     private static final Path GUARD_KILL_FILE = Path.of("data", "nodkrai_guard_respawn.json");
-    /** Same as the bounty system: 12h after a camp wipe before guards respawn. */
-    private static final long GUARD_RESPAWN_MS = 12L * 60L * 60L * 1000L;
+    /** One hour after a camp wipe before guards respawn. */
+    private static final long GUARD_RESPAWN_MS = OpenWorldSpawnHelper.MONSTER_RESPAWN_SECONDS * 1000L;
 
     // Exquisite/precious/remarkable: Nod-Krai handbook monsters (mapped to
     // closest existing ConfigMonster when assets missing).
@@ -206,6 +206,10 @@ public final class NodKraiExploreSpawnHelper {
             for (JsonElement el : arr) {
                 if (!el.isJsonObject()) continue;
                 JsonObject o = el.getAsJsonObject();
+                if (file.equals(MATERIALS_FILE) && o.has("itemId")
+                        && !SpecialtyMaterialTrackHelper.includeSupplementalPoint(o.get("itemId").getAsInt())) {
+                    continue;
+                }
                 list.add(
                         new ExplorePoint(
                                 o.get("id").getAsInt(),
@@ -313,7 +317,7 @@ public final class NodKraiExploreSpawnHelper {
         guardKilledAtMs.put(pointId, System.currentTimeMillis());
         saveGuardKills();
         Grasscutter.getLogger()
-                .info("NodKraiExploreSpawnHelper guards killed id={}; respawn in 12h", pointId);
+                .info("NodKraiExploreSpawnHelper guards killed id={}; respawn in 1h", pointId);
     }
 
     private static boolean isGuardOnCooldown(int pointId) {
@@ -329,15 +333,21 @@ public final class NodKraiExploreSpawnHelper {
         return true;
     }
 
+    static int specialtyGroupId(int id) {
+        return SYNTH_GROUP_BASE + id;
+    }
+
     public static void markClaimed(EntityGadget gadget) {
         if (gadget == null) return;
+        if (gadget.getContent() instanceof emu.grasscutter.game.entity.gadget.GadgetGatherObject gather
+                && OpenWorldSpawnHelper.isLocalSpecialty(gather.getItemId())) return;
         int gid = gadget.getGroupId();
         if (gid < SYNTH_GROUP_BASE || gid >= SYNTH_GROUP_BASE + 100000) return;
         int id = gid - SYNTH_GROUP_BASE;
         ensureClaimedLoaded();
         if (claimed.add(id)) {
             // Chest is one-shot only. Do NOT wipe camp guards - they stay until killed
-            // and respawn on their own 12h timer via ensureGuards().
+            // and respawn on their own one-hour timer via ensureGuards().
             try {
                 Scene scene = gadget.getScene();
                 if (scene != null) {
@@ -385,7 +395,10 @@ public final class NodKraiExploreSpawnHelper {
                     }
                     if (d > NEAR_DIST) continue;
 
-                    boolean chestClaimed = claimed.contains(ep.id);
+                    boolean specialty = OpenWorldSpawnHelper.isLocalSpecialty(ep.itemId);
+                    if (specialty && OpenWorldSpawnHelper.isEntityRespawnBlocked(
+                            scene, specialtyGroupId(ep.id), ep.id)) continue;
+                    boolean chestClaimed = !specialty && claimed.contains(ep.id);
                     if (chestClaimed) {
                         // Chest already looted once - still refresh/maintain guard camp.
                         if (wantsGuards(ep)) {
@@ -429,7 +442,7 @@ public final class NodKraiExploreSpawnHelper {
                 removeGroupEntities(scene, gid.intValue());
                 int id = gid.intValue() - SYNTH_GROUP_BASE;
                 held.remove(id);
-                // Leaving range is not a kill - clear hold without starting 12h cooldown.
+                // Leaving range is not a kill - clear hold without starting one-hour cooldown.
                 guardHeld.remove(id);
             }
         } catch (Throwable ignored) {
@@ -724,7 +737,7 @@ public final class NodKraiExploreSpawnHelper {
             guardHeld.add(ep.id);
             return;
         }
-        // Camp wiped while we were holding it - start the 12h timer.
+        // Camp wiped while we were holding it - start the one-hour timer.
         if (guardHeld.remove(ep.id)) {
             markGuardsKilled(ep.id);
         }

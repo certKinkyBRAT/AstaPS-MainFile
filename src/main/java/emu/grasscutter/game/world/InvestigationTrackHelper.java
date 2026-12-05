@@ -246,8 +246,7 @@ public final class InvestigationTrackHelper {
                     EntityMonster em = (EntityMonster) ge;
                     if (em.getMonsterData() == null || !em.isAlive()) continue;
                     int mid = em.getMonsterData().getId();
-                    if (!monsterIds.contains(Integer.valueOf(mid))) continue;
-                    if (onCooldown(em.getGroupId())) continue;
+                    if (!monsterIds.contains(mid) || !groups.contains(em.getGroupId())) continue;
                     double d = ppos.computeDistance(em.getPosition());
                     if (d < bestDist) {
                         bestDist = d;
@@ -270,18 +269,30 @@ public final class InvestigationTrackHelper {
         } catch (Throwable ignored) {
         }
 
-        // 2) Nearest available script spawn among groups NOT on 12h cooldown
+        // 2) Nearest available authored spawn
         TrackTarget bestScript = null;
         double bestScriptDist = Double.MAX_VALUE;
+        long earliestReady = Long.MAX_VALUE;
+        boolean foundMatchingSpawn = false;
         for (Integer midObj : monsterIds) {
             int mid = midObj.intValue();
             for (Integer gidObj : groups) {
                 int gid = gidObj.intValue();
-                if (onCooldown(gid)) continue;
                 SceneGroup g = loadGroup(sceneIdForGroup(gid), gid);
                 if (g == null || g.monsters == null) continue;
                 for (SceneMonster sm : g.monsters.values()) {
                     if (sm == null || sm.monster_id != mid || sm.pos == null) continue;
+                    foundMatchingSpawn = true;
+                    long readyAt = InvestigationSpawnHelper.getGroupReadyUnix(gid);
+                    if (player != null && player.getWorld() != null) {
+                        Scene targetScene = player.getWorld().getScenes().get(sceneIdForGroup(gid));
+                        readyAt = Math.max(readyAt, OpenWorldSpawnHelper.getMonsterReadyUnix(
+                                targetScene, gid, sm.config_id));
+                    }
+                    if (readyAt > 0) {
+                        earliestReady = Math.min(earliestReady, readyAt);
+                        continue;
+                    }
                     double d = ppos != null ? ppos.computeDistance(sm.pos) : 0.0;
                     if (bestScript == null || d < bestScriptDist) {
                         bestScriptDist = d;
@@ -300,7 +311,7 @@ public final class InvestigationTrackHelper {
         try {
             InvestigationSpawnHelper.SpawnEntry se =
                     InvestigationSpawnHelper.findNearestAvailable(data.getId(), ppos);
-            if (se != null && se.position != null) {
+            if (!foundMatchingSpawn && se != null && se.position != null) {
                 double d = ppos != null ? ppos.computeDistance(se.position) : 0.0;
                 if (bestScript == null || d + 0.5 < bestScriptDist) {
                     TrackTarget t = new TrackTarget();
@@ -330,6 +341,7 @@ public final class InvestigationTrackHelper {
         // 3) Any group with monsters (even if first unmatched id)
         for (Integer gidObj : groups) {
             int gid = gidObj.intValue();
+            if (foundMatchingSpawn) break;
             if (onCooldown(gid)) continue;
             SceneGroup g = loadGroup(sceneIdForGroup(gid), gid);
             if (g == null || g.monsters == null || g.monsters.isEmpty()) continue;
@@ -397,8 +409,10 @@ public final class InvestigationTrackHelper {
         t.sceneId = fallbackScene;
         t.groupId = fallbackGid;
         t.group = fallbackGroup;
-        t.allOnCooldown = allCd;
-        if (allCd) {
+        t.allOnCooldown = allCd || (foundMatchingSpawn && earliestReady != Long.MAX_VALUE);
+        if (earliestReady != Long.MAX_VALUE) {
+            t.nextRefreshUnix = (int) earliestReady;
+        } else if (allCd) {
             try {
                 t.nextRefreshUnix = InvestigationSpawnHelper.getEarliestRespawnUnix(data.getId());
             } catch (Throwable ignored) {

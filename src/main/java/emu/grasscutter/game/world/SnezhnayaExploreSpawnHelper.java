@@ -41,8 +41,8 @@ public final class SnezhnayaExploreSpawnHelper {
     private static final Path POINTS_FILE = Path.of("data", "snezhnaya_explore_points.json");
     private static final Path CLAIMED_FILE = Path.of("data", "snezhnaya_explore_claimed.json");
     private static final Path GUARD_KILL_FILE = Path.of("data", "snezhnaya_guard_respawn.json");
-    /** Same as the bounty system: 12h after a camp wipe before guards respawn. */
-    private static final long GUARD_RESPAWN_MS = 12L * 60L * 60L * 1000L;
+    /** One hour after a camp wipe before guards respawn. */
+    private static final long GUARD_RESPAWN_MS = OpenWorldSpawnHelper.MONSTER_RESPAWN_SECONDS * 1000L;
 
     // Common chests: Fatui skirmishers / agents
     private static final int[] COMMON_GUARD_POOL =
@@ -211,7 +211,7 @@ public final class SnezhnayaExploreSpawnHelper {
         guardKilledAtMs.put(pointId, System.currentTimeMillis());
         saveGuardKills();
         Grasscutter.getLogger()
-                .info("SnezhnayaExploreSpawnHelper guards killed id={}; respawn in 12h", pointId);
+                .info("SnezhnayaExploreSpawnHelper guards killed id={}; respawn in 1h", pointId);
     }
 
     private static boolean isGuardOnCooldown(int pointId) {
@@ -235,7 +235,7 @@ public final class SnezhnayaExploreSpawnHelper {
         ensureClaimedLoaded();
         if (claimed.add(id)) {
             // Chest is one-shot only. Do NOT wipe camp guards - they stay until killed
-            // and respawn on their own 12h timer via ensureGuards().
+            // and respawn on their own one-hour timer via ensureGuards().
             try {
                 Scene scene = gadget.getScene();
                 if (scene != null) {
@@ -327,7 +327,7 @@ public final class SnezhnayaExploreSpawnHelper {
                 removeGroupEntities(scene, gid.intValue());
                 int id = gid.intValue() - SYNTH_GROUP_BASE;
                 held.remove(id);
-                // Leaving range is not a kill - clear hold without starting 12h cooldown.
+                // Leaving range is not a kill - clear hold without starting one-hour cooldown.
                 guardHeld.remove(id);
             }
         } catch (Throwable ignored) {
@@ -487,7 +487,7 @@ public final class SnezhnayaExploreSpawnHelper {
             guardHeld.add(ep.id);
             return;
         }
-        // Camp wiped while we were holding it - start the 12h timer.
+        // Camp wiped while we were holding it - start the one-hour timer.
         if (guardHeld.remove(ep.id)) {
             markGuardsKilled(ep.id);
         }

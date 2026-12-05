@@ -1293,6 +1293,10 @@ public class SceneScriptManager {
             return true;
         }
 
+        // The native Lua stage callback returns -1 for an unchanged value. Feeding it the
+        // initialization write (stage 0 to 0) unregisters the repeatable wave trigger.
+        if (event.type == EventType.EVENT_VARIABLE_CHANGE && event.param1 == event.param2) return false;
+
         if (event.type == EventType.EVENT_ANY_MONSTER_DIE && event.param1 != OceanidCombat.BOSS_CONFIG_ID) {
             int stage = getVariables(groupId).getOrDefault("stage", 0);
             return oceanidWaves.onMimicDeath(stage, event.target_eid);

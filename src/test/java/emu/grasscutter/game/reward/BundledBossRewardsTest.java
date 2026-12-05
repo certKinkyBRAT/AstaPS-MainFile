@@ -185,7 +185,8 @@ final class BundledBossRewardsTest {
                 "tenebrous_papilla", 113067,
                 "legatus_golem", 113059,
                 "guardian_blade_of_drifting_snow", 113092,
-                "wavebinder", 113093);
+                "wavebinder", 113093,
+                "oceanid", 113012);
         for (var boss : materials.entrySet()) {
             for (int seed = 0; seed < 20; seed++) {
                 var drops = packaged.rollWorldBoss(boss.getKey(), 93, new java.util.Random(seed));

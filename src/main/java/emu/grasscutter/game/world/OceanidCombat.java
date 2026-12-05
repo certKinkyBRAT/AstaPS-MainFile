@@ -11,6 +11,7 @@ import java.util.Set;
 
 public final class OceanidCombat {
     public static final int BOSS_CONFIG_ID = 769026;
+    public static final int FLOWER_CONFIG_ID = 769054;
     private static final int FIRST_PLATFORM_CONFIG_ID = 769001;
     private static final int LAST_PLATFORM_CONFIG_ID = 769009;
 
@@ -116,9 +117,10 @@ public final class OceanidCombat {
         // here as well, since the client does not consistently report the attached LoseHP action.
         float current = boss.getFightProperty(FightProperty.FIGHT_PROP_CUR_HP);
         float target = boss.getFightProperty(FightProperty.FIGHT_PROP_MAX_HP) * remainingHpRatio(state);
-        if (current <= target) return;
-        boss.setFightProperty(FightProperty.FIGHT_PROP_CUR_HP, target);
-        scene.broadcastPacket(new PacketEntityFightPropUpdateNotify(boss, FightProperty.FIGHT_PROP_CUR_HP));
+        if (current > target) {
+            boss.setFightProperty(FightProperty.FIGHT_PROP_CUR_HP, target);
+            scene.broadcastPacket(new PacketEntityFightPropUpdateNotify(boss, FightProperty.FIGHT_PROP_CUR_HP));
+        }
         if (target == 0f) {
             // The death event is queued behind this Lua action. Run the usual death path on the next tick.
             scene.getScheduler().scheduleDelayedTask(() -> {

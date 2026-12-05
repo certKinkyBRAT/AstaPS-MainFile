@@ -611,6 +611,11 @@ public class ScriptLib {
         }
         var definition = group.gadgets.get(configId);
         var scene = getSceneScriptManager().getScene();
+        // The native boss-death timer can fire after the first flower has already been claimed.
+        if (group.id == WorldBossSpawnHelper.OCEANID_GROUP && configId == OceanidCombat.FLOWER_CONFIG_ID) {
+            var boss = scene.getEntityByConfigId(OceanidCombat.BOSS_CONFIG_ID, group.id);
+            if (WorldBossClaimHelper.isFlowerSuppressed(group.id) || (boss != null && boss.isAlive())) return 0;
+        }
         // A restored reward keeps the authored Group active without recreating the worktop.
         if (scene.getBlossomManager() != null
                 && scene.getBlossomManager().isAuthoredWorktop(group.id, definition.gadget_id)

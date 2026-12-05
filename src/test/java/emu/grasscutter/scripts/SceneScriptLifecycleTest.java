@@ -161,6 +161,51 @@ final class SceneScriptLifecycleTest {
     }
 
     @Test
+    void oceanidStageInitializationKeepsTheNativeWaveTriggerAlive() throws Exception {
+        var manager = scene.getScriptManager();
+        int groupId = WorldBossSpawnHelper.OCEANID_GROUP;
+        var group = SceneGroup.of(groupId);
+        group.setBindings(new SimpleBindings());
+        manager.getCachedGroupInstances().put(groupId, new SceneGroupInstance(group, player));
+        manager.getVariables(groupId).put("stage", 0);
+
+        var seen = new ArrayList<Integer>();
+        group.getBindings().put("on_stage", new TwoArgFunction() {
+            @Override
+            public LuaValue call(LuaValue context, LuaValue data) {
+                var event = (ScriptArgs) data.touserdata();
+                if (event.param1 == event.param2) return LuaValue.valueOf(-1);
+                seen.add(event.param1);
+                return LuaValue.ZERO;
+            }
+        });
+        var trigger = new SceneTrigger();
+        trigger.currentGroup = group;
+        trigger.setName("VARIABLE_CHANGE_769029");
+        trigger.setAction("on_stage");
+        trigger.setSource("stage");
+        trigger.setTrigger_count(0);
+        trigger.setEvent(EventType.EVENT_VARIABLE_CHANGE);
+        manager.registerTrigger(trigger);
+
+        var lib = ScriptLoader.getScriptLib();
+        lib.setSceneScriptManager(manager);
+        lib.setCurrentGroup(group);
+        try {
+            lib.SetGroupVariableValue("stage", 0);
+            for (int stage = 1; stage <= 6; stage++) {
+                lib.SetGroupVariableValue("stage", stage);
+                lib.SetGroupVariableValueByGroup("stage", stage, groupId);
+            }
+        } finally {
+            lib.removeCurrentGroup();
+            lib.removeSceneScriptManager();
+        }
+        manager.callEvent(new ScriptArgs(groupId, EventType.EVENT_TIMER_EVENT)).get();
+        assertEquals(List.of(1, 2, 3, 4, 5, 6), seen);
+    }
+
+    @Test
     void oceanidTempWaveDispatchesItsNativeLuaVariableEventOnce() throws Exception {
         var manager = scene.getScriptManager();
         var group = SceneGroup.of(WorldBossSpawnHelper.OCEANID_GROUP);
@@ -188,6 +233,29 @@ final class SceneScriptLifecycleTest {
         for (int wave : new int[] {2, 2, 3, 4, 5}) manager.setGroupTempValue(group.id, "monster_wave", wave);
         manager.callEvent(new ScriptArgs(group.id, EventType.EVENT_TIMER_EVENT)).get();
         assertEquals(List.of(2, 3, 4, 5), received);
+    }
+
+    @Test
+    void oceanidNativeDeathTimerCannotRecreateAClaimedFlower() {
+        var group = SceneGroup.of(WorldBossSpawnHelper.OCEANID_GROUP);
+        var flower = new SceneGadget();
+        flower.config_id = 769054;
+        flower.gadget_id = 70210106;
+        group.gadgets = Map.of(flower.config_id, flower);
+        var args = new LuaTable();
+        args.set("config_id", flower.config_id);
+        var lib = ScriptLoader.getScriptLib();
+        lib.setCurrentGroup(group);
+        lib.setSceneScriptManager(scene.getScriptManager());
+        emu.grasscutter.game.world.WorldBossClaimHelper.suppressFlower(group.id, 10_000);
+        try {
+            assertEquals(0, lib.CreateGadget(args));
+            assertNull(scene.getEntityByConfigId(flower.config_id, group.id));
+        } finally {
+            emu.grasscutter.game.world.WorldBossClaimHelper.clearFlowerSuppress(group.id);
+            lib.removeCurrentGroup();
+            lib.removeSceneScriptManager();
+        }
     }
 
     @Test

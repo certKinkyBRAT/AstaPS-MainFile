@@ -540,6 +540,7 @@ public class Scene {
         }
 
         GameEntity attacker = getEntityById(result.getAttackerId());
+        if (KnuckleDuckleCombat.onReportedHit(target, attacker)) return;
         // Dulin's Blood ice break: while the buff is held, hitting solid ice or an ice seal shatters it
         // immediately and consumes the buff.
         try {

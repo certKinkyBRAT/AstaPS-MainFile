@@ -22,6 +22,7 @@ import emu.grasscutter.game.props.SceneType;
 import emu.grasscutter.game.world.TestWorld.TestPlayer;
 import emu.grasscutter.game.world.TestWorld.TestScene;
 import emu.grasscutter.game.world.data.TeleportProperties;
+import emu.grasscutter.net.proto.AttackResultOuterClass.AttackResult;
 import emu.grasscutter.net.proto.GadgetInteractReqOuterClass.GadgetInteractReq;
 import emu.grasscutter.net.proto.VisionTypeOuterClass.VisionType;
 import emu.grasscutter.scripts.ScriptLoader;
@@ -73,13 +74,19 @@ final class WorldQuestFixesTest {
     }
 
     @Test
-    void stampingDeviceNativeKillActionDespawnsItsModelAndOwnedProjectileOnce() {
+    void stampingDeviceWaitsForContactAndDamagesTheBossBeforeDespawning() {
         var removed = new ArrayList<Integer>();
+        var bossHpAtRemoval = new ArrayList<Float>();
         scene = new TestScene(world, 3, SceneType.SCENE_WORLD) {
             @Override
             public void removeEntity(emu.grasscutter.game.entity.GameEntity entity, VisionType type) {
                 assertEquals(VisionType.VisionType_VISION_REMOVE, type);
-                if (getEntities().containsKey(entity.getId())) removed.add(entity.getId());
+                if (getEntities().containsKey(entity.getId())) {
+                    removed.add(entity.getId());
+                    bossHpAtRemoval.add(getEntities().values().stream()
+                            .filter(WorldBossSpawnHelper::isKnuckleArenaBoss).findFirst().orElseThrow()
+                            .getFightProperty(FightProperty.FIGHT_PROP_CUR_HP));
+                }
                 super.removeEntity(entity, type);
             }
         };
@@ -91,13 +98,14 @@ final class WorldQuestFixesTest {
         var device = new EntityMonster(scene, decode(MonsterData.class,
                 "{id:24100201,type:'MONSTER_ORDINARY',hpBase:100,affix:[]}"), new Position(), new Position(), 1);
         device.setOwnerEntityId(boss.getId());
+        device.getPosition().setX(10f);
         scene.getEntities().put(boss.getId(), boss);
         scene.getEntities().put(device.getId(), device);
         var gadgetData = GameData.getGadgetDataMap();
         int bulletId = 42410012;
         var previous = gadgetData.put(bulletId, decode(GadgetData.class, "{id:%d}", bulletId));
         try {
-            var projectile = new EntityGadget(scene, bulletId, new Position());
+            var projectile = new EntityGadget(scene, bulletId, new Position(10f, 0f, 0f));
             projectile.setOwner(device);
             var unrelated = new EntityGadget(scene, bulletId, new Position());
             scene.getEntities().put(projectile.getId(), projectile);
@@ -110,8 +118,18 @@ final class WorldQuestFixesTest {
             assertTrue(scene.getEntities().containsKey(device.getId()));
             action.configIdArray = new int[] {24100201, 24100202};
             assertTrue(killSelf.execute(null, action, ByteString.EMPTY, device));
+            int ticks = 4 + 1500 / Math.max(1, emu.grasscutter.config.Configuration.GAME_INFO.tickRateMs);
+            for (int i = 0; i < ticks; i++) scene.getScheduler().runTasks();
+            assertTrue(scene.getEntities().containsKey(device.getId()));
+            assertEquals(1000f, boss.getFightProperty(FightProperty.FIGHT_PROP_CUR_HP));
+            assertTrue(removed.isEmpty());
+
+            projectile.getPosition().set(boss.getPosition());
+            scene.handleAttack(AttackResult.newBuilder().setAttackerId(projectile.getId())
+                    .setDefenseId(boss.getId()).setDamage(50f).build());
             assertTrue(killSelf.execute(null, action, ByteString.EMPTY, device));
             assertEquals(List.of(device.getId(), projectile.getId()), removed);
+            assertEquals(List.of(950f, 950f), bossHpAtRemoval);
             assertEquals(950f, boss.getFightProperty(FightProperty.FIGHT_PROP_CUR_HP));
             assertSame(unrelated, scene.getEntities().get(unrelated.getId()));
         } finally {

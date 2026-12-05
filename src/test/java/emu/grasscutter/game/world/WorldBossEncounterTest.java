@@ -63,7 +63,10 @@ final class WorldBossEncounterTest {
             assertEquals(277.001f, position.getZ());
         }
         var tile = WorldBossSpawnHelper.resolveOceanidGadgetPosition(133102769, 769005, 70380016, original);
-        assertEquals(200.54901f, tile.getY());
+        assertEquals(195.49901f, tile.getY(), 0.00002f);
+        assertEquals(200.54901f, tile.getY() + 5.05f, 0.00002f);
+        assertTrue(WorldBossSpawnHelper.isQuestOnlyArenaGadget(133102112, 70360149));
+        assertFalse(WorldBossSpawnHelper.isQuestOnlyArenaGadget(133102769, 70360149));
         assertEquals(195.5f, original.getY());
         assertSame(original, WorldBossSpawnHelper.resolveOceanidGadgetPosition(
                 133102770, 769062, 70360001, original));

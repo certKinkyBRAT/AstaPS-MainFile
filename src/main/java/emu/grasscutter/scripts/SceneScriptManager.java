@@ -1502,7 +1502,8 @@ public class SceneScriptManager {
         }
         boolean oceanidPlatform = emu.grasscutter.game.world.WorldBossSpawnHelper.isOceanidPlatform(
                 groupId, g.gadget_id);
-        // The native routes anchor these platform models below the waterline.
+        // Keep one static copy at each authored platform slot for the Lua wave switches.
+        if (oceanidPlatform && scene.getEntityByConfigId(g.config_id, groupId) != null) return null;
         Position position = emu.grasscutter.game.world.WorldBossSpawnHelper.resolveOceanidGadgetPosition(
                 groupId, g.config_id, g.gadget_id, g.pos);
         EntityGadget entity = new EntityGadget(getScene(), g.gadget_id, position);

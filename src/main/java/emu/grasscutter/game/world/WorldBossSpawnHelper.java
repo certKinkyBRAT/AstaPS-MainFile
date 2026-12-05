@@ -86,7 +86,9 @@ import java.util.regex.Pattern;
 public final class WorldBossSpawnHelper {
     private static final int OPEN_WORLD_SCENE_ID = 3;
     public static final int OCEANID_GROUP = 133102769;
-    static final float OCEANID_PLATFORM_Y = 200.54901f;
+    static final float OCEANID_DECK_Y = 200.54901f;
+    // The authored mimic height is 5.05 units above the platform gadget origin.
+    private static final float OCEANID_DECK_OFFSET = 5.05f;
     private static final int CRYO_HYPOSTASIS_GROUP = 133008657;
     private static final int VISHAP_HERD_GROUP = 155005095;
     private static final int VISHAP_HERD_SCENE = 5;
@@ -300,16 +302,20 @@ public final class WorldBossSpawnHelper {
 
     public static Position resolveOceanidGadgetPosition(
             int groupId, int configId, int gadgetId, Position authoredPosition) {
-        if (isOceanidPlatform(groupId, gadgetId)) return authoredPosition.clone().setY(OCEANID_PLATFORM_Y);
+        if (isOceanidPlatform(groupId, gadgetId)) {
+            return authoredPosition.clone().setY(OCEANID_DECK_Y - OCEANID_DECK_OFFSET);
+        }
         // Lua still chooses one of the four original worktops and uses its config ID.
         if (isOceanidChallengeGadget(groupId, configId, gadgetId)) {
-            return new Position(1788.556f, OCEANID_PLATFORM_Y + 0.4f, 277.001f);
+            return new Position(1788.556f, OCEANID_DECK_Y + 0.4f, 277.001f);
         }
         return authoredPosition;
     }
 
     public static boolean isQuestOnlyArenaGadget(int groupId, int gadgetId) {
-        return (groupId == KNUCKLE_DUCKLE_GROUP && gadgetId == 70220229)
+        // The old event uses a separate animated platform prop in the same arena.
+        return (groupId == 133102112 && gadgetId == 70360149)
+                || (groupId == KNUCKLE_DUCKLE_GROUP && gadgetId == 70220229)
                 || (groupId == ICEWIND_SUITE_GROUP && (gadgetId == 70330531 || gadgetId == 70330532));
     }
 

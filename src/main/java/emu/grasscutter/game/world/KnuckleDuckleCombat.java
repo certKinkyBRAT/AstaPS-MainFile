@@ -27,6 +27,8 @@ public final class KnuckleDuckleCombat {
     private static final float IMPACT_SETTLED = 2f;
     private static final int DEVICE_COUNT = 5;
     private static final int WARD_HIT = 21;
+    private static final int IMPACT_PROJECTILE_ID = 42410012;
+    private static final float CONTACT_RADIUS = 3f;
     private static final Map<EntityMonster, Phase> phases = new WeakHashMap<>();
 
     static final class Phase {
@@ -111,8 +113,12 @@ public final class KnuckleDuckleCombat {
             return;
         }
         if (!isDevice(target)) return;
+        if ("RoboDuck_Explode_FollowBullet_NoticeOwner".equals(name)) {
+            confirmDeviceImpact((EntityMonster) target);
+            return;
+        }
         if ("RoboDuck_Explode_Die".equals(name)) {
-            finishDevice((EntityMonster) target);
+            finishDeviceWhenInContact((EntityMonster) target);
             return;
         }
         // The original client handler sets this modifier after Electro-Charged or
@@ -126,13 +132,55 @@ public final class KnuckleDuckleCombat {
     public static boolean finishDeviceKillAction(GameEntity target, int[] configIds) {
         if (configIds == null || !isDevice(target)
                 || Arrays.stream(configIds).noneMatch(id -> id == target.getEntityTypeId())) return false;
-        finishDevice((EntityMonster) target);
+        finishDeviceWhenInContact((EntityMonster) target);
         return true;
     }
 
-    private static synchronized void finishDevice(EntityMonster device) {
+    private static synchronized void finishDeviceWhenInContact(EntityMonster device) {
+        var owner = device.getScene().getEntities().get(device.getOwnerEntityId());
+        if (!(owner instanceof EntityMonster boss)) return;
+        if (isInContact(device, boss)) settle(boss, device, phases.get(boss));
+        else activate(device, false);
+    }
+
+    private static synchronized void confirmDeviceImpact(EntityMonster device) {
         var owner = device.getScene().getEntities().get(device.getOwnerEntityId());
         if (owner instanceof EntityMonster boss) settle(boss, device, phases.get(boss));
+    }
+
+    /** Returns true when the hit belongs to the device counterattack and is settled here. */
+    public static boolean onReportedHit(GameEntity target, GameEntity attacker) {
+        if (!WorldBossSpawnHelper.isKnuckleArenaBoss(target)) return false;
+        var device = resolveImpactDevice(attacker, target.getScene());
+        if (device == null || device.getOwnerEntityId() != target.getId()) return false;
+        if (attacker == device && (!isInContact(device, target)
+                || device.getGlobalAbilityValues().getOrDefault(DEVICE_IMPACT_STATE, 0f) != IMPACT_PENDING)) {
+            return false;
+        }
+        confirmDeviceImpact(device);
+        return true;
+    }
+
+    public static void onBossImpactModifier(GameEntity target, String modifierName, int sourceId) {
+        if (!"RoboDuck_Explode_FollowBullet_NoticeTarget_Normal".equals(modifierName)
+                && !"RoboDuck_Explode_FollowBullet_NoticeTarget_SubHurt".equals(modifierName)) return;
+        var device = resolveImpactDevice(target.getScene().getEntities().get(sourceId), target.getScene());
+        if (WorldBossSpawnHelper.isKnuckleArenaBoss(target)
+                && device != null && device.getOwnerEntityId() == target.getId()) confirmDeviceImpact(device);
+    }
+
+    private static EntityMonster resolveImpactDevice(GameEntity attacker, Scene scene) {
+        if (attacker instanceof EntityClientGadget projectile && projectile.getGadgetId() == IMPACT_PROJECTILE_ID) {
+            attacker = scene.getEntities().get(projectile.getOwnerEntityId());
+            if (!isDevice(attacker)) attacker = scene.getEntities().get(projectile.getPropOwnerEntityId());
+        } else if (attacker instanceof EntityGadget projectile && projectile.getGadgetId() == IMPACT_PROJECTILE_ID) {
+            attacker = projectile.getOwner();
+        }
+        return isDevice(attacker) ? (EntityMonster) attacker : null;
+    }
+
+    private static boolean isInContact(GameEntity attacker, GameEntity boss) {
+        return attacker.getPosition().computeDistance(boss.getPosition()) <= CONTACT_RADIUS;
     }
 
     public static void afterDeviceDamage(EntityMonster device, int attackerId) {
@@ -157,34 +205,48 @@ public final class KnuckleDuckleCombat {
 
         if (startExplosion) scene.broadcastPacket(new PacketServerGlobalValueChangeNotify(device, DEVICE_STATE, 2f));
         int ticks = Math.max(1, 1500 / Math.max(1, Configuration.GAME_INFO.tickRateMs));
-        scene.getScheduler().scheduleDelayedTask(() -> settle(boss, device, phase), ticks);
+        scene.getScheduler().scheduleDelayedTask(() -> checkImpactContact(boss, device, phase), ticks);
+    }
+
+    private static synchronized void checkImpactContact(EntityMonster boss, EntityMonster device, Phase phase) {
+        var scene = boss.getScene();
+        if (phases.get(boss) != phase || phase.ward == 0 || !boss.isAlive()
+                || scene.getEntities().get(boss.getId()) != boss
+                || scene.getEntities().get(device.getId()) != device
+                || device.getGlobalAbilityValues().getOrDefault(DEVICE_IMPACT_STATE, 0f) != IMPACT_PENDING) return;
+        // The timer is a position check only. The native flight or projectile must reach the boss.
+        boolean projectileContact = scene.getEntities().values().stream().anyMatch(entity ->
+                entity instanceof EntityClientGadget client && client.getGadgetId() == IMPACT_PROJECTILE_ID
+                        && isOwnedDeviceProjectile(client, device.getId()) && isInContact(client, boss)
+                || entity instanceof EntityGadget gadget && gadget.getGadgetId() == IMPACT_PROJECTILE_ID
+                        && isOwnedDeviceProjectile(gadget, device.getId()) && isInContact(gadget, boss));
+        if (projectileContact || isInContact(device, boss)) {
+            settle(boss, device, phase);
+            return;
+        }
+        scene.getScheduler().scheduleDelayedTask(() -> checkImpactContact(boss, device, phase), 2);
     }
 
     private static synchronized void settle(EntityMonster boss, EntityMonster device, Phase phase) {
         var scene = boss.getScene();
         var previousImpact = device.getGlobalAbilityValues().put(DEVICE_IMPACT_STATE, IMPACT_SETTLED);
         boolean firstSettlement = !Float.valueOf(IMPACT_SETTLED).equals(previousImpact);
-        if (firstSettlement && scene.getEntities().get(device.getId()) == null) {
-            // The normal death path may already have removed the entity with VISION_DIE.
-            scene.broadcastPacket(new PacketSceneEntityDisappearNotify(device, VisionType.VisionType_VISION_REMOVE));
-        }
-        removeSpentDevice(device);
-        if (!firstSettlement || phase == null
-                || phases.get(boss) != phase || phase.ward == 0 || !boss.isAlive()
-                || scene.getEntities().get(boss.getId()) != boss) return;
-
-        int remainingWard = phase.applyDeviceImpact();
-        float hp = boss.getFightProperty(FightProperty.FIGHT_PROP_CUR_HP);
-        boss.setFightProperty(FightProperty.FIGHT_PROP_CUR_HP,
-                Math.max(1f, hp - boss.getFightProperty(FightProperty.FIGHT_PROP_MAX_HP) * 0.05f));
-        scene.broadcastPacket(new PacketEntityFightPropUpdateNotify(boss, FightProperty.FIGHT_PROP_CUR_HP));
-
-        if (remainingWard == 0) {
-            if (boss.getGlobalAbilityValues().getOrDefault(SHIELD_BREAK, 0f) != 2f) {
+        if (firstSettlement && phase != null && phases.get(boss) == phase && phase.ward > 0
+                && boss.isAlive() && scene.getEntities().get(boss.getId()) == boss) {
+            int remainingWard = phase.applyDeviceImpact();
+            float hp = boss.getFightProperty(FightProperty.FIGHT_PROP_CUR_HP);
+            boss.setFightProperty(FightProperty.FIGHT_PROP_CUR_HP,
+                    Math.max(1f, hp - boss.getFightProperty(FightProperty.FIGHT_PROP_MAX_HP) * 0.05f));
+            scene.broadcastPacket(new PacketEntityFightPropUpdateNotify(boss, FightProperty.FIGHT_PROP_CUR_HP));
+            if (remainingWard == 0 && boss.getGlobalAbilityValues().getOrDefault(SHIELD_BREAK, 0f) != 2f) {
                 boss.getGlobalAbilityValues().put(SHIELD_BREAK, 2f);
                 scene.broadcastPacket(new PacketServerGlobalValueChangeNotify(boss, SHIELD_BREAK, 2f));
             }
         }
+        if (firstSettlement && scene.getEntities().get(device.getId()) == null) {
+            scene.broadcastPacket(new PacketSceneEntityDisappearNotify(device, VisionType.VisionType_VISION_REMOVE));
+        }
+        removeSpentDevice(device);
     }
 
     private static void removeSpentDevice(EntityMonster device) {

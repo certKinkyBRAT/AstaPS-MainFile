@@ -1312,6 +1312,7 @@ public final class AbilityManager extends BasePlayerManager {
             }
 
             KnuckleDuckleCombat.onModifierAdded(entity, resolvedModName);
+            KnuckleDuckleCombat.onBossImpactModifier(entity, resolvedModName, modChange.getApplyEntityId());
 
             // Hypostasis LockHP / Invincible / ShieldBar arrive as client MODIFIER_CHANGE.
             try {

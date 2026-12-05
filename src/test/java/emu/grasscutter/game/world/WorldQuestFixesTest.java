@@ -67,6 +67,74 @@ final class WorldQuestFixesTest {
     }
 
     @Test
+    void thunderManifestationCanSpawnWithoutQuestProgress() {
+        var template = decode(MonsterData.class, "{id:20070101,type:'MONSTER_BOSS',hpBase:100,affix:[]}");
+        var previous = GameData.getMonsterDataMap().put(20070101, template);
+        try {
+            scene = new TestScene(world, 3, SceneType.SCENE_WORLD) {
+                @Override
+                public void broadcastPacket(emu.grasscutter.net.packet.BasePacket packet) {}
+            };
+            player.setScene(scene);
+            player.getPosition().set(new Position(-4707.957f, 479.992f, -4259.036f));
+            scene.getPlayers().add(player);
+
+            WorldBossSpawnHelper.spawnMissingWorldBosses(scene);
+            WorldBossSpawnHelper.spawnMissingWorldBosses(scene);
+
+            var bosses = scene.getEntities().values().stream()
+                    .filter(entity -> entity.getGroupId() == 133222181).toList();
+            assertEquals(1, bosses.size());
+            assertEquals(20070101, bosses.getFirst().getEntityTypeId());
+        } finally {
+            if (previous == null) GameData.getMonsterDataMap().remove(20070101);
+            else GameData.getMonsterDataMap().put(20070101, previous);
+        }
+    }
+
+    @Test
+    void claimingTheHerdRestartsBothVishaps() {
+        var depths = new TestScene(world, 5, SceneType.SCENE_WORLD);
+        int[] ids = {26050701, 26050801};
+        var previous = new java.util.HashMap<Integer, MonsterData>();
+        try {
+            for (int id : ids) {
+                previous.put(id, GameData.getMonsterDataMap().put(id,
+                        decode(MonsterData.class, "{id:%d,type:'MONSTER_BOSS',hpBase:100,affix:[]}", id)));
+            }
+            assertTrue(WorldBossSpawnHelper.restartScriptedEncounter(depths, 155005095));
+            assertTrue(WorldBossSpawnHelper.restartScriptedEncounter(depths, 155005095));
+            var herd = depths.getEntities().values().stream()
+                    .filter(entity -> entity.getGroupId() == 155005095)
+                    .map(entity -> entity.getEntityTypeId()).sorted().toList();
+            assertEquals(List.of(26050701, 26050801), herd);
+        } finally {
+            previous.forEach((id, data) -> {
+                if (data == null) GameData.getMonsterDataMap().remove(id.intValue());
+                else GameData.getMonsterDataMap().put(id.intValue(), data);
+            });
+        }
+    }
+
+    @Test
+    void portalCleanupTargetsTheChildAndDoesNotKillTheBoss() {
+        var boss = animal();
+        var effect = new EntityGadget(scene, GADGET, new Position());
+        effect.setOwner(boss);
+        scene.getEntities().put(boss.getId(), boss);
+        scene.getEntities().put(effect.getId(), effect);
+
+        var action = new emu.grasscutter.data.binout.AbilityModifier.AbilityModifierAction();
+        action.otherTargets = java.util.Map.of("$type", "SelectTargetsByChildren", "configID", GADGET);
+        var handler = new emu.grasscutter.game.ability.actions.ActionKillSelf();
+        assertTrue(handler.execute(null, action, com.google.protobuf.ByteString.EMPTY, boss));
+        assertEquals(1, scene.kills);
+        scene.getEntities().remove(effect.getId());
+        assertTrue(handler.execute(null, action, com.google.protobuf.ByteString.EMPTY, boss));
+        assertEquals(1, scene.kills, "An absent child must never make its caster the target");
+    }
+
+    @Test
     void rejectedTransferKeepsThePendingTeleport() {
         var pending = new CompletableFuture<Void>();
         player.setQueuedTeleport(pending);

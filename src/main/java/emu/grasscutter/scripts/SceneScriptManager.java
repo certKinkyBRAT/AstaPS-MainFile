@@ -1453,7 +1453,11 @@ public class SceneScriptManager {
                 return null;
             }
         }
-        EntityGadget entity = new EntityGadget(getScene(), g.gadget_id, g.pos);
+        boolean oceanidPlatform = emu.grasscutter.game.world.WorldBossSpawnHelper.isOceanidPlatform(
+                groupId, g.gadget_id);
+        // The native routes anchor these platform models below the waterline.
+        Position position = oceanidPlatform ? g.pos.clone().addY(5.05f) : g.pos;
+        EntityGadget entity = new EntityGadget(getScene(), g.gadget_id, position);
 
         if (entity.getGadgetData() == null) {
             return null;
@@ -1466,10 +1470,7 @@ public class SceneScriptManager {
         entity.setState(state);
 
         entity.setPointType(g.point_type);
-        var route = BaseRoute.fromSceneGadget(g);
-        if (route != null && emu.grasscutter.game.world.WorldBossSpawnHelper.isOceanidPlatform(
-                groupId, g.gadget_id)) route.setActive(true);
-        entity.setRouteConfig(route);
+        entity.setRouteConfig(oceanidPlatform ? null : BaseRoute.fromSceneGadget(g));
         entity.setMetaGadget(g);
         entity.buildContent();
 

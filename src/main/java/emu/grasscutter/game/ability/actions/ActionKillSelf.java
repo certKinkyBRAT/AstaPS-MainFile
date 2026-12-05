@@ -20,6 +20,19 @@ public final class ActionKillSelf extends AbilityActionHandler {
             return false;
         }
 
+        // Hound portal transitions use KillSelf against their owned effects. An empty
+        // child selection is a no-op, so it cannot kill the boss that issued the action.
+        if (action.otherTargets != null
+                && "SelectTargetsByChildren".equals(action.otherTargets.get("$type"))) {
+            var children = emu.grasscutter.game.ability.AbilityTargetSelector.select(
+                    action.otherTargets, ability, target);
+            if (children != null) children.forEach(child -> finish(action, child));
+            return true;
+        }
+        return finish(action, target);
+    }
+
+    private static boolean finish(AbilityModifierAction action, GameEntity target) {
         if (target instanceof EntityAvatar) {
             return true;
         }

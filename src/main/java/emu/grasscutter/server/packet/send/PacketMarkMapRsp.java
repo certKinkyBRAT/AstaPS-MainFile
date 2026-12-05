@@ -44,6 +44,7 @@ public class PacketMarkMapRsp extends BasePacket {
                     .setName("Wavebinder")
                     .setPos(wavebinder.position.toProto())
                     .setMonsterId(wavebinder.monsterId)
+                    .setMapLayerId(emu.grasscutter.game.world.WorldBossSpawnHelper.WAVEBINDER_MAP_LAYER)
                     .setPointType(emu.grasscutter.net.proto.MapMarkPointTypeOuterClass
                             .MapMarkPointType.MapMarkPointType_MONSTER)
                     .setFromType(emu.grasscutter.net.proto.MapMarkFromTypeOuterClass

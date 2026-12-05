@@ -21,7 +21,14 @@ final class WorldBossEncounterTest {
         assertEquals(201, WorldBossSpawnHelper.resolveEncounterPose(133607102, 24100101, 223));
         assertTrue(WorldBossSpawnHelper.isQuestOnlyArenaGadget(133607102, 70220229));
         assertFalse(WorldBossSpawnHelper.isQuestOnlyArenaGadget(133607103, 70220229));
-        assertEquals(201, WorldBossSpawnHelper.resolveEncounterPose(133212378, 25090101, 1));
+        assertEquals(1, WorldBossSpawnHelper.resolveEncounterPose(133212378, 25090101, 1));
+        assertEquals(1, WorldBossSpawnHelper.selectEncounterSuite(133222181, 2));
+        assertEquals(26020201, WorldBossSpawnHelper.resolveEncounterMonster(133104394, 25520101));
+        assertEquals(25520101, WorldBossSpawnHelper.resolveEncounterMonster(133509493, 25520101));
+        assertTrue(WorldBossSpawnHelper.isBaptistForm(22100201));
+        assertTrue(WorldBossSpawnHelper.isPrimoGeovishapForm(26050401));
+        assertTrue(WorldBossSpawnHelper.isKnuckleArenaBird(133607102, 24100202));
+        assertFalse(WorldBossSpawnHelper.isKnuckleArenaBird(133607102, 24100103));
         assertEquals(24100103, WorldBossSpawnHelper.resolveEncounterMonster(133607102, 24100101));
         assertEquals(24100101, WorldBossSpawnHelper.resolveEncounterMonster(133607103, 24100101));
         assertTrue(WorldBossSpawnHelper.isUnsupportedBossIntroModifier(

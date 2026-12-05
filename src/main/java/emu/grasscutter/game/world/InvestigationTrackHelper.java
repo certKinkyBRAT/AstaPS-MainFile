@@ -492,6 +492,9 @@ public final class InvestigationTrackHelper {
             detail.setResin(resin).setMaxBossChestNum(maxChest);
         }
 
+        if (t.groupId == WorldBossSpawnHelper.WAVEBINDER_GROUP) {
+            detail.setMapLayerId(WorldBossSpawnHelper.WAVEBINDER_MAP_LAYER);
+        }
         builder.addInvestigationMonsterDetailList(detail);
         return builder.build();
     }

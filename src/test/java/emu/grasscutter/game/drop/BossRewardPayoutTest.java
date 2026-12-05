@@ -6,6 +6,15 @@ import org.junit.jupiter.api.Test;
 
 class BossRewardPayoutTest {
     @Test
+    void eachBossClaimPaysAtLeastOneEssenceEvenWithoutArtifactXp() {
+        var random = new Random(34);
+        assertEquals(1, BossRewardPayout.essenceCount(0, 0, random));
+        assertEquals(1, BossRewardPayout.essenceCount(420, 0, random));
+        assertEquals(0, BossRewardPayout.essenceCount(0, 1, random));
+        assertEquals(2, BossRewardPayout.essenceCount(20_000, 0, random));
+    }
+
+    @Test
     void conversionPreservesAverageArtifactXpAndHalvesGemCounts() {
         var random = new Random(847);
         int rolls = 100_000;

@@ -26,9 +26,15 @@ public final class BossRewardPayout {
                 payout.add(item);
             }
         }
-        int essenceCount = roundExpected(artifactExp, ESSENCE_EXP, random);
+        int existingEssence = payout.stream().filter(item -> item.getItemId() == ESSENCE)
+                .mapToInt(GameItem::getCount).sum();
+        int essenceCount = essenceCount(artifactExp, existingEssence, random);
         if (essenceCount > 0) DropSystem.appendNativeDrop(ESSENCE, essenceCount, payout);
         return payout;
+    }
+
+    static int essenceCount(long artifactExp, int existingEssence, RandomGenerator random) {
+        return Math.max(existingEssence == 0 ? 1 : 0, roundExpected(artifactExp, ESSENCE_EXP, random));
     }
 
     static boolean isAscensionGem(int id) {

@@ -327,7 +327,6 @@ public class EntityGadget extends EntityBaseGadget {
         } catch (Throwable ignored) {
         }
         if (!interactOk) return;
-        if (emu.grasscutter.game.world.WorldBossSpawnHelper.startIcewindSuite(player, this)) return;
 
         var data = this.getGadgetData();
         if (data != null && "UI_Icon_Intee_Cooking".equals(data.getInteeIconName())) {

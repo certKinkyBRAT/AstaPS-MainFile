@@ -36,6 +36,11 @@ public class ActionSummon extends AbilityActionHandler {
         var monsterId = action.monsterID;
 
         var scene = target.getScene();
+        var caster = ability != null && ability.getOwner() instanceof EntityMonster owner
+                ? owner : target instanceof EntityMonster owner ? owner : null;
+        if (caster != null && WorldBossSpawnHelper.isKnuckleArenaBird(caster.getGroupId(), monsterId)) {
+            return true;
+        }
 
         var monsterData = GameData.getMonsterDataMap().get(monsterId);
         if (monsterData == null) {

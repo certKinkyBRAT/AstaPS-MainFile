@@ -67,9 +67,10 @@ public class HandlerSelectWorktopOptionReq extends PacketHandler {
                     && req.getOptionId() == 187);
             scene.selectWorktopOptionWith(req);
             if (notifyLua) {
-                scene.getScriptManager().callEvent(
-                        new ScriptArgs(entity.getGroupId(), EventType.EVENT_SELECT_OPTION,
-                                entity.getConfigId(), req.getOptionId()));
+                var args = new ScriptArgs(entity.getGroupId(), EventType.EVENT_SELECT_OPTION,
+                        entity.getConfigId(), req.getOptionId());
+                args.uid = player.getUid();
+                scene.getScriptManager().callEvent(args);
             }
             session
                     .getPlayer()

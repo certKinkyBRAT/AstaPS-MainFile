@@ -850,6 +850,7 @@ public class Scene {
             this.checkSpawns();
         }
 
+        if (getSceneType() == SceneType.SCENE_WORLD) WorldBossSpawnHelper.spawnMissingWorldBosses(this);
         this.scriptManager.checkRegions();
         this.scriptManager.getSealBattleManager().onTick();
 
@@ -1152,7 +1153,10 @@ public class Scene {
                 GameEntity entity = null;
 
                 if (entry.getMonsterId() > 0) {
-                    MonsterData data = GameData.getMonsterDataMap().get(entry.getMonsterId());
+                    int monsterId = getSceneType() == SceneType.SCENE_WORLD
+                            ? WorldBossSpawnHelper.resolveEncounterMonster(entry.getGroup().getGroupId(), entry.getMonsterId())
+                            : entry.getMonsterId();
+                    MonsterData data = GameData.getMonsterDataMap().get(monsterId);
                     if (data == null) continue;
 
                     int level = this.getEntityLevel(entry.getLevel(), worldLevelOverride);
@@ -1288,7 +1292,6 @@ public class Scene {
             nextRespawnCheck = now + 30_000;
             OpenWorldSpawnHelper.restoreExpiredScriptSpawns(this, visible);
         }
-        if (getSceneType() == SceneType.SCENE_WORLD) WorldBossSpawnHelper.spawnMissingWorldBosses(this);
         try {
             emu.grasscutter.game.world.InvestigationSpawnHelper.ensureNearby(this);
         } catch (Throwable __t) {

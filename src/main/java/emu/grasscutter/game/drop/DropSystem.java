@@ -401,7 +401,7 @@ public final class DropSystem extends BaseGameSystem {
                         "Empty configured world boss rewards: " + dropTag
                                 + " WL" + worldLevel);
             }
-            return items;
+            return BossRewardPayout.convert(items, rand);
         }
         int dropId = queryDropData(dropTag, bossLevel[worldLevel], chestReward);
         if (dropId <= 0 || !dropTable.containsKey(dropId)) {
@@ -420,7 +420,7 @@ public final class DropSystem extends BaseGameSystem {
             throw new IllegalStateException(
                     "Native boss drop rolled no rewards: " + dropTag + " WL" + worldLevel);
         }
-        return items;
+        return BossRewardPayout.convert(items, rand);
     }
 
     /**

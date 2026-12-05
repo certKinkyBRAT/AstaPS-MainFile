@@ -58,6 +58,15 @@ final class SceneScriptLifecycleTest {
     }
 
     @Test
+    void oceanidLuaReceivesThePlayerUidAndCanStillCallScriptLib() {
+        var context = SceneScriptManager.contextWithUid(12345);
+        assertEquals(12345, context.get("uid").toint());
+        var closed = ScriptLoader.getScriptLibLua()
+                .get("GetActivityOpenAndCloseTimeByScheduleId").call(context, LuaValue.valueOf(-1));
+        assertEquals(0, closed.get(1).toint());
+    }
+
+    @Test
     void missingReplacementActivityHasClosedScheduleBounds() {
         var schedule = new ScriptLib().GetActivityOpenAndCloseTimeByScheduleId(-1);
 

@@ -21,9 +21,25 @@ final class WorldBossEncounterTest {
         assertEquals(201, WorldBossSpawnHelper.resolveEncounterPose(133607102, 24100101, 223));
         assertTrue(WorldBossSpawnHelper.isQuestOnlyArenaGadget(133607102, 70220229));
         assertFalse(WorldBossSpawnHelper.isQuestOnlyArenaGadget(133607103, 70220229));
-        assertEquals(0, WorldBossSpawnHelper.resolveEncounterPose(133212378, 25090101, 1));
+        assertEquals(201, WorldBossSpawnHelper.resolveEncounterPose(133212378, 25090101, 1));
+        assertEquals(24100103, WorldBossSpawnHelper.resolveEncounterMonster(133607102, 24100101));
+        assertEquals(24100101, WorldBossSpawnHelper.resolveEncounterMonster(133607103, 24100101));
+        assertTrue(WorldBossSpawnHelper.isUnsupportedBossIntroModifier(
+                3, 133212378, "Monster_Samurai_Ningyo_Alert"));
+        assertFalse(WorldBossSpawnHelper.isUnsupportedBossIntroModifier(
+                3, 133212377, "Monster_Samurai_Ningyo_Alert"));
+        assertTrue(WorldBossSpawnHelper.isOceanidPlatform(133102769, 70380017));
+        assertFalse(WorldBossSpawnHelper.isOceanidPlatform(133102770, 70380017));
         assertEquals(1, WorldBossSpawnHelper.resolveEncounterPose(999999999, 25090101, 1));
         assertEquals(201, WorldBossSpawnHelper.resolveEncounterPose(133212378, 25090101, 201));
+    }
+
+    @Test
+    void bossHpScalesOnlyAtTheRequestedWorldLevels() {
+        assertEquals(1, WorldBossSpawnHelper.bossHpMultiplier(6));
+        assertEquals(4, WorldBossSpawnHelper.bossHpMultiplier(7));
+        assertEquals(4, WorldBossSpawnHelper.bossHpMultiplier(8));
+        assertEquals(7, WorldBossSpawnHelper.bossHpMultiplier(9));
     }
 
     @Test

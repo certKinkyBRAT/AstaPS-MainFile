@@ -34,6 +34,21 @@ public class PacketMarkMapRsp extends BasePacket {
                 proto.addMarkList(markPoint.build());
             }
         }
+        var wavebinder = emu.grasscutter.data.GameData.getMonsterDataMap().containsKey(25134601)
+                ? emu.grasscutter.game.world.WorldBossSpawnHelper.getPatchedBossSpawn(
+                        emu.grasscutter.game.world.WorldBossSpawnHelper.WAVEBINDER_GROUP)
+                : null;
+        if (wavebinder != null) {
+            proto.addMarkList(MapMarkPoint.newBuilder()
+                    .setSceneId(3)
+                    .setName("Wavebinder")
+                    .setPos(wavebinder.position.toProto())
+                    .setMonsterId(wavebinder.monsterId)
+                    .setPointType(emu.grasscutter.net.proto.MapMarkPointTypeOuterClass
+                            .MapMarkPointType.MapMarkPointType_MONSTER)
+                    .setFromType(emu.grasscutter.net.proto.MapMarkFromTypeOuterClass
+                            .MapMarkFromType.MapMarkFromType_MONSTER));
+        }
         this.setData(proto.build());
     }
 }

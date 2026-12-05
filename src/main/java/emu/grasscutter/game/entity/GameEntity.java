@@ -418,10 +418,7 @@ public abstract class GameEntity {
 
     public void refreshModifierLockHP() {
         this.modifierLockHP = this.instancedModifiers.values().stream()
-                .filter(java.util.Objects::nonNull)
-                .map(AbilityModifierController::getModifierData)
-                .filter(java.util.Objects::nonNull)
-                .anyMatch(data -> data.state == AbilityModifier.State.LockHP);
+                .anyMatch(controller -> appliesProtection(controller, AbilityModifier.State.LockHP));
     }
 
     /** Recompute Invincible from remaining instanced modifiers after a remove. */
@@ -429,18 +426,21 @@ public abstract class GameEntity {
         boolean inv = false;
         if (this.instancedModifiers != null) {
             for (var ctrl : this.instancedModifiers.values()) {
-                if (ctrl != null
-                        && ctrl.getModifierData() != null
-                        && ctrl.getModifierData().state == AbilityModifier.State.Invincible
-                        && (!(this instanceof EntityMonster monster)
-                        || !emu.grasscutter.game.world.WorldBossSpawnHelper.isUnsupportedBossIntroModifier(
-                                monster, ctrl.getAbilityData(), ctrl.getModifierData()))) {
+                if (appliesProtection(ctrl, AbilityModifier.State.Invincible)) {
                     inv = true;
                     break;
                 }
             }
         }
         this.modifierInvincible = inv;
+    }
+
+    private boolean appliesProtection(AbilityModifierController controller, AbilityModifier.State state) {
+        return controller != null && controller.getModifierData() != null
+                && controller.getModifierData().state == state
+                && (!(this instanceof EntityMonster monster)
+                        || !emu.grasscutter.game.world.WorldBossSpawnHelper.isUnsupportedBossIntroModifier(
+                                monster, controller.getAbilityData(), controller.getModifierData()));
     }
 
     protected MotionInfo getMotionInfo() {

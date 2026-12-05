@@ -92,11 +92,17 @@ public final class WorldBossSpawnHelper {
     private static final int KNUCKLE_DUCKLE_GROUP = 133607102;
     private static final int CHIMERIC_WINGED_LION_GROUP = 133705121;
     private static final int GUARDIAN_BLADE_GROUP = 133706025;
-    private static final int WAVEBINDER_GROUP = 139000001;
+    public static final int WAVEBINDER_GROUP = 139000001;
+    public static final int WAVEBINDER_INVESTIGATION = 104;
+    private static final int ICEWIND_SUITE_GROUP = 133402002;
+    private static final int MAGUU_KENKI_GROUP = 133212378;
+    // This template carries the combat affix that initializes Gastrobot_State_ to 2.
+    private static final int KNUCKLE_DUCKLE_BATTLE_MONSTER = 24100103;
     // Map encounter centres, with local waypoint heights for the missing authored groups.
     private static final List<BossSpawnEntry> MISSING_WORLD_BOSSES = List.of(
-            new BossSpawnEntry(103, GUARDIAN_BLADE_GROUP, 3706, 25135202, 7791.204f, 208f, 6195.958f),
-            new BossSpawnEntry(0, WAVEBINDER_GROUP, 0, 25134601, 8893.276f, 122.643f, 3800.700f));
+            new BossSpawnEntry(103, GUARDIAN_BLADE_GROUP, 3706, 25135202, 7790.4604f, 200.0f, 6199.326f),
+            new BossSpawnEntry(WAVEBINDER_INVESTIGATION, WAVEBINDER_GROUP, 0,
+                    25134601, 8893.276f, 122.643f, 3800.700f));
     private static final int VISHAP_FLOWER_MONSTER_CONFIG = 95003;
     private static final int MIN_BOSS_INVESTIGATION_ID = 6;
     private static final int MIN_PATCH_BLOCK_ID = 3402;
@@ -251,14 +257,31 @@ public final class WorldBossSpawnHelper {
         };
     }
 
+    public static int bossHpMultiplier(int worldLevel) {
+        return switch (worldLevel) {
+            case 7, 8 -> 4;
+            case 9 -> 7;
+            default -> 1;
+        };
+    }
+
+    public static int resolveEncounterMonster(int groupId, int monsterId) {
+        return groupId == KNUCKLE_DUCKLE_GROUP && monsterId == 24100101
+                ? KNUCKLE_DUCKLE_BATTLE_MONSTER : monsterId;
+    }
+
     /** The supplied resources have spawn poses but lack the transitions out of these intros. */
     public static int resolveEncounterPose(int groupId, int monsterId, int authoredPose) {
         return switch (groupId) {
             case CHIMERIC_WINGED_LION_GROUP -> monsterId == 26310501 && authoredPose == 1 ? 0 : authoredPose;
             case KNUCKLE_DUCKLE_GROUP -> monsterId == 24100101 ? 201 : authoredPose;
-            case 133212378 -> monsterId == 25090101 && authoredPose == 1 ? 0 : authoredPose;
+            case MAGUU_KENKI_GROUP -> monsterId == 25090101 && authoredPose == 1 ? 201 : authoredPose;
             default -> authoredPose;
         };
+    }
+
+    public static boolean isOceanidPlatform(int groupId, int gadgetId) {
+        return groupId == OCEANID_GROUP && gadgetId >= 70380016 && gadgetId <= 70380018;
     }
 
     public static boolean isQuestOnlyArenaGadget(int groupId, int gadgetId) {
@@ -266,6 +289,10 @@ public final class WorldBossSpawnHelper {
     }
 
     private static final String LION_IDLE_INVINCIBILITY = "Chimera_Manticore_Free_Invincible";
+    private static final Set<String> MAGUU_INTRO_MODIFIERS = Set.of(
+            "Samurai_Ningyo_SpecailAlertAction", "Monster_Samurai_Ningyo_OutOfBattle",
+            "Monster_Samurai_Ningyo_01_AlertEndure", "Monster_Samurai_Ningyo_01_BeforBattleEndure",
+            "Monster_Samurai_Ningyo_Alert");
 
     public static boolean isUnsupportedBossIntroModifier(EntityMonster monster, String modifierName) {
         return isUnsupportedBossIntroModifier(monster.getScene().getId(), monster.getGroupId(), modifierName);
@@ -275,18 +302,26 @@ public final class WorldBossSpawnHelper {
             emu.grasscutter.data.binout.AbilityData ability,
             emu.grasscutter.data.binout.AbilityModifier modifier) {
         return ability != null && ability.modifiers != null && modifier != null
-                && ability.modifiers.get(LION_IDLE_INVINCIBILITY) == modifier
-                && isUnsupportedBossIntroModifier(monster, LION_IDLE_INVINCIBILITY);
+                && ability.modifiers.entrySet().stream().anyMatch(entry ->
+                        entry.getValue() == modifier
+                                && isUnsupportedBossIntroModifier(monster, entry.getKey()));
     }
 
     static boolean isUnsupportedBossIntroModifier(int sceneId, int groupId, String modifierName) {
-        return sceneId == OPEN_WORLD_SCENE_ID && groupId == CHIMERIC_WINGED_LION_GROUP
-                && LION_IDLE_INVINCIBILITY.equals(modifierName);
+        if (sceneId != OPEN_WORLD_SCENE_ID || modifierName == null) return false;
+        return (groupId == CHIMERIC_WINGED_LION_GROUP && LION_IDLE_INVINCIBILITY.equals(modifierName))
+                || (groupId == MAGUU_KENKI_GROUP && MAGUU_INTRO_MODIFIERS.contains(modifierName));
     }
 
     static void spawnMissingWorldBosses(Scene scene) {
+        if (scene.getId() == VISHAP_HERD_SCENE) {
+            ensureVishapHerd(scene);
+            return;
+        }
         if (scene.getId() != OPEN_WORLD_SCENE_ID) return;
         ensureIndexBuilt();
+        alertArenaBoss(scene, KNUCKLE_DUCKLE_GROUP, KNUCKLE_DUCKLE_BATTLE_MONSTER, KNUCKLE_ARENA);
+        alertArenaBoss(scene, MAGUU_KENKI_GROUP, 25090101, MAGUU_ARENA);
         for (var entry : MISSING_WORLD_BOSSES) {
             // Prefer an authored encounter as soon as the installed resource pack supplies one.
             if (bossByGroupId.get(entry.groupId) != entry
@@ -298,21 +333,90 @@ public final class WorldBossSpawnHelper {
                             && monster.isAlive() && monster.getGroupId() == entry.groupId)) continue;
             var data = GameData.getMonsterDataMap().get(entry.monsterId);
             if (data == null) continue;
-            int level = resolveWorldBossLevel(scene);
-            var monster = new EntityMonster(scene, data, entry.position, new Position(), level);
-            monster.setGroupId(entry.groupId);
-            monster.setBlockId(entry.blockId);
-            monster.setConfigId(1);
-            scene.addEntity(monster);
+            addEncounterMonster(scene, entry.groupId, entry.blockId, 1, data, entry.position, 0);
         }
+    }
+
+    private static void alertArenaBoss(Scene scene, int groupId, int monsterId, Position arena) {
+        if (scene.getPlayers().stream().noneMatch(player ->
+                player.getPosition().computeDistance(arena) <= 32)) return;
+        for (var entity : scene.getEntities().values()) {
+            if (!(entity instanceof EntityMonster boss) || !boss.isAlive()
+                    || boss.getGroupId() != groupId
+                    || boss.getEntityTypeId() != monsterId
+                    || !boss.getPlayerOnBattle().isEmpty()) continue;
+            scene.getPlayers().stream().filter(player ->
+                    player.getPosition().computeDistance(boss.getPosition()) <= 25).findFirst()
+                    .ifPresent(player -> {
+                        boss.getPlayerOnBattle().add(player);
+                        scene.broadcastPacket(new emu.grasscutter.server.packet.send.PacketMonsterForceAlertNotify(
+                                boss.getId()));
+                    });
+        }
+    }
+
+    private static final Position KNUCKLE_ARENA = new Position(1470.315f, 202.012f, 10045.14f);
+    private static final Position MAGUU_ARENA = new Position(-3941.052f, 261.486f, -2339.816f);
+    private static final Position VISHAP_ARENA = new Position(269.169f, 225.444f, 212.64f);
+    private static final Position ICEWIND_ARENA = new Position(3603.317f, 438.115f, 3814.537f);
+
+    private static void ensureVishapHerd(Scene scene) {
+        if (scene.getPlayers().stream().noneMatch(player ->
+                        player.getPosition().computeDistance(VISHAP_ARENA) <= 75)
+                || isBossRespawnBlocked(scene, VISHAP_HERD_GROUP)
+                || hasLivingEncounterMonster(scene, VISHAP_HERD_GROUP)) return;
+        var ice = GameData.getMonsterDataMap().get(26050701);
+        var electric = GameData.getMonsterDataMap().get(26050801);
+        if (ice == null || electric == null) return;
+        addEncounterMonster(scene, VISHAP_HERD_GROUP, 5005, 95005, ice,
+                new Position(251.740f, 223f, 243.2f), 0);
+        addEncounterMonster(scene, VISHAP_HERD_GROUP, 5005, 95003, electric,
+                new Position(287.240f, 223f, 243.2f), 0);
+    }
+
+    private static boolean hasLivingEncounterMonster(Scene scene, int groupId) {
+        return scene.getEntities().values().stream().anyMatch(entity ->
+                entity instanceof EntityMonster monster && monster.isAlive()
+                        && monster.getGroupId() == groupId);
+    }
+
+    public static boolean startIcewindSuite(Player player, EntityGadget starter) {
+        var scene = player.getScene();
+        if (scene == null || scene.getId() != OPEN_WORLD_SCENE_ID
+                || starter.getGroupId() != ICEWIND_SUITE_GROUP
+                || starter.getGadgetId() != 70330532) return false;
+        synchronized (scene) {
+            if (player.getPosition().computeDistance(starter.getPosition()) > 12
+                    || hasLivingEncounterMonster(scene, ICEWIND_SUITE_GROUP)
+                    || isBossRespawnBlocked(scene, ICEWIND_SUITE_GROUP)) return true;
+            // The normal lead template includes its dance partner through its own abilities.
+            var coppelia = GameData.getMonsterDataMap().get(24070101);
+            if (coppelia == null) return false;
+            var display = scene.getEntityByConfigId(2006, ICEWIND_SUITE_GROUP);
+            if (display != null) scene.removeEntity(display,
+                    emu.grasscutter.net.proto.VisionTypeOuterClass.VisionType.VisionType_VISION_REMOVE);
+            addEncounterMonster(scene, ICEWIND_SUITE_GROUP, 3402, 2001, coppelia, ICEWIND_ARENA, 201);
+        }
+        return true;
+    }
+
+    private static void addEncounterMonster(Scene scene, int groupId, int blockId, int configId,
+            emu.grasscutter.data.excels.monster.MonsterData data, Position position, int pose) {
+        var monster = new EntityMonster(scene, data, position, new Position(), resolveWorldBossLevel(scene));
+        monster.setGroupId(groupId);
+        monster.setBlockId(blockId);
+        monster.setConfigId(configId);
+        monster.setPoseId(pose);
+        scene.addEntity(monster);
     }
 
     private static boolean usesScriptedEncounter(int groupId) {
         return groupId == OCEANID_GROUP || groupId == CRYO_HYPOSTASIS_GROUP
-                || groupId == VISHAP_HERD_GROUP;
+                || groupId == VISHAP_HERD_GROUP || groupId == ICEWIND_SUITE_GROUP;
     }
 
     static boolean restartScriptedEncounter(Scene scene, int groupId) {
+        if (groupId == VISHAP_HERD_GROUP) return true;
         if (MISSING_WORLD_BOSSES.stream().anyMatch(entry ->
                 entry.groupId == groupId && bossByGroupId.get(groupId) == entry)) return true;
         if (!usesScriptedEncounter(groupId)) return false;
@@ -583,7 +687,11 @@ public final class WorldBossSpawnHelper {
         boolean existingFlower = WorldBossSpawnHelper.hasUnclaimedBossChest(var3, var2);
         int flowerMonsterConfig = var1 == VISHAP_HERD_GROUP
                 ? VISHAP_FLOWER_MONSTER_CONFIG : var0.getConfigId();
-        WorldBossSpawnHelper.spawnTrounceFlowerIfMissing(var3, var2, flowerMonsterConfig);
+        if (var1 == WAVEBINDER_GROUP) {
+            spawnWavebinderFlower(var3, var2, flowerMonsterConfig, var0.getPosition());
+        } else {
+            WorldBossSpawnHelper.spawnTrounceFlowerIfMissing(var3, var2, flowerMonsterConfig);
+        }
         if (WorldBossSpawnHelper.hasUnclaimedBossChest(var3, var2)) {
             // A pre-existing script flower may have been sent before its boss_chest
             // metadata was attached. Refresh its proto so the client sees the claim action.
@@ -606,9 +714,23 @@ public final class WorldBossSpawnHelper {
         }
     }
 
+    private static void spawnWavebinderFlower(Scene scene, BossSpawnEntry entry, int configId, Position defeatedAt) {
+        if (hasUnclaimedBossChest(scene, entry)) return;
+        var meta = buildSyntheticBossChestGadget(entry, configId);
+        var closest = scene.getPlayers().stream().min(java.util.Comparator.comparingDouble(
+                player -> player.getPosition().computeDistance(defeatedAt))).orElse(null);
+        meta.pos = closest != null && closest.getPosition().computeDistance(defeatedAt) <= 80
+                ? closest.getPosition().clone() : defeatedAt.clone();
+        var group = SceneGroup.of(entry.groupId);
+        group.pos = meta.pos.clone();
+        var flower = createTrounceFlowerEntity(scene, group, entry, meta);
+        if (flower != null) scene.addEntity(flower);
+    }
+
     private static boolean matchesEncounterMonster(BossSpawnEntry entry, int actual) {
         return isMatchingBossMonsterId(entry.monsterId, actual)
-                || (entry.groupId == VISHAP_HERD_GROUP && actual == 26050801);
+                || (entry.groupId == VISHAP_HERD_GROUP && actual == 26050801)
+                || (entry.groupId == ICEWIND_SUITE_GROUP && (actual == 24070201 || actual == 24070202));
     }
 
     private static boolean isMatchingBossMonsterId(int expected, int actual) {
@@ -1967,7 +2089,9 @@ public final class WorldBossSpawnHelper {
                 if (var4 == null || var4.isEmpty() || var5 == null || var5.isEmpty() || !isIndexedBossGroup(var6 = ((Integer)var4.get(0)).intValue()) || WorldBossSpawnHelper.isExcludedComplexBossGroup(var6)) continue;
                 int var7 = WorldBossSpawnHelper.resolveBlockId(var6);
                 float[] var8 = var1.get(var3.getId());
-                float[] var9 = WorldBossSpawnHelper.resolvePositionFromGroupScript(var6);
+                float[] var9 = var6 == ICEWIND_SUITE_GROUP
+                        ? new float[]{ICEWIND_ARENA.getX(), ICEWIND_ARENA.getY(), ICEWIND_ARENA.getZ()}
+                        : WorldBossSpawnHelper.resolvePositionFromGroupScript(var6);
                 if (var9 != null) {
                     if (var8 == null) {
                         var8 = var9;

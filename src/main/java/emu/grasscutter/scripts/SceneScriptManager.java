@@ -1383,7 +1383,10 @@ public class SceneScriptManager {
 
     public LuaValue safetyCall(String name, LuaValue func, LuaValue args, SceneGroup group) {
         try {
-            return func.call(ScriptLoader.getScriptLibLua(), args);
+            if (group.id != 133102769) return func.call(ScriptLoader.getScriptLibLua(), args);
+            int uid = args.touserdata() instanceof ScriptArgs event ? event.uid : 0;
+            if (uid == 0 && scene.getHost() != null) uid = scene.getHost().getUid();
+            return func.call(contextWithUid(uid), args);
         } catch (RuntimeException error) {
             // LuaError, but also the odd crash inside luaj's own traceback builder, which used to
             // escape a method whose whole job is to contain script failures
@@ -1391,6 +1394,16 @@ public class SceneScriptManager {
                     "[LUA] call trigger failed in group {} with {},{}", group.id, name, args, error);
             return LuaValue.valueOf(-1);
         }
+    }
+
+    static LuaValue contextWithUid(int uid) {
+        LuaValue scriptLib = ScriptLoader.getScriptLibLua();
+        return new org.luaj.vm2.LuaUserdata(ScriptLoader.getScriptLib()) {
+            @Override
+            public LuaValue get(LuaValue key) {
+                return "uid".equals(key.tojstring()) ? LuaValue.valueOf(uid) : scriptLib.get(key);
+            }
+        };
     }
 
     public synchronized ScriptMonsterTideService getScriptMonsterTideService() {
@@ -1453,7 +1466,10 @@ public class SceneScriptManager {
         entity.setState(state);
 
         entity.setPointType(g.point_type);
-        entity.setRouteConfig(BaseRoute.fromSceneGadget(g));
+        var route = BaseRoute.fromSceneGadget(g);
+        if (route != null && emu.grasscutter.game.world.WorldBossSpawnHelper.isOceanidPlatform(
+                groupId, g.gadget_id)) route.setActive(true);
+        entity.setRouteConfig(route);
         entity.setMetaGadget(g);
         entity.buildContent();
 
@@ -1530,7 +1546,11 @@ public class SceneScriptManager {
                 && OpenWorldSpawnHelper.isEntityRespawnBlocked(activeScene, groupId, monster.config_id)) {
             return null;
         }
-        var data = GameData.getMonsterDataMap().get(monster.monster_id);
+        int monsterId = activeScene.getSceneType() == SceneType.SCENE_WORLD
+                ? emu.grasscutter.game.world.WorldBossSpawnHelper.resolveEncounterMonster(
+                        groupId, monster.monster_id)
+                : monster.monster_id;
+        var data = GameData.getMonsterDataMap().get(monsterId);
         var dungeon = activeScene.getDungeonManager();
         var players = activeScene.getPlayers();
         if (dungeon != null && dungeon.isTowerDungeon() && !players.isEmpty()

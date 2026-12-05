@@ -12,7 +12,13 @@ public class HandlerNpcTalkReq extends PacketHandler {
         var req = NpcTalkReq.parseFrom(payload);
 
         int npcEntityId = req.getNpcEntityId() != 0 ? req.getNpcEntityId() : req.getEntityId();
-        session.getPlayer().getTalkManager().triggerTalkAction(req.getTalkId(), npcEntityId);
+        var player = session.getPlayer();
+        var scene = player.getScene();
+        var target = scene == null ? null : scene.getEntityById(npcEntityId);
+        if (!(target instanceof emu.grasscutter.game.entity.EntityGadget starter)
+                || !emu.grasscutter.game.world.WorldBossSpawnHelper.startIcewindSuite(player, starter)) {
+            player.getTalkManager().triggerTalkAction(req.getTalkId(), npcEntityId);
+        }
         session.send(new PacketNpcTalkRsp(req.getNpcEntityId(), req.getTalkId(), req.getEntityId()));
     }
 }

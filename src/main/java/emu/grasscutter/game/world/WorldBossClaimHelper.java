@@ -118,6 +118,8 @@ public final class WorldBossClaimHelper {
                 return;
             }
 
+            if (WorldBossSpawnHelper.restartScriptedEncounter(scene, groupId)) return;
+
             SceneScriptManager sm = scene.getScriptManager();
             if (sm != null) {
                 Method hasAlive =

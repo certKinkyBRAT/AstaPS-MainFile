@@ -7,10 +7,12 @@ public class ScriptArgs {
     public int param1;
     public int param2;
     public int param3;
+    public int uid; // Player who initiated the event, when known
     public int source_eid; // Source entity
     public int target_eid;
     public int group_id;
     public String source; // source string, used for timers
+    public String source_name; // Native Lua field for timer names and variable keys
     public int type; // lua event type, used by scripts and the ScriptManager
 
     public ScriptArgs(int groupId, int eventType) {
@@ -79,12 +81,12 @@ public class ScriptArgs {
 
     public ScriptArgs setEventSource(String source) {
         this.source = source;
+        this.source_name = source;
         return this;
     }
 
     public ScriptArgs setEventSource(int source) {
-        this.source = Integer.toString(source);
-        return this;
+        return setEventSource(Integer.toString(source));
     }
 
     public int getGroupId() {

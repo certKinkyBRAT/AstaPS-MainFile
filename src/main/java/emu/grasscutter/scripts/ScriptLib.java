@@ -334,7 +334,13 @@ public class ScriptLib {
         return manager.getScene().getBlossomManager().addNativeScheduleProgress(groupId);
     }
 
+    private int resolveGroupId(int groupId) {
+        var group = currentGroup.getIfExists();
+        return groupId == 0 && group != null ? group.id : groupId;
+    }
+
     public int AddExtraGroupSuite(int groupId, int suite) {
+        groupId = resolveGroupId(groupId);
         logger.debug("[LUA] Call AddExtraGroupSuite with {},{}", groupId, suite);
         SceneGroup group = getSceneScriptManager().getGroupById(groupId);
         SceneGroupInstance groupInstance = getSceneScriptManager().getGroupInstanceById(groupId);
@@ -549,6 +555,12 @@ public class ScriptLib {
         return 0;
     }
 
+    public int SetPlayerGroupVisionType(int[] uids, int[] visionTypes) {
+        // Entity visibility is already managed by Scene. Oceanid still needs its leave action
+        // to continue to the platform reset after requesting a client vision change.
+        return 0;
+    }
+
     /** Original Lua names its reward config; Java owns the reward entity and receipt. */
     public int CreateBlossomChestByGroupId(int groupId, int configId) {
         var group = currentGroup.getIfExists();
@@ -599,6 +611,11 @@ public class ScriptLib {
         }
         var definition = group.gadgets.get(configId);
         var scene = getSceneScriptManager().getScene();
+        // The native boss-death timer can fire after the first flower has already been claimed.
+        if (group.id == WorldBossSpawnHelper.OCEANID_GROUP && configId == OceanidCombat.FLOWER_CONFIG_ID) {
+            var boss = scene.getEntityByConfigId(OceanidCombat.BOSS_CONFIG_ID, group.id);
+            if (WorldBossClaimHelper.isFlowerSuppressed(group.id) || (boss != null && boss.isAlive())) return 0;
+        }
         // A restored reward keeps the authored Group active without recreating the worktop.
         if (scene.getBlossomManager() != null
                 && scene.getBlossomManager().isAuthoredWorktop(group.id, definition.gadget_id)
@@ -788,6 +805,10 @@ public class ScriptLib {
         if (activityConfig != null) {
             result.set(1, LuaValue.valueOf(activityConfig.getBeginTime().getTime()));
             result.set(2, LuaValue.valueOf(activityConfig.getEndTime().getTime()));
+        } else {
+            // Scripts compare both bounds even when no replacement activity is scheduled.
+            result.set(1, LuaValue.ZERO);
+            result.set(2, LuaValue.ZERO);
         }
 
         return result;
@@ -867,6 +888,7 @@ public class ScriptLib {
                 ? manager.getGroupById(groupId) : null;
         return (int) scene.getEntities().values().stream()
                 .filter(entity -> entity instanceof EntityMonster && entity.getGroupId() == groupId)
+                .filter(entity -> groupId != WorldBossSpawnHelper.OCEANID_GROUP || entity.isAlive())
                 .filter(entity -> authored == null || authored.monsters == null
                         || authored.monsters.containsKey(entity.getConfigId()))
                 .count();
@@ -1055,6 +1077,9 @@ public class ScriptLib {
             previousOffset = offset;
         }
         if (shouldLoop && previousOffset == 0) return 1;
+        // The water-level deck is static, so it uses the native sink timeout to acknowledge tiles.
+        if (group.id == WorldBossSpawnHelper.OCEANID_GROUP && "sink".equals(identifier)
+                && !shouldLoop && delays.length == 1) delays = new int[] {4};
         return manager.initTimeAxis(new SceneTimeAxis(manager, group.id, identifier, delays, shouldLoop))
                 ? 0 : 1;
     }
@@ -1200,6 +1225,10 @@ public class ScriptLib {
         return 0;
     }
 
+    public void PrintGroupWarning(String message) {
+        logger.warn("[LUA] {}", message);
+    }
+
     public void PrintContextLog(String msg) {
         var group = currentGroup.getIfExists();
         var manager = sceneScriptManager.getIfExists();
@@ -1295,6 +1324,7 @@ public class ScriptLib {
     }
 
     public int RemoveExtraGroupSuite(int groupId, int suite) {
+        groupId = resolveGroupId(groupId);
         logger.debug("[LUA] Call RemoveExtraGroupSuite with {},{}", groupId, suite);
         SceneGroup group = getSceneScriptManager().getGroupById(groupId);
         if (group == null || group.monsters == null) {
@@ -1442,6 +1472,7 @@ public class ScriptLib {
     }
 
     public int SetGroupGadgetStateByConfigId(int groupId, int configId, int gadgetState) {
+        groupId = resolveGroupId(groupId);
         logger.debug("[LUA] Call SetGroupGadgetStateByConfigId with {},{},{}", groupId, configId, gadgetState);
         val entity = getSceneScriptManager().getScene().getEntityByConfigId(configId, groupId);
         if (!(entity instanceof EntityGadget gadget)) {
@@ -1452,7 +1483,9 @@ public class ScriptLib {
                     configId, groupId, getSceneScriptManager().getScene().getId());
             return -1;
         }
+        int previous = gadget.getState();
         gadget.updateState(gadgetState);
+        if (gadget.getState() != previous) OceanidCombat.onGadgetState(gadget, previous, gadget.getState());
         return 0;
     }
 
@@ -1690,6 +1723,7 @@ public class ScriptLib {
     }
 
     public int SetWorktopOptionsByGroupId(int groupId, int configId, int[] options) {
+        groupId = resolveGroupId(groupId);
         logger.debug("[LUA] Call SetWorktopOptionsByGroupId with {},{},{}", groupId, configId, options);
         val entity = getSceneScriptManager().getScene().getEntityByConfigId(configId, groupId);
 

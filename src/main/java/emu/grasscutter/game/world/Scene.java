@@ -540,6 +540,7 @@ public class Scene {
         }
 
         GameEntity attacker = getEntityById(result.getAttackerId());
+        if (KnuckleDuckleCombat.onReportedHit(target, attacker)) return;
         // Dulin's Blood ice break: while the buff is held, hitting solid ice or an ice seal shatters it
         // immediately and consumes the buff.
         try {
@@ -850,6 +851,7 @@ public class Scene {
             this.checkSpawns();
         }
 
+        if (getSceneType() == SceneType.SCENE_WORLD) WorldBossSpawnHelper.spawnMissingWorldBosses(this);
         this.scriptManager.checkRegions();
         this.scriptManager.getSealBattleManager().onTick();
 
@@ -1152,7 +1154,10 @@ public class Scene {
                 GameEntity entity = null;
 
                 if (entry.getMonsterId() > 0) {
-                    MonsterData data = GameData.getMonsterDataMap().get(entry.getMonsterId());
+                    int monsterId = getSceneType() == SceneType.SCENE_WORLD
+                            ? WorldBossSpawnHelper.resolveEncounterMonster(entry.getGroup().getGroupId(), entry.getMonsterId())
+                            : entry.getMonsterId();
+                    MonsterData data = GameData.getMonsterDataMap().get(monsterId);
                     if (data == null) continue;
 
                     int level = this.getEntityLevel(entry.getLevel(), worldLevelOverride);
@@ -1160,7 +1165,10 @@ public class Scene {
                     EntityMonster monster =
                             new EntityMonster(this, data, entry.getPos(), entry.getRot(), level);
                     monster.setGroupId(entry.getGroup().getGroupId());
-                    monster.setPoseId(entry.getPoseId());
+                    monster.setPoseId(getSceneType() == SceneType.SCENE_WORLD
+                            ? WorldBossSpawnHelper.resolveEncounterPose(
+                                    monster.getGroupId(), entry.getMonsterId(), entry.getPoseId())
+                            : entry.getPoseId());
                     monster.setConfigId(entry.getConfigId());
                     monster.setSpawnEntry(entry);
 
@@ -1461,6 +1469,9 @@ public class Scene {
 
             int suite = emu.grasscutter.game.quest.LiyueSceneGroupRecovery.selectSuite(this, groupInstance);
             if (suite == 0) suite = this.questOwnedSuite(group.id, groupInstance.getActiveSuiteId());
+            if (getSceneType() == SceneType.SCENE_WORLD) {
+                suite = WorldBossSpawnHelper.selectEncounterSuite(group.id, suite);
+            }
             emu.grasscutter.game.dailytask.DailyTaskGroupLifecycle.load(
                     this.getScriptManager(), groupInstance, suite);
 

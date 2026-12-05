@@ -81,6 +81,7 @@ public final class BossFlowerGuard {
                     if (bl2) {
                         return true;
                     }
+                    if (n2 > 0) continue;
                     try {
                         double d;
                         double d2;

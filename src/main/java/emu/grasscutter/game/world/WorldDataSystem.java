@@ -94,10 +94,23 @@ public class WorldDataSystem extends BaseGameSystem {
         }
 
         // Sequential: InvestigationTrackHelper loads Lua groups via shared ScriptLoader bindings.
-        return GameData.getInvestigationMonsterDataMap().values().stream()
+        var entries = GameData.getInvestigationMonsterDataMap();
+        var results = entries.values().stream()
                 .filter(imd -> imd.getCityId() == cityId)
                 .map(imd -> this.getInvestigationMonster(player, imd))
                 .filter(Objects::nonNull)
-                .toList();
+                .collect(java.util.stream.Collectors.toCollection(java.util.ArrayList::new));
+        if (cityId == 1 && GameData.getMonsterDataMap().containsKey(25134601)
+                && !entries.containsKey(WorldBossSpawnHelper.WAVEBINDER_INVESTIGATION)
+                && entries.values().stream().noneMatch(entry -> entry.getMonsterIdList() != null
+                        && entry.getMonsterIdList().contains(25134601))) {
+            var wavebinder = emu.grasscutter.utils.JsonUtils.decode("""
+                    {"id":104,"cityId":1,"monsterCategory":"Boss","groupIdList":[139000001],
+                     "monsterIdList":[25134601],"mapMarkCreateType":"ExtraConditions"}
+                    """, InvestigationMonsterData.class);
+            var entry = getInvestigationMonster(player, wavebinder);
+            if (entry != null) results.add(entry);
+        }
+        return results;
     }
 }

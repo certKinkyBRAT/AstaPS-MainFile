@@ -170,6 +170,54 @@ final class BundledBossRewardsTest {
                 loot);
         var config = new RewardConfiguration(loot, css);
         verifyHistoricalWorldBossFixedRewards(css);
+        var packagedEntries = new HashMap<>(artifactKeys);
+        RewardConfiguration.readBundled("registry.tsv").lines()
+                .filter(line -> !line.isBlank() && !line.startsWith("#"))
+                .map(line -> line.split("\t"))
+                .forEach(row -> packagedEntries.put(row[0], Integer.parseInt(row[1])));
+        var registry = new emu.grasscutter.data.ResourceRegistry(packagedEntries);
+        var packagedLoot = YamlLootTables.parse(yaml, registry::resolve, artifactResolver);
+        var packaged = new RewardConfiguration(
+                packagedLoot, CssRewards.parse(originalCss, registry, packagedLoot));
+        var materials = Map.of(
+                "solitary_suanni", 113058,
+                "frostnight_scion", 113079,
+                "tenebrous_papilla", 113067,
+                "legatus_golem", 113059,
+                "guardian_blade_of_drifting_snow", 113092,
+                "wavebinder", 113093,
+                "oceanid", 113012);
+        for (var boss : materials.entrySet()) {
+            for (int seed = 0; seed < 20; seed++) {
+                var drops = packaged.rollWorldBoss(boss.getKey(), 93, new java.util.Random(seed));
+                assertNotNull(drops, boss.getKey());
+                assertTrue(drops.containsKey(boss.getValue()), boss.getKey() + " " + drops);
+                assertTrue(drops.keySet().stream().anyMatch(id -> id >= 104111 && id <= 104174),
+                        boss.getKey() + " " + drops);
+            }
+        }
+        var encounterDrops = Map.ofEntries(
+                Map.entry(133607102, "knuckle_duck"),
+                Map.entry(133604066, "lightbearing_lunar_moth"),
+                Map.entry(133603045, "frostnight_scion"),
+                Map.entry(133601175, "precision_clockwork"),
+                Map.entry(133610050, "lord_of_the_deep_dreadwing"),
+                Map.entry(133611314, "radiant_beast"),
+                Map.entry(133009050, "primal_watcher"),
+                Map.entry(133711054, "undying_replicant"),
+                Map.entry(133705121, "chimera_sky_roamer"),
+                Map.entry(133116118, "solitary_suanni"),
+                Map.entry(133008657, "cryo_hypostasis"),
+                Map.entry(155005095, "bathysmal_vishap_herd"),
+                Map.entry(133212378, "maguu_kenki"),
+                Map.entry(133102769, "oceanid"));
+        for (var encounter : encounterDrops.entrySet()) {
+            var dropResolver = emu.grasscutter.game.drop.BossChestDropTagResolver.resolveChestTag(
+                    encounter.getKey(), "采集动物");
+            assertNotNull(dropResolver, encounter.getValue());
+            assertEquals(encounter.getValue(), RewardConfiguration.cssBossTag(dropResolver));
+            assertFalse(config.rollWorldBoss(dropResolver, 93, new java.util.Random(71)).isEmpty());
+        }
         String identityCss = stylesheet.substring(
                 stylesheet.indexOf("/* 身份绑定"),
                 stylesheet.indexOf("/* 通用等级奖励"));

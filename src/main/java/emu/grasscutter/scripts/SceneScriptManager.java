@@ -55,6 +55,7 @@ public class SceneScriptManager {
 
     private final Map<TimeAxisKey, SceneTimeAxis> timeAxes = new HashMap<>();
     private final Map<Integer, Map<String, Integer>> groupTempValues = new HashMap<>();
+    private final OceanidCombat.WaveProgress oceanidWaves = new OceanidCombat.WaveProgress();
     private final Map<Integer, Set<Integer>> pendingCutsceneGroups = new HashMap<>();
 
     /** current triggers controlled by RefreshGroup */
@@ -1113,8 +1114,9 @@ public class SceneScriptManager {
         if (LiyueCloudDungeonSupport.isFireLinkGroup(getScene(), params.getGroupId())) {
             return enqueueLiyueFireEvent(params);
         }
-        // Same-group offering updates and time-axis markers must reach Lua in order.
-        if (params.type == EventType.EVENT_OFFERING_LEVELUP || params.type == EventType.EVENT_TIME_AXIS_PASS) {
+        // Oceanid’s native worktop, platform and mimic events update the same encounter.
+        if (params.getGroupId() == WorldBossSpawnHelper.OCEANID_GROUP
+                || params.type == EventType.EVENT_OFFERING_LEVELUP || params.type == EventType.EVENT_TIME_AXIS_PASS) {
             return enqueueGroupEvent(params);
         }
         var activeScene = getScene();
@@ -1195,6 +1197,7 @@ public class SceneScriptManager {
                                 .collect(Collectors.toSet());
                     };
 
+            if (params.getGroupId() == WorldBossSpawnHelper.OCEANID_GROUP && !allowOceanidEvent(params)) return;
             if (LiyueCloudDungeonSupport.isFireLinkGroup(getScene(), params.getGroupId())) {
                 // Select against the same state before any action can make its opposite condition true.
                 var selected = relevantTriggers.stream()
@@ -1208,6 +1211,7 @@ public class SceneScriptManager {
                     handleEventForTrigger(params, trigger);
                 }
             }
+            if (params.getGroupId() == WorldBossSpawnHelper.OCEANID_GROUP) queueOceanidArenaStart(params);
         } catch (Throwable throwable) {
             Grasscutter.getLogger()
                     .error("Condition Trigger " + params.type + " triggered exception", throwable);
@@ -1219,6 +1223,98 @@ public class SceneScriptManager {
                 if (--executingEvents == 0 && destroyed) clearDestroyedState();
             }
         }
+    }
+
+    private static final int OCEANID_ARENA_REGION = 769059;
+    private static final int OCEANID_CHALLENGE_OPTION = 2901;
+
+    private EntityRegion oceanidArena() {
+        return regions.values().stream().filter(region ->
+                region.getGroupId() == WorldBossSpawnHelper.OCEANID_GROUP
+                        && region.getConfigId() == OCEANID_ARENA_REGION).findFirst().orElse(null);
+    }
+
+    private void queueOceanidArenaStart(ScriptArgs event) {
+        int groupId = WorldBossSpawnHelper.OCEANID_GROUP;
+        boolean entering = event.type == EventType.EVENT_ENTER_REGION && event.param1 == OCEANID_ARENA_REGION;
+        var created = event.type == EventType.EVENT_GADGET_CREATE
+                ? scene.getEntityByConfigId(event.param1, groupId) : null;
+        boolean starterCreated = created instanceof EntityGadget gadget
+                && WorldBossSpawnHelper.isOceanidChallengeGadget(groupId, gadget.getConfigId(), gadget.getGadgetId());
+        if (!entering && !starterCreated) return;
+
+        var arena = oceanidArena();
+        if (arena == null) return;
+        var entrant = entering ? scene.getEntities().get(event.target_eid) : null;
+        if (entering && !(entrant instanceof EntityAvatar)) return;
+        var starter = starterCreated ? (EntityGadget) created : scene.getEntities().values().stream()
+                .filter(entity -> entity instanceof EntityGadget && entity.getGroupId() == groupId
+                        && WorldBossSpawnHelper.isOceanidChallengeGadget(groupId, entity.getConfigId(),
+                                ((EntityGadget) entity).getGadgetId()))
+                .map(EntityGadget.class::cast).findFirst().orElse(null);
+        if (starter == null) return;
+
+        for (var player : scene.getPlayers()) {
+            if (!arena.getMetaRegion().contains(player.getPosition())) continue;
+            var avatar = player.getTeamManager().getCurrentAvatarEntity();
+            if (avatar == null || !avatar.isAlive() || (entering && avatar != entrant)) continue;
+            // Queue the original Lua selection behind any in-flight group load or reset.
+            var selection = new ScriptArgs(groupId, EventType.EVENT_SELECT_OPTION, starter.getConfigId(),
+                    OCEANID_CHALLENGE_OPTION).setSourceEntityId(starter.getId()).setTargetEntityId(avatar.getId());
+            selection.uid = player.getUid();
+            callEvent(selection);
+            return;
+        }
+    }
+
+    private boolean allowOceanidEvent(ScriptArgs event) {
+        int groupId = WorldBossSpawnHelper.OCEANID_GROUP;
+        if (event.type == EventType.EVENT_SELECT_OPTION) {
+            var starter = scene.getEntityByConfigId(event.param1, groupId);
+            if (event.param2 != OCEANID_CHALLENGE_OPTION || !(starter instanceof EntityGadget gadget)
+                    || !WorldBossSpawnHelper.isOceanidChallengeGadget(groupId, event.param1, gadget.getGadgetId())) {
+                return false;
+            }
+            if (event.target_eid != 0) {
+                var arena = oceanidArena();
+                var entrant = scene.getEntities().get(event.target_eid);
+                if (starter.getId() != event.source_eid || arena == null || !(entrant instanceof EntityAvatar)
+                        || !entrant.isAlive() || scene.getPlayers().stream().noneMatch(player ->
+                                player.getUid() == event.uid
+                                        && player.getTeamManager().getCurrentAvatarEntity() == entrant
+                                        && arena.getMetaRegion().contains(player.getPosition()))) return false;
+            }
+            var vars = getVariables(groupId);
+            var boss = scene.getEntityByConfigId(OceanidCombat.BOSS_CONFIG_ID, groupId);
+            if (vars.getOrDefault("boss_exist", 0) != 1
+                    || vars.getOrDefault("is_in_replacement", 0) != 0
+                    || (boss != null && boss.isAlive())) return false;
+            oceanidWaves.reset();
+            return true;
+        }
+
+        // The native Lua stage callback returns -1 for an unchanged value. Feeding it the
+        // initialization write (stage 0 to 0) unregisters the repeatable wave trigger.
+        if (event.type == EventType.EVENT_VARIABLE_CHANGE && event.param1 == event.param2) return false;
+
+        if (event.type == EventType.EVENT_ANY_MONSTER_DIE && event.param1 != OceanidCombat.BOSS_CONFIG_ID) {
+            int stage = getVariables(groupId).getOrDefault("stage", 0);
+            return oceanidWaves.onMimicDeath(stage, event.target_eid);
+        }
+        if (event.type == EventType.EVENT_GROUP_REFRESH || event.type == EventType.EVENT_GROUP_LOAD
+                || event.type == EventType.EVENT_GROUP_WILL_UNLOAD) oceanidWaves.reset();
+        if (event.type != EventType.EVENT_GADGET_STATE_CHANGE || event.param1 != 0
+                || (event.param3 != 901 && event.param3 != 202)
+                || !OceanidCombat.isPlatformConfig(event.param2)) return true;
+
+        var platform = scene.getEntityByConfigId(event.param2, groupId);
+        var boss = scene.getEntityByConfigId(OceanidCombat.BOSS_CONFIG_ID, groupId);
+        if (!(platform instanceof EntityGadget tile) || tile.getState() != 0
+                || !OceanidCombat.isBoss(boss) || !boss.isAlive()) return false;
+
+        var vars = getVariables(groupId);
+        return oceanidWaves.beginBatch(vars.getOrDefault("stage", 0), event.param2,
+                vars.getOrDefault("summon_platform1", 0), vars.getOrDefault("summon_platform2", 0));
     }
 
     private boolean selectLiyueFireTrigger(ScriptArgs params, SceneTrigger trigger) {
@@ -1383,7 +1479,10 @@ public class SceneScriptManager {
 
     public LuaValue safetyCall(String name, LuaValue func, LuaValue args, SceneGroup group) {
         try {
-            return func.call(ScriptLoader.getScriptLibLua(), args);
+            if (group.id != WorldBossSpawnHelper.OCEANID_GROUP) return func.call(ScriptLoader.getScriptLibLua(), args);
+            int uid = args.touserdata() instanceof ScriptArgs event ? event.uid : 0;
+            if (uid == 0 && scene.getHost() != null) uid = scene.getHost().getUid();
+            return func.call(contextWithUid(uid), args);
         } catch (RuntimeException error) {
             // LuaError, but also the odd crash inside luaj's own traceback builder, which used to
             // escape a method whose whole job is to contain script failures
@@ -1391,6 +1490,16 @@ public class SceneScriptManager {
                     "[LUA] call trigger failed in group {} with {},{}", group.id, name, args, error);
             return LuaValue.valueOf(-1);
         }
+    }
+
+    static LuaValue contextWithUid(int uid) {
+        LuaValue scriptLib = ScriptLoader.getScriptLibLua();
+        return new org.luaj.vm2.LuaUserdata(ScriptLoader.getScriptLib()) {
+            @Override
+            public LuaValue get(LuaValue key) {
+                return "uid".equals(key.tojstring()) ? LuaValue.valueOf(uid) : scriptLib.get(key);
+            }
+        };
     }
 
     public synchronized ScriptMonsterTideService getScriptMonsterTideService() {
@@ -1406,6 +1515,9 @@ public class SceneScriptManager {
     }
 
     public EntityGadget createGadget(int groupId, int blockId, SceneGadget g, int state) {
+        if (g != null && scene.getSceneType() == SceneType.SCENE_WORLD
+                && emu.grasscutter.game.world.WorldBossSpawnHelper.isQuestOnlyArenaGadget(
+                        groupId, g.gadget_id)) return null;
         if (g != null && OpenWorldSpawnHelper.isLocalSpecialtyGadget(g.point_type, g.gadget_id)) {
             if (OpenWorldSpawnHelper.isEntityRespawnBlocked(getScene(), groupId, g.config_id)) {
                 return null;
@@ -1437,7 +1549,13 @@ public class SceneScriptManager {
                 return null;
             }
         }
-        EntityGadget entity = new EntityGadget(getScene(), g.gadget_id, g.pos);
+        boolean oceanidPlatform = emu.grasscutter.game.world.WorldBossSpawnHelper.isOceanidPlatform(
+                groupId, g.gadget_id);
+        // Keep one static copy at each authored platform slot for the Lua wave switches.
+        if (oceanidPlatform && scene.getEntityByConfigId(g.config_id, groupId) != null) return null;
+        Position position = emu.grasscutter.game.world.WorldBossSpawnHelper.resolveOceanidGadgetPosition(
+                groupId, g.config_id, g.gadget_id, g.pos);
+        EntityGadget entity = new EntityGadget(getScene(), g.gadget_id, position);
 
         if (entity.getGadgetData() == null) {
             return null;
@@ -1450,7 +1568,7 @@ public class SceneScriptManager {
         entity.setState(state);
 
         entity.setPointType(g.point_type);
-        entity.setRouteConfig(BaseRoute.fromSceneGadget(g));
+        entity.setRouteConfig(oceanidPlatform ? null : BaseRoute.fromSceneGadget(g));
         entity.setMetaGadget(g);
         entity.buildContent();
 
@@ -1527,7 +1645,11 @@ public class SceneScriptManager {
                 && OpenWorldSpawnHelper.isEntityRespawnBlocked(activeScene, groupId, monster.config_id)) {
             return null;
         }
-        var data = GameData.getMonsterDataMap().get(monster.monster_id);
+        int monsterId = activeScene.getSceneType() == SceneType.SCENE_WORLD
+                ? emu.grasscutter.game.world.WorldBossSpawnHelper.resolveEncounterMonster(
+                        groupId, monster.monster_id)
+                : monster.monster_id;
+        var data = GameData.getMonsterDataMap().get(monsterId);
         var dungeon = activeScene.getDungeonManager();
         var players = activeScene.getPlayers();
         if (dungeon != null && dungeon.isTowerDungeon() && !players.isEmpty()
@@ -1547,7 +1669,10 @@ public class SceneScriptManager {
         entity.setGroupId(groupId);
         entity.setBlockId(blockId);
         entity.setConfigId(monster.config_id);
-        entity.setPoseId(monster.pose_id);
+        entity.setPoseId(activeScene.getSceneType() == SceneType.SCENE_WORLD
+                ? emu.grasscutter.game.world.WorldBossSpawnHelper.resolveEncounterPose(
+                        groupId, monster.monster_id, monster.pose_id)
+                : monster.pose_id);
         entity.setMetaMonster(monster);
 
         if (!this.isRestoringMonster()) {
@@ -1560,6 +1685,9 @@ public class SceneScriptManager {
     }
 
     public void addEntity(GameEntity gameEntity) {
+        if (gameEntity instanceof EntityMonster mimic && OceanidCombat.isMimic(mimic)) {
+            oceanidWaves.addMimic(mimic.getId());
+        }
         getScene().addEntity(gameEntity);
     }
 
@@ -1757,7 +1885,13 @@ public class SceneScriptManager {
 
     synchronized boolean setGroupTempValue(int groupId, String name, int value) {
         if (destroyed) return false;
-        groupTempValues.computeIfAbsent(groupId, ignored -> new HashMap<>()).put(name, value);
+        var values = groupTempValues.computeIfAbsent(groupId, ignored -> new HashMap<>());
+        int previous = values.getOrDefault(name, 0);
+        values.put(name, value);
+        // The authored arena uses a temp value to dispatch waves 2–5 after selecting tiles.
+        if (groupId == WorldBossSpawnHelper.OCEANID_GROUP && "monster_wave".equals(name) && previous != value) {
+            callEvent(new ScriptArgs(groupId, EventType.EVENT_VARIABLE_CHANGE, value, previous).setEventSource(name));
+        }
         return true;
     }
 

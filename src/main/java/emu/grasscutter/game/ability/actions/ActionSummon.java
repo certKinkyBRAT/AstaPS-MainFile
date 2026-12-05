@@ -36,6 +36,10 @@ public class ActionSummon extends AbilityActionHandler {
         var monsterId = action.monsterID;
 
         var scene = target.getScene();
+        var caster = ability != null && ability.getOwner() instanceof EntityMonster owner
+                ? owner : target instanceof EntityMonster owner ? owner : null;
+        boolean stampingDevice = WorldBossSpawnHelper.isKnuckleArenaBoss(caster)
+                && WorldBossSpawnHelper.isKnuckleStampingDevice(monsterId);
 
         var monsterData = GameData.getMonsterDataMap().get(monsterId);
         if (monsterData == null) {
@@ -44,13 +48,18 @@ public class ActionSummon extends AbilityActionHandler {
         }
 
         if (target instanceof EntityMonster ownerEntity) {
+            if (stampingDevice) {
+                pos = KnuckleDuckleCombat.reserveDeviceSpawn(ownerEntity, ability, action, pos);
+                if (pos == null) return true;
+            }
             var level = scene.getLevelForMonster(0, ownerEntity.getLevel());
             var entity = new EntityMonster(scene, monsterData, pos, rot, level);
             ownerEntity.getSummonTagMap().put(action.summonTag, entity);
             entity.setSummonedTag(action.summonTag);
             entity.setOwnerEntityId(target.getId());
             scene.addEntity(entity);
-            scene.getPlayers().get(0).sendPacket(new PacketMonsterSummonTagNotify(ownerEntity));
+            if (stampingDevice) scene.broadcastPacket(new PacketMonsterSummonTagNotify(ownerEntity));
+            else scene.getPlayers().get(0).sendPacket(new PacketMonsterSummonTagNotify(ownerEntity));
 
             Grasscutter.getLogger()
                     .trace(

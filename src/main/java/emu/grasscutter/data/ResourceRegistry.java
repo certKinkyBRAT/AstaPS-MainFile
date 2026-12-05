@@ -11,7 +11,7 @@ import java.util.Objects;
  * An explicitly authored resource-name dictionary.
  *
  * <p>Entries supply both the name and native ID. No display text, native item
- * category, usage metadata, aliases or implicit naming rules participate.
+ * category or usage metadata participate. Named gem grades can also refer to an explicitly registered numeric grade.
  */
 public final class ResourceRegistry {
     private static volatile ResourceRegistry active;
@@ -115,6 +115,17 @@ public final class ResourceRegistry {
 
     public int resolve(String name) {
         Integer id = ids.get(name);
+        if (id == null && name.startsWith("genshin.avatar_ascension.")) {
+            int separator = name.lastIndexOf('.');
+            String grade = switch (name.substring(separator + 1)) {
+                case "sliver" -> "2";
+                case "fragment" -> "3";
+                case "chunk" -> "4";
+                case "gemstone" -> "5";
+                default -> null;
+            };
+            if (grade != null) id = ids.get(name.substring(0, separator + 1) + grade);
+        }
         if (id == null) {
             throw new IllegalArgumentException("Unknown resource: " + name);
         }

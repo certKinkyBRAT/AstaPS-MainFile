@@ -10,13 +10,17 @@ import emu.grasscutter.ServerResourceFixture;
 import emu.grasscutter.config.Configuration;
 import emu.grasscutter.game.avatar.Avatar;
 import emu.grasscutter.game.entity.EntityAvatar;
+import emu.grasscutter.game.entity.EntityGadget;
+import emu.grasscutter.game.entity.EntityRegion;
 import emu.grasscutter.game.player.TeamManager;
 import emu.grasscutter.game.props.SceneType;
 import emu.grasscutter.game.world.SceneGroupInstance;
+import emu.grasscutter.game.world.WorldBossSpawnHelper;
 import emu.grasscutter.game.world.TestWorld;
 import emu.grasscutter.game.world.TestWorld.TestPlayer;
 import emu.grasscutter.game.world.TestWorld.TestScene;
 import emu.grasscutter.scripts.constants.EventType;
+import emu.grasscutter.scripts.constants.ScriptRegionShape;
 import emu.grasscutter.scripts.data.*;
 import emu.grasscutter.server.event.player.PlayerTeleportEvent.TeleportType;
 
@@ -24,6 +28,8 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.luaj.vm2.LuaTable;
 import org.luaj.vm2.LuaValue;
+import org.luaj.vm2.lib.TwoArgFunction;
+import javax.script.SimpleBindings;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -55,6 +61,237 @@ final class SceneScriptLifecycleTest {
         player = new TestPlayer();
         world = TestWorld.create(player);
         scene = new TestScene(world, 3, SceneType.SCENE_WORLD);
+    }
+
+    @Test
+    void oceanidLuaReceivesThePlayerUidAndCanStillCallScriptLib() {
+        var context = SceneScriptManager.contextWithUid(12345);
+        assertEquals(12345, context.get("uid").toint());
+        var closed = ScriptLoader.getScriptLibLua()
+                .get("GetActivityOpenAndCloseTimeByScheduleId").call(context, LuaValue.valueOf(-1));
+        assertEquals(0, closed.get(1).toint());
+    }
+
+    @Test
+    void oceanidEngagesOnArenaEntryAndStartsOnce() throws Exception {
+        assertOceanidStartsWhenArenaAndWorktopAreReady(true);
+    }
+
+    @Test
+    void oceanidEngagesWhenTheWorktopAppearsAfterThePlayerEnters() throws Exception {
+        assertOceanidStartsWhenArenaAndWorktopAreReady(false);
+    }
+
+    private void assertOceanidStartsWhenArenaAndWorktopAreReady(boolean worktopReady) throws Exception {
+        var manager = scene.getScriptManager();
+        int groupId = WorldBossSpawnHelper.OCEANID_GROUP;
+        var group = SceneGroup.of(groupId);
+        group.setBindings(new SimpleBindings());
+        var avatar = new RosterAvatar(scene, false);
+        var entrant = new RosterPlayer(7013);
+        entrant.getTeamManager().getActiveTeam().add(avatar);
+        entrant.getPosition().setX(1788.556f).setY(199.9f).setZ(277.001f);
+        scene.getPlayers().add(entrant);
+        scene.getEntities().put(avatar.getId(), avatar);
+
+        var arena = new SceneRegion();
+        arena.group = group;
+        arena.config_id = 769059;
+        arena.shape = ScriptRegionShape.SPHERE;
+        arena.pos = entrant.getPosition().clone();
+        arena.radius = 45;
+        manager.registerRegion(new EntityRegion(scene, arena));
+        manager.getCachedGroupInstances().put(groupId, new SceneGroupInstance(group, player));
+        manager.getVariables(groupId).put("boss_exist", 1);
+
+        var gadgetData = emu.grasscutter.data.GameData.getGadgetDataMap();
+        var saved = gadgetData.put(70360001, emu.grasscutter.utils.JsonUtils.decode(
+                "{\"id\":70360001,\"type\":\"Worktop\"}", emu.grasscutter.data.excels.GadgetData.class));
+        EntityGadget starter;
+        try {
+            starter = new EntityGadget(scene, 70360001, arena.pos);
+        } finally {
+            if (saved == null) gadgetData.remove(70360001);
+            else gadgetData.put(70360001, saved);
+        }
+        starter.setGroupId(groupId);
+        starter.setConfigId(769062);
+        if (worktopReady) scene.getEntities().put(starter.getId(), starter);
+        var called = new ArrayList<Integer>();
+        group.getBindings().put("start_oceanid", new TwoArgFunction() {
+            @Override
+            public LuaValue call(LuaValue context, LuaValue data) {
+                var selection = (ScriptArgs) data.touserdata();
+                assertEquals(769062, selection.param1);
+                assertEquals(2901, selection.param2);
+                called.add(context.get("uid").toint());
+                scene.getEntities().remove(starter.getId());
+                return LuaValue.ZERO;
+            }
+        });
+        var option = new SceneTrigger();
+        option.currentGroup = group;
+        option.setName("SELECT_OPTION_769067");
+        option.setAction("start_oceanid");
+        option.setSource("");
+        option.setTrigger_count(0);
+        option.setEvent(EventType.EVENT_SELECT_OPTION);
+        manager.registerTrigger(option);
+
+        var enter = new ScriptArgs(groupId, EventType.EVENT_ENTER_REGION, arena.config_id)
+                .setTargetEntityId(avatar.getId());
+        var barrier = new ScriptArgs(groupId, EventType.EVENT_TIMER_EVENT);
+        entrant.getPosition().addX(100f);
+        manager.callEvent(enter).get();
+        manager.callEvent(barrier).get();
+        assertTrue(called.isEmpty());
+        entrant.getPosition().set(arena.pos);
+
+        manager.callEvent(enter).get();
+        manager.callEvent(barrier).get();
+        if (!worktopReady) {
+            assertTrue(called.isEmpty());
+            scene.getEntities().put(starter.getId(), starter);
+            manager.callEvent(new ScriptArgs(groupId, EventType.EVENT_GADGET_CREATE, starter.getConfigId())).get();
+            manager.callEvent(barrier).get();
+        }
+        manager.callEvent(enter).get();
+        manager.callEvent(barrier).get();
+        assertEquals(List.of(7013), called);
+    }
+
+    @Test
+    void oceanidStageInitializationKeepsTheNativeWaveTriggerAlive() throws Exception {
+        var manager = scene.getScriptManager();
+        int groupId = WorldBossSpawnHelper.OCEANID_GROUP;
+        var group = SceneGroup.of(groupId);
+        group.setBindings(new SimpleBindings());
+        manager.getCachedGroupInstances().put(groupId, new SceneGroupInstance(group, player));
+        manager.getVariables(groupId).put("stage", 0);
+
+        var seen = new ArrayList<Integer>();
+        group.getBindings().put("on_stage", new TwoArgFunction() {
+            @Override
+            public LuaValue call(LuaValue context, LuaValue data) {
+                var event = (ScriptArgs) data.touserdata();
+                if (event.param1 == event.param2) return LuaValue.valueOf(-1);
+                seen.add(event.param1);
+                return LuaValue.ZERO;
+            }
+        });
+        var trigger = new SceneTrigger();
+        trigger.currentGroup = group;
+        trigger.setName("VARIABLE_CHANGE_769029");
+        trigger.setAction("on_stage");
+        trigger.setSource("stage");
+        trigger.setTrigger_count(0);
+        trigger.setEvent(EventType.EVENT_VARIABLE_CHANGE);
+        manager.registerTrigger(trigger);
+
+        var lib = ScriptLoader.getScriptLib();
+        lib.setSceneScriptManager(manager);
+        lib.setCurrentGroup(group);
+        try {
+            lib.SetGroupVariableValue("stage", 0);
+            for (int stage = 1; stage <= 6; stage++) {
+                lib.SetGroupVariableValue("stage", stage);
+                lib.SetGroupVariableValueByGroup("stage", stage, groupId);
+            }
+        } finally {
+            lib.removeCurrentGroup();
+            lib.removeSceneScriptManager();
+        }
+        manager.callEvent(new ScriptArgs(groupId, EventType.EVENT_TIMER_EVENT)).get();
+        assertEquals(List.of(1, 2, 3, 4, 5, 6), seen);
+    }
+
+    @Test
+    void oceanidTempWaveDispatchesItsNativeLuaVariableEventOnce() throws Exception {
+        var manager = scene.getScriptManager();
+        var group = SceneGroup.of(WorldBossSpawnHelper.OCEANID_GROUP);
+        group.setBindings(new SimpleBindings());
+        var received = new ArrayList<Integer>();
+        group.getBindings().put("advance_wave", new TwoArgFunction() {
+            @Override
+            public LuaValue call(LuaValue context, LuaValue data) {
+                var event = (ScriptArgs) data.touserdata();
+                assertEquals("monster_wave", data.get("source_name").tojstring());
+                assertEquals(received.isEmpty() ? 0 : received.getLast(), event.param2);
+                received.add(event.param1);
+                return LuaValue.ZERO;
+            }
+        });
+        var trigger = new SceneTrigger();
+        trigger.currentGroup = group;
+        trigger.setName("VARIABLE_CHANGE_769069");
+        trigger.setAction("advance_wave");
+        trigger.setSource("monster_wave");
+        trigger.setTrigger_count(0);
+        trigger.setEvent(EventType.EVENT_VARIABLE_CHANGE);
+        manager.registerTrigger(trigger);
+
+        for (int wave : new int[] {2, 2, 3, 4, 5}) manager.setGroupTempValue(group.id, "monster_wave", wave);
+        manager.callEvent(new ScriptArgs(group.id, EventType.EVENT_TIMER_EVENT)).get();
+        assertEquals(List.of(2, 3, 4, 5), received);
+    }
+
+    @Test
+    void oceanidNativeDeathTimerCannotRecreateAClaimedFlower() {
+        var group = SceneGroup.of(WorldBossSpawnHelper.OCEANID_GROUP);
+        var flower = new SceneGadget();
+        flower.config_id = 769054;
+        flower.gadget_id = 70210106;
+        group.gadgets = Map.of(flower.config_id, flower);
+        var args = new LuaTable();
+        args.set("config_id", flower.config_id);
+        var lib = ScriptLoader.getScriptLib();
+        lib.setCurrentGroup(group);
+        lib.setSceneScriptManager(scene.getScriptManager());
+        emu.grasscutter.game.world.WorldBossClaimHelper.suppressFlower(group.id, 10_000);
+        try {
+            assertEquals(0, lib.CreateGadget(args));
+            assertNull(scene.getEntityByConfigId(flower.config_id, group.id));
+        } finally {
+            emu.grasscutter.game.world.WorldBossClaimHelper.clearFlowerSuppress(group.id);
+            lib.removeCurrentGroup();
+            lib.removeSceneScriptManager();
+        }
+    }
+
+    @Test
+    void missingReplacementActivityHasClosedScheduleBounds() {
+        var schedule = new ScriptLib().GetActivityOpenAndCloseTimeByScheduleId(-1);
+
+        assertEquals(0, schedule.get(1).tolong());
+        assertEquals(0, schedule.get(2).tolong());
+    }
+
+    @Test
+    void groupZeroUpdatesTheCurrentArenasPlatformAndWorktop() {
+        var lib = new ScriptLib();
+        var group = group();
+        var data = emu.grasscutter.data.GameData.getGadgetDataMap();
+        int template = 99900001;
+        data.put(template, emu.grasscutter.utils.JsonUtils.decode(
+                "{\"id\":99900001,\"type\":\"Worktop\"}", emu.grasscutter.data.excels.GadgetData.class));
+        try {
+            var starter = new emu.grasscutter.game.entity.EntityGadget(
+                    scene, template, new emu.grasscutter.game.world.Position());
+            starter.setGroupId(group.id);
+            starter.setConfigId(769062);
+            starter.buildContent();
+            scene.getEntities().put(starter.getId(), starter);
+            lib.setSceneScriptManager(scene.getScriptManager());
+            lib.setCurrentGroup(group);
+
+            assertEquals(0, lib.SetGroupGadgetStateByConfigId(0, starter.getConfigId(), 201));
+            assertEquals(201, starter.getState());
+            assertEquals(0, lib.SetWorktopOptionsByGroupId(0, starter.getConfigId(), new int[]{2901}));
+        } finally {
+            lib.removeCurrentGroup();
+            lib.removeSceneScriptManager();
+            data.remove(template);
+        }
     }
 
     @Test

@@ -293,22 +293,44 @@ public final class RewardConfiguration {
         return CSS_BOSS_TAGS.getOrDefault(nativeTag, nativeTag);
     }
 
+    private static Map<Integer, Integer> replaceBossMaterial(
+            Map<Integer, Integer> payout, int oldId, int newId) {
+        if (!payout.containsKey(oldId)) return payout;
+        var updated = new TreeMap<>(payout);
+        updated.merge(newId, updated.remove(oldId), Math::addExact);
+        return Map.copyOf(updated);
+    }
+
     /** Roll configured world Boss materials and shared rewards from CSS.
      * Unknown Boss identities and uncovered levels retain their native path.
      */
     public Map<Integer, Integer> rollWorldBoss(
             String tag, int nativeBossLevel, RandomGenerator random) {
+        String identity = cssBossTag(tag);
+        // These 7.2 encounters use the existing single-element world-boss tiers.
+        // Select the matching Cryo/Hydro table and substitute the encounter's native material.
+        String tier = switch (identity) {
+            case "guardian_blade_of_drifting_snow" -> "cryo_regisvine";
+            case "wavebinder" -> "oceanid";
+            default -> identity;
+        };
         var attributes = Map.of(
                 "type", "world",
-                "tag", cssBossTag(tag),
+                "tag", tier,
                 "level", nativeBossLevel);
         var selection = css.resolve("boss", attributes);
         if (selection.loot().isEmpty() && selection.rangedLoot().isEmpty()
                 && selection.rangedItems().isEmpty()) {
             return null;
         }
-        return RewardRoller.resolveKeys(RewardRoller.roll(selection, loot, random),
+        var payout = RewardRoller.resolveKeys(RewardRoller.roll(selection, loot, random),
                 loot, RewardContext.NONE);
+        return switch (identity) {
+            case "frostnight_scion" -> replaceBossMaterial(payout, 112130, 113079);
+            case "guardian_blade_of_drifting_snow" -> replaceBossMaterial(payout, 113010, 113092);
+            case "wavebinder" -> replaceBossMaterial(payout, 113012, 113093);
+            default -> payout;
+        };
     }
 
     /** Qualified table IDs can be executed without CSS selection. */

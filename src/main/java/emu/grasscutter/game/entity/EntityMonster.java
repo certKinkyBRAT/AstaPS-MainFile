@@ -304,6 +304,9 @@ public class EntityMonster extends GameEntity {
 
         // Get HP after damage.
         float hpAfterDamage = this.getFightProperty(FightProperty.FIGHT_PROP_CUR_HP);
+        if (hpAfterDamage < hpBeforeDamage) {
+            emu.grasscutter.game.world.KnuckleDuckleCombat.afterDeviceDamage(this, killerId);
+        }
 
         emu.grasscutter.game.quest.LiyueGoldenHouseCombatSupport.afterDamage(
                 this, hpBeforeDamage, amount, killerId);
@@ -391,7 +394,8 @@ public class EntityMonster extends GameEntity {
             var future =
                     scriptManager.callEvent(
                             new ScriptArgs(
-                                    this.getGroupId(), EventType.EVENT_ANY_MONSTER_DIE, this.getConfigId()));
+                                    this.getGroupId(), EventType.EVENT_ANY_MONSTER_DIE, this.getConfigId())
+                                    .setTargetEntityId(this.getId()));
             try {
                 future.get();
             } catch (Exception e) {
@@ -446,9 +450,13 @@ public class EntityMonster extends GameEntity {
                 DungeonPassConditionType.DUNGEON_COND_KILL_MONSTER, this.getMonsterId());
 
         // If this entity spawned servants, kill those too.
-        summonTagMap.values().stream()
-                .filter(Objects::nonNull)
-                .forEach(entity -> scene.killEntity(entity, killerId));
+        if (emu.grasscutter.game.world.WorldBossSpawnHelper.isKnuckleArenaBoss(this)) {
+            emu.grasscutter.game.world.KnuckleDuckleCombat.clearDevices(this);
+        } else {
+            summonTagMap.values().stream()
+                    .filter(Objects::nonNull)
+                    .forEach(entity -> scene.killEntity(entity, killerId));
+        }
         try {
             emu.grasscutter.game.world.AndriusTrialStartHelper.onBossKilled(this);
         } catch (Throwable ignored) {
@@ -527,6 +535,19 @@ public class EntityMonster extends GameEntity {
             this.setFightProperty(
                     FightProperty.FIGHT_PROP_MAX_HP,
                     this.getFightProperty(FightProperty.FIGHT_PROP_MAX_HP) * (1 + additionalScaleFactor));
+        }
+
+        boolean worldBoss = getScene().getSceneType() == emu.grasscutter.game.props.SceneType.SCENE_WORLD;
+        boolean weeklyBoss = dungeonManager != null && dungeonManager.getDungeonData() != null
+                && dungeonManager.getDungeonData().getType()
+                        == emu.grasscutter.game.dungeons.enums.DungeonType.DUNGEON_BOSS;
+        if ((worldBoss || weeklyBoss) && data.getType() == MonsterType.MONSTER_BOSS) {
+            float multiplier = emu.grasscutter.game.world.WorldBossSpawnHelper
+                    .bossHpMultiplier(getWorld().getWorldLevel());
+            setFightProperty(FightProperty.FIGHT_PROP_BASE_HP,
+                    getFightProperty(FightProperty.FIGHT_PROP_BASE_HP) * multiplier);
+            setFightProperty(FightProperty.FIGHT_PROP_MAX_HP,
+                    getFightProperty(FightProperty.FIGHT_PROP_MAX_HP) * multiplier);
         }
 
         // Set current hp

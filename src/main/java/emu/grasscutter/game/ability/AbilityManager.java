@@ -15,6 +15,7 @@ import emu.grasscutter.net.proto.DetailAbilityInfo._DetailAbilityInfo;
 import emu.grasscutter.game.entity.EntityAvatar;
 import emu.grasscutter.game.entity.EntityClientGadget;
 import emu.grasscutter.game.entity.EntityMonster;
+import emu.grasscutter.game.world.KnuckleDuckleCombat;
 import emu.grasscutter.game.entity.GameEntity;
 import emu.grasscutter.data.excels.ProudSkillData;
 import emu.grasscutter.data.excels.avatar.AvatarSkillDepotData;
@@ -1310,6 +1311,9 @@ public final class AbilityManager extends BasePlayerManager {
                 Grasscutter.getLogger().warn("Unable to resolve modifier name: {}", t.toString());
             }
 
+            KnuckleDuckleCombat.onModifierAdded(entity, resolvedModName);
+            KnuckleDuckleCombat.onBossImpactModifier(entity, resolvedModName, modChange.getApplyEntityId());
+
             // Hypostasis LockHP / Invincible / ShieldBar arrive as client MODIFIER_CHANGE.
             try {
                 // This also applies Max HP ratios and tracks the modifier's limbo state.
@@ -1380,6 +1384,21 @@ public final class AbilityManager extends BasePlayerManager {
                     }
                     emu.grasscutter.game.world.BossTraceHelper.modifier(
                             entity, false, removed.getAbilityData().abilityName, tracedName);
+                    if (KnuckleDuckleCombat.isSummonModifier(entity, tracedName) && removed.getAbility() != null) {
+                        var authored = removed.getModifierData().onRemoved;
+                        entity.getScene().getScheduler().scheduleDelayedTask(() -> {
+                            if (!entity.isAlive() || entity.getScene().getEntities().get(entity.getId()) != entity) return;
+                            // Let the client report the authored attachment-point position first.
+                            for (var selector : authored) {
+                                if (selector.successActions == null) continue;
+                                for (var action : selector.successActions) {
+                                    if (action.type == AbilityModifierAction.Type.Summon) {
+                                        executeActionNow(removed.getAbility(), action, ByteString.EMPTY, entity);
+                                    }
+                                }
+                            }
+                        }, 2);
+                    }
                 } catch (Throwable ignored) {
                 }
             }
@@ -1568,6 +1587,7 @@ public final class AbilityManager extends BasePlayerManager {
 
         entity.getGlobalAbilityValues().put(key, value);
         entity.onAbilityValueUpdate();
+        KnuckleDuckleCombat.onGlobalValue(entity, key, previous, value);
 
         try {
             emu.grasscutter.game.world.EffigyCombatHelper.onGlobalValue(entity, key, value);

@@ -7,6 +7,7 @@ import emu.grasscutter.game.ability.Ability;
 import emu.grasscutter.game.entity.EntityAvatar;
 import emu.grasscutter.game.entity.EntityBaseGadget;
 import emu.grasscutter.game.entity.GameEntity;
+import emu.grasscutter.game.world.KnuckleDuckleCombat;
 import emu.grasscutter.net.proto.VisionTypeOuterClass.VisionType;
 import java.util.Arrays;
 
@@ -20,9 +21,24 @@ public final class ActionKillSelf extends AbilityActionHandler {
             return false;
         }
 
+        // Hound portal transitions use KillSelf against their owned effects. An empty
+        // child selection is a no-op, so it cannot kill the boss that issued the action.
+        if (action.otherTargets != null
+                && "SelectTargetsByChildren".equals(action.otherTargets.get("$type"))) {
+            var children = emu.grasscutter.game.ability.AbilityTargetSelector.select(
+                    action.otherTargets, ability, target);
+            if (children != null) children.forEach(child -> finish(action, child));
+            return true;
+        }
+        return finish(action, target);
+    }
+
+    private static boolean finish(AbilityModifierAction action, GameEntity target) {
         if (target instanceof EntityAvatar) {
             return true;
         }
+
+        if (KnuckleDuckleCombat.finishDeviceKillAction(target, action.configIdArray)) return true;
 
         if (action.configIdArray != null && action.configIdArray.length > 0) {
             if (!(target instanceof EntityBaseGadget gadget)

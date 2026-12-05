@@ -148,6 +148,10 @@ public final class DomainStatueDropService {
         int convertedArtifactExp;
         try {
             rewards = buildRewards(player, dm, dungeonData, preview, hasPreview, rollTimes);
+            if (weeklyBoss && rewards != null) {
+                rewards = emu.grasscutter.game.drop.BossRewardPayout.convert(
+                        rewards, java.util.concurrent.ThreadLocalRandom.current());
+            }
             if (rewards == null || rewards.isEmpty()) {
                 Grasscutter.getLogger().warn("StatueDrop abort: empty rewards dungeon={} statueDrop={}",
                         dungeonData.getId(), dungeonData.getStatueDrop());

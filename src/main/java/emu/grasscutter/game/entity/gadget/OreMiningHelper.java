@@ -99,7 +99,8 @@ public final class OreMiningHelper {
         }
         String json = jsonName(entityGadget);
         // Elemental flora are not mining targets.
-        if (json.contains("FireFlower")
+        if (GatherInteractHelper.isLandRomaritimeFlower(entityGadget)
+                || json.contains("FireFlower")
                 || json.contains("IceFlower")
                 || json.contains("Cherrypetal")
                 || json.contains("ElementFlora")) {

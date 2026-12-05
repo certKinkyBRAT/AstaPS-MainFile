@@ -23,7 +23,7 @@ public final class GatherInteractHelper {
    private static final int UNLOCK_NONE = 0;
    private static final int UNLOCK_EXPLICIT = 1;
    private static final int UNLOCK_STATE = 2;
-   private static Int2ObjectMap<GatherData> byGadgetId;
+   private static volatile Int2ObjectMap<GatherData> byGadgetId;
    private static Int2ObjectMap<GatherData> byItemId;
    private static IntSet hardcodedInitDisableGadgetIds;
    private static Int2ObjectMap<String> serverControllerByGadgetId;
@@ -39,7 +39,7 @@ public final class GatherInteractHelper {
    private GatherInteractHelper() {
    }
 
-   private static void ensureGadgetIndex() {
+   private static synchronized void ensureGadgetIndex() {
       if (byGadgetId == null) {
          Int2ObjectOpenHashMap var0 = new Int2ObjectOpenHashMap();
          Int2ObjectOpenHashMap var1 = new Int2ObjectOpenHashMap();
@@ -61,9 +61,9 @@ public final class GatherInteractHelper {
             }
          }
 
-         byGadgetId = var0;
          byItemId = var1;
          hardcodedInitDisableGadgetIds = var2;
+         byGadgetId = var0;
       }
    }
 
@@ -176,6 +176,15 @@ public final class GatherInteractHelper {
       } else {
          return var1 == null ? false : breakFirstItemIds.contains(var1.getItemId()) || breakFirstPointTypes.contains(var1.getId());
       }
+   }
+
+   public static int resolveGatherItemId(int pointType, int gadgetId) {
+      var gather = GameData.getGatherDataMap().get(pointType);
+      if (gather == null && gadgetId > 0) {
+         if (byGadgetId == null) ensureGadgetIndex();
+         gather = byGadgetId.get(gadgetId);
+      }
+      return gather == null ? 0 : gather.getItemId();
    }
 
    public static GatherData resolveGatherData(EntityGadget var0) {
@@ -332,7 +341,7 @@ public final class GatherInteractHelper {
       }
    }
 
-   static boolean isLandRomaritimeFlower(EntityGadget gadget) {
+   public static boolean isLandRomaritimeFlower(EntityGadget gadget) {
       return gadget.getGadgetId() == LAND_ROMARITIME_FLOWER;
    }
 

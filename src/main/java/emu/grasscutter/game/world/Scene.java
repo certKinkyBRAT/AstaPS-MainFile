@@ -1076,7 +1076,9 @@ public class Scene {
     private boolean usesTimedGridRespawn(SpawnDataEntry entry) {
         return entry.getGroup() != null
                 && (OpenWorldSpawnHelper.isLocalSpecialty(entry.getGatherItemId())
-                        || OpenWorldSpawnHelper.usesFixedMonsterCooldown(
+                        || (entry.getGatherItemId() <= 0
+                                && OpenWorldSpawnHelper.isLocalSpecialtyGadget(0, entry.getGadgetId()))
+                        || OpenWorldSpawnHelper.usesTimedMonsterCooldown(
                                 this, entry.getGroup().getGroupId(), entry.getMonsterId()));
     }
 

@@ -453,6 +453,10 @@ public class EntityGadget extends EntityBaseGadget {
             ElementType attackType,
             PropChangeReasonOuterClass.PropChangeReason propChangeReason,
             ChangHpReasonOuterClass.ChangHpReason changeHpReason) {
+        if (emu.grasscutter.game.entity.gadget.GatherInteractHelper.isLandRomaritimeFlower(this)) {
+            emu.grasscutter.game.entity.gadget.GatherInteractHelper.tryUnlockElementalFlora(this, attackType);
+            return;
+        }
         // Sealed bramble/frozen/rock chests clear via EnvironmentalSealHelper; never kill them.
         try {
             boolean isChest =

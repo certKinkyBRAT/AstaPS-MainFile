@@ -80,26 +80,48 @@ public final class OpenWorldSpawnHelper {
     private static final Map<Scene, Map<Long, Document>> SCENE_COOLDOWNS =
             Collections.synchronizedMap(new WeakHashMap<>());
 
-    private record MaterialSource(int id, List<String> jumpTargets) {}
+    private static final class MaterialSource {
+        private int id;
+        private List<String> jumpTargets;
+    }
 
     private static final class SpecialtyItems {
         private static final Set<Integer> IDS = load();
 
         private static Set<Integer> load() {
-            var path = getResourcePath("ExcelBinOutput/MaterialSourceDataExcelConfigData.json");
             try {
-                if (Files.isRegularFile(path)) {
-                    return JsonUtils.loadToList(path, MaterialSource.class).stream()
-                            .filter(source -> source.jumpTargets() != null
-                                    && source.jumpTargets().contains("JUMP_TRACKING_GATHER_CIRCLE"))
-                            .map(MaterialSource::id)
-                            .collect(Collectors.toUnmodifiableSet());
-                }
+                return loadSpecialtyItemIds(
+                        getResourcePath("ExcelBinOutput/MaterialSourceDataExcelConfigData.json"));
             } catch (Exception e) {
                 Grasscutter.getLogger().warn("Could not load local specialty item IDs", e);
+                return Set.of();
             }
-            return Set.of();
         }
+    }
+
+    static Set<Integer> loadSpecialtyItemIds(java.nio.file.Path path) throws java.io.IOException {
+        if (!Files.isRegularFile(path)) return Set.of();
+        return JsonUtils.loadToList(path, MaterialSource.class).stream()
+                .filter(source -> source.jumpTargets != null
+                        && source.jumpTargets.contains("JUMP_TRACKING_GATHER_CIRCLE"))
+                .map(source -> source.id)
+                .collect(Collectors.toUnmodifiableSet());
+    }
+
+    static int specialtyAnimalItemId(int monsterId) {
+        if (monsterId <= 0) return 0;
+        var animal = GameData.getEnvAnimalGatherConfigDataMap().get(monsterId);
+        var item = animal == null ? null : animal.getGatherItem();
+        return item != null && isLocalSpecialty(item.getId()) ? item.getId() : 0;
+    }
+
+    public static boolean usesTimedMonsterCooldown(Scene scene, int groupId, int monsterId) {
+        return specialtyAnimalItemId(monsterId) > 0 || usesFixedMonsterCooldown(scene, groupId, monsterId);
+    }
+
+    public static boolean isLocalSpecialtyGadget(int pointType, int gadgetId) {
+        return isLocalSpecialty(emu.grasscutter.game.entity.gadget.GatherInteractHelper
+                .resolveGatherItemId(pointType, gadgetId));
     }
 
     public static boolean isLocalSpecialty(int itemId) {
@@ -347,7 +369,7 @@ public final class OpenWorldSpawnHelper {
 
     static int respawnIntervalSeconds(Scene scene, int groupId, Document record, int itemId, int monsterId) {
         if (isPermanentGather(itemId)) return 0;
-        if (isLocalSpecialty(itemId)) return SPECIALTY_RESPAWN_SECONDS;
+        if (isLocalSpecialty(itemId) || specialtyAnimalItemId(monsterId) > 0) return SPECIALTY_RESPAWN_SECONDS;
         if (usesFixedMonsterCooldown(scene, groupId, monsterId)) return MONSTER_RESPAWN_SECONDS;
         return intervalSeconds(scene, readRefreshId(record, scene, groupId));
     }
@@ -437,7 +459,7 @@ public final class OpenWorldSpawnHelper {
         long l = System.currentTimeMillis() / 1000L;
         try {
             int n5 = entityMonster.getMonsterData() != null ? entityMonster.getMonsterData().getId() : 0;
-            Document document = new Document("ownerUid", n).append("sceneId", scene.getId()).append("groupId", n2).append("configId", n3).append("gadgetId", 0).append("monsterId", n5).append("gatherItemId", 0).append("posX", entityMonster.getPosition() != null ? entityMonster.getPosition().getX() : 0.0f).append("posY", entityMonster.getPosition() != null ? entityMonster.getPosition().getY() : 0.0f).append("posZ", entityMonster.getPosition() != null ? entityMonster.getPosition().getZ() : 0.0f).append("consumedAt", l).append("refreshId", n4);
+            Document document = new Document("ownerUid", n).append("sceneId", scene.getId()).append("groupId", n2).append("configId", n3).append("gadgetId", 0).append("monsterId", n5).append("gatherItemId", specialtyAnimalItemId(n5)).append("posX", entityMonster.getPosition() != null ? entityMonster.getPosition().getX() : 0.0f).append("posY", entityMonster.getPosition() != null ? entityMonster.getPosition().getY() : 0.0f).append("posZ", entityMonster.getPosition() != null ? entityMonster.getPosition().getZ() : 0.0f).append("consumedAt", l).append("refreshId", n4);
             remember(scene, n, n2, n3, document);
             OpenWorldSpawnHelper.col().replaceOne(Filters.and(Filters.eq("ownerUid", n), Filters.eq("sceneId", scene.getId()), Filters.eq("groupId", n2), Filters.eq("configId", n3)), document, new ReplaceOptions().upsert(true));
         }
@@ -475,7 +497,7 @@ public final class OpenWorldSpawnHelper {
         var record = cooldowns(scene, resolveOwnerUid(scene)).get(entityKey(groupId, configId));
         if (record == null || !(record.get("monsterId") instanceof Number monster)
                 || !usesFixedMonsterCooldown(scene, groupId, monster.intValue())) return 0L;
-        return readConsumedAt(record) + MONSTER_RESPAWN_SECONDS;
+        return readConsumedAt(record) + respawnIntervalSeconds(scene, groupId, record, 0, monster.intValue());
     }
 
     /** Restore timed spawns in the active suite when players remain near a loaded group. */
@@ -490,7 +512,7 @@ public final class OpenWorldSpawnHelper {
             int itemId = record.get("gatherItemId") instanceof Number item ? item.intValue() : 0;
             int monsterId = record.get("monsterId") instanceof Number monster ? monster.intValue() : 0;
             boolean specialty = isLocalSpecialty(itemId);
-            if ((!specialty && !usesFixedMonsterCooldown(scene, groupId, monsterId))
+            if ((!specialty && !usesTimedMonsterCooldown(scene, groupId, monsterId))
                     || !isExpired(scene, groupId, record)) continue;
             var instance = scripts.getGroupInstanceById(groupId);
             if (instance == null || !instance.getDeadEntities().contains(configId)
@@ -500,7 +522,7 @@ public final class OpenWorldSpawnHelper {
             if (group == null || group.suites == null || group.dynamic_load) continue;
             var suite = group.getSuiteByIndex(instance.getActiveSuiteId());
             if (suite == null) continue;
-            if (specialty) {
+            if (monsterId <= 0) {
                 var gadget = group.gadgets == null ? null : group.gadgets.get(configId);
                 if (gadget == null || !suite.sceneGadgets.contains(gadget)
                         || instance.isScriptGadgetDestroyed(configId)) continue;

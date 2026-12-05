@@ -2007,6 +2007,8 @@ public final class PacketOpcodes {
     public static final int RoguelikeCardGachaNotify = 0; // 7.2 CmdId unknown (7.1: 25978)
     public static final int _MoveTeamReq = 0; // 7.2 CmdId unknown (7.1: 20029)
     public static final int ProjectorOptionRsp = 6901; // 7.1: 26410
+    public static final int TrackGatherMaterialReq = 9469; // 7.2 inventory Go Collect capture
+    public static final int TrackGatherMaterialRsp = 7240; // 7.2 matching material, source and circle list
     public static final int OneoffGatherPointDetectorDataNotify = 3178; // 7.1: 25175
     // public static final int MDHHPFOHJLG = 21086;
     public static final int FishBiteRsp = 0; // 7.1 CmdId unknown (7.0: 23637)

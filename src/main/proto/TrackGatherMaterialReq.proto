@@ -1,0 +1,9 @@
+syntax = "proto3";
+
+option java_package = "emu.grasscutter.net.proto";
+
+// 7.2 Go Collect request, captured from the inventory material source button.
+message TrackGatherMaterialReq {
+  uint32 material_id = 10;
+  string source = 12;
+}

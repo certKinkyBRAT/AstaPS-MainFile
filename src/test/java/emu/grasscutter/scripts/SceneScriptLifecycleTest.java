@@ -73,7 +73,16 @@ final class SceneScriptLifecycleTest {
     }
 
     @Test
-    void oceanidWaitsForThePlayerToSelectTheNativeChallengeOption() throws Exception {
+    void oceanidEngagesOnArenaEntryAndStartsOnce() throws Exception {
+        assertOceanidStartsWhenArenaAndWorktopAreReady(true);
+    }
+
+    @Test
+    void oceanidEngagesWhenTheWorktopAppearsAfterThePlayerEnters() throws Exception {
+        assertOceanidStartsWhenArenaAndWorktopAreReady(false);
+    }
+
+    private void assertOceanidStartsWhenArenaAndWorktopAreReady(boolean worktopReady) throws Exception {
         var manager = scene.getScriptManager();
         int groupId = WorldBossSpawnHelper.OCEANID_GROUP;
         var group = SceneGroup.of(groupId);
@@ -107,7 +116,7 @@ final class SceneScriptLifecycleTest {
         }
         starter.setGroupId(groupId);
         starter.setConfigId(769062);
-        scene.getEntities().put(starter.getId(), starter);
+        if (worktopReady) scene.getEntities().put(starter.getId(), starter);
         var called = new ArrayList<Integer>();
         group.getBindings().put("start_oceanid", new TwoArgFunction() {
             @Override
@@ -131,17 +140,23 @@ final class SceneScriptLifecycleTest {
 
         var enter = new ScriptArgs(groupId, EventType.EVENT_ENTER_REGION, arena.config_id)
                 .setTargetEntityId(avatar.getId());
+        var barrier = new ScriptArgs(groupId, EventType.EVENT_TIMER_EVENT);
+        entrant.getPosition().addX(100f);
         manager.callEvent(enter).get();
-        manager.callEvent(new ScriptArgs(groupId, EventType.EVENT_GADGET_CREATE, starter.getConfigId())).get();
+        manager.callEvent(barrier).get();
         assertTrue(called.isEmpty());
-        var wrongOption = new ScriptArgs(groupId, EventType.EVENT_SELECT_OPTION, starter.getConfigId(), 2900);
-        manager.callEvent(wrongOption).get();
-        assertTrue(called.isEmpty());
+        entrant.getPosition().set(arena.pos);
 
-        var selection = new ScriptArgs(groupId, EventType.EVENT_SELECT_OPTION, starter.getConfigId(), 2901);
-        selection.uid = entrant.getUid();
-        manager.callEvent(selection).get();
-        manager.callEvent(selection).get();
+        manager.callEvent(enter).get();
+        manager.callEvent(barrier).get();
+        if (!worktopReady) {
+            assertTrue(called.isEmpty());
+            scene.getEntities().put(starter.getId(), starter);
+            manager.callEvent(new ScriptArgs(groupId, EventType.EVENT_GADGET_CREATE, starter.getConfigId())).get();
+            manager.callEvent(barrier).get();
+        }
+        manager.callEvent(enter).get();
+        manager.callEvent(barrier).get();
         assertEquals(List.of(7013), called);
     }
 

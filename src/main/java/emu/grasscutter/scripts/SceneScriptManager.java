@@ -1211,6 +1211,7 @@ public class SceneScriptManager {
                     handleEventForTrigger(params, trigger);
                 }
             }
+            if (params.getGroupId() == WorldBossSpawnHelper.OCEANID_GROUP) queueOceanidArenaStart(params);
         } catch (Throwable throwable) {
             Grasscutter.getLogger()
                     .error("Condition Trigger " + params.type + " triggered exception", throwable);
@@ -1224,13 +1225,64 @@ public class SceneScriptManager {
         }
     }
 
+    private static final int OCEANID_ARENA_REGION = 769059;
+    private static final int OCEANID_CHALLENGE_OPTION = 2901;
+
+    private EntityRegion oceanidArena() {
+        return regions.values().stream().filter(region ->
+                region.getGroupId() == WorldBossSpawnHelper.OCEANID_GROUP
+                        && region.getConfigId() == OCEANID_ARENA_REGION).findFirst().orElse(null);
+    }
+
+    private void queueOceanidArenaStart(ScriptArgs event) {
+        int groupId = WorldBossSpawnHelper.OCEANID_GROUP;
+        boolean entering = event.type == EventType.EVENT_ENTER_REGION && event.param1 == OCEANID_ARENA_REGION;
+        var created = event.type == EventType.EVENT_GADGET_CREATE
+                ? scene.getEntityByConfigId(event.param1, groupId) : null;
+        boolean starterCreated = created instanceof EntityGadget gadget
+                && WorldBossSpawnHelper.isOceanidChallengeGadget(groupId, gadget.getConfigId(), gadget.getGadgetId());
+        if (!entering && !starterCreated) return;
+
+        var arena = oceanidArena();
+        if (arena == null) return;
+        var entrant = entering ? scene.getEntities().get(event.target_eid) : null;
+        if (entering && !(entrant instanceof EntityAvatar)) return;
+        var starter = starterCreated ? (EntityGadget) created : scene.getEntities().values().stream()
+                .filter(entity -> entity instanceof EntityGadget && entity.getGroupId() == groupId
+                        && WorldBossSpawnHelper.isOceanidChallengeGadget(groupId, entity.getConfigId(),
+                                ((EntityGadget) entity).getGadgetId()))
+                .map(EntityGadget.class::cast).findFirst().orElse(null);
+        if (starter == null) return;
+
+        for (var player : scene.getPlayers()) {
+            if (!arena.getMetaRegion().contains(player.getPosition())) continue;
+            var avatar = player.getTeamManager().getCurrentAvatarEntity();
+            if (avatar == null || !avatar.isAlive() || (entering && avatar != entrant)) continue;
+            // Queue the original Lua selection behind any in-flight group load or reset.
+            var selection = new ScriptArgs(groupId, EventType.EVENT_SELECT_OPTION, starter.getConfigId(),
+                    OCEANID_CHALLENGE_OPTION).setSourceEntityId(starter.getId()).setTargetEntityId(avatar.getId());
+            selection.uid = player.getUid();
+            callEvent(selection);
+            return;
+        }
+    }
+
     private boolean allowOceanidEvent(ScriptArgs event) {
         int groupId = WorldBossSpawnHelper.OCEANID_GROUP;
         if (event.type == EventType.EVENT_SELECT_OPTION) {
             var starter = scene.getEntityByConfigId(event.param1, groupId);
-            if (event.param2 != 2901 || !(starter instanceof EntityGadget gadget)
+            if (event.param2 != OCEANID_CHALLENGE_OPTION || !(starter instanceof EntityGadget gadget)
                     || !WorldBossSpawnHelper.isOceanidChallengeGadget(groupId, event.param1, gadget.getGadgetId())) {
                 return false;
+            }
+            if (event.target_eid != 0) {
+                var arena = oceanidArena();
+                var entrant = scene.getEntities().get(event.target_eid);
+                if (starter.getId() != event.source_eid || arena == null || !(entrant instanceof EntityAvatar)
+                        || !entrant.isAlive() || scene.getPlayers().stream().noneMatch(player ->
+                                player.getUid() == event.uid
+                                        && player.getTeamManager().getCurrentAvatarEntity() == entrant
+                                        && arena.getMetaRegion().contains(player.getPosition()))) return false;
             }
             var vars = getVariables(groupId);
             var boss = scene.getEntityByConfigId(OceanidCombat.BOSS_CONFIG_ID, groupId);
